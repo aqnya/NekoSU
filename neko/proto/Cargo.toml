@@ -9,3 +9,5 @@ prost = "0.14.4"
 
 [build-dependencies]
 prost-build = "0.14.4"
+# Ships a host `protoc` so the build does not depend on apt/brew/system copies.
+protoc-bin-vendored = "3"

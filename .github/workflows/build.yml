@@ -127,21 +127,19 @@ jobs:
         mv android-ndk-"$NDK_VERSION" "$ANDROID_NDK_HOME"
         rm -f ndk.zip
 
-    # ncore and libjni live under neko/ and are compiled by Gradle with the
-    # Rust aarch64-linux-android target and the NDK clang wrappers, so the APK
-    # always carries a userspace runtime built from the same checkout. The
-    # manager reaches the runtime through libjni.
+    # neko/ncore, neko/jni and neko/store are compiled by Gradle with the Rust
+    # aarch64-linux-android target and the NDK clang wrappers, so the APK always
+    # carries a userspace runtime built from the same checkout. The manager
+    # reaches the runtime through libjni.
+    #
+    # neko/proto generates its bindings with the protoc bundled by
+    # protoc-bin-vendored, so neither the runner nor a developer machine needs a
+    # system protobuf installation and CI cannot drift from local builds.
     - name: Set up Rust
       run: |
         rustup toolchain install stable --profile minimal
         rustup default stable
         rustup target add aarch64-linux-android
-        
-    - name: Install protoc (system)
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y protobuf-compiler
-        protoc --version
 
     # bootparse generates its header bindings with bindgen at build time, so
     # the runner needs libclang on top of the Rust toolchain.

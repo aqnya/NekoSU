@@ -37,3 +37,6 @@ kernel/Module.symvers
 
 # Userspace init debug log
 pinit.log
+
+# Cargo build output
+target/
