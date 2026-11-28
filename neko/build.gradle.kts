@@ -32,7 +32,7 @@ android {
 val buildRust =
     tasks.register("buildRust") {
         group = "rust"
-        description = "Build ncore and the JNI library for Android arm64"
+        description = "Build ncore, libjni and libstore for Android arm64"
 
         doLast {
             val targetTriple = "aarch64-linux-android"
@@ -62,6 +62,7 @@ val buildRust =
             listOf(
                 "ncore" to "libncore.so",
                 "libjni.so" to "libjni.so",
+                "libstore.so" to "libstore.so",
             ).forEach { (binary, name) ->
                 val source = File(targetDir, "aarch64-linux-android/release/$binary")
                 check(source.isFile) { "Rust binary not found: $source" }

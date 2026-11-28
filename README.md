@@ -39,7 +39,9 @@ The project is split into three cooperating pieces:
 - **Manager** — a Jetpack Compose app for app policies, modules, FMAC rules,
   installation and diagnostics.
 - **Runtime** — `ncore`, the Rust userspace daemon/tool, reached through the
-  JNI bridge and backed by a unified profile store.
+  JNI bridge and backed by a unified profile store. The store is also exported
+  as `libstore.so` with a C ABI (`neko/store/include/nksu_store.h`) for
+  external callers.
 - **Kernel** — `nksu.ko`, loaded at first stage through a patched `vendor_boot`
   (GKI) or `boot`/`init_boot` image, exposing the privileged operations the
   runtime needs.

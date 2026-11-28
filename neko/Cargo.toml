@@ -12,6 +12,7 @@ members = [
 default-members = [
     "ncore",
     "jni",
+    "store",
 ]
 resolver = "3"
 
