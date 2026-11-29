@@ -77,6 +77,12 @@ import me.nekosu.aqnya.ui.screens.settings.enums.NavBarStyle
 // leave the tab set use the same Cupertino-style slide as pushed pages.
 private const val TabFadeMillis = 70
 
+// Scene 只暴露装饰后的 NavEntry：`key` 是 private，`contentKey` 默认是
+// "$key:${key::class}" 这个字符串。因此顶层标签的根页用 metadata 自报层级，
+// 转场里据此区分「标签互切」和「推入/弹出二级页」。
+private const val TopLevelRouteKey = "me.nekosu.aqnya.topLevelRoute"
+private val TopLevelRouteMetadata: Map<String, Any> = mapOf(TopLevelRouteKey to true)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen() {
@@ -147,7 +153,7 @@ fun MainScreen() {
 
     val navEntryProvider =
         entryProvider<AppRoute> {
-            entry<AppRoute.Home> {
+            entry<AppRoute.Home>(metadata = TopLevelRouteMetadata) {
                 HomeScreen(
                     viewModel = homeViewModel,
                     onInstallClick = { navigator.navigate(AppRoute.ChooseInstall) },
@@ -155,7 +161,7 @@ fun MainScreen() {
                 )
             }
 
-            entry<AppRoute.Apps> {
+            entry<AppRoute.Apps>(metadata = TopLevelRouteMetadata) {
                 AppListScreen(
                     appViewModel = appViewModel,
                     onOpenApp = { pkg -> navigator.navigate(AppRoute.AppDetail(pkg)) },
@@ -163,16 +169,16 @@ fun MainScreen() {
                 )
             }
 
-            entry<AppRoute.Modules> {
+            entry<AppRoute.Modules>(metadata = TopLevelRouteMetadata) {
                 ModuleScreen()
             }
 
             // showRules 关闭时底栏不显示它，但栈里仍可能留着旧页面。
-            entry<AppRoute.Rules> {
+            entry<AppRoute.Rules>(metadata = TopLevelRouteMetadata) {
                 Box(Modifier.fillMaxSize())
             }
 
-            entry<AppRoute.Settings> {
+            entry<AppRoute.Settings>(metadata = TopLevelRouteMetadata) {
                 SettingsScreen(onNavigate = { navigator.navigate(it) })
             }
 
@@ -275,8 +281,8 @@ fun MainScreen() {
                         entries = entries,
                         modifier = Modifier.fillMaxSize(),
                         onBack = onBack,
-                        transitionSpec = { pushTransform(topLevelRoutes) },
-                        popTransitionSpec = { popTransform(topLevelRoutes) },
+                        transitionSpec = { pushTransform() },
+                        popTransitionSpec = { popTransform() },
                     )
                 }
             }
@@ -326,36 +332,28 @@ fun MainScreen() {
  * `pushTransform` 是 enter/exit，`popTransform` 是 popEnter/popExit，
  * 标签间则一律用同一段 70 ms 线性交叉淡化。NavDisplay 只比 NavHost 多一个
  * 可选的 sizeTransform，默认就是 null，因此没有额外的尺寸动画。
+ *
+ * 判断依据是 [TopLevelRouteMetadata]：NavEntry 的 `key` 在 1.2.x 里是 private，
+ * `contentKey` 只是 `"$key:${key::class}"` 的字符串，都不能直接还原路由。
  */
-private fun AnimatedContentTransitionScope<Scene<AppRoute>>.isTabSwitch(
-    topLevelRoutes: Set<AppRoute>,
-): Boolean {
-    // 注意不能用 NavEntry.contentKey：entryProvider 的默认 contentKey 是
-    // "$key:${key::class}" 这个 String，强转 AppRoute 会恒为 null，判断失效后
-    // 标签切换就会退化成二级页的横滑。NavEntry.key 才是返回栈里的原始路由。
-    val from = initialState.entries.lastOrNull()?.key
-    val to = targetState.entries.lastOrNull()?.key
-    return from != null && to != null && from in topLevelRoutes && to in topLevelRoutes
-}
+private fun AnimatedContentTransitionScope<Scene<AppRoute>>.isTabSwitch(): Boolean =
+    initialState.metadata[TopLevelRouteKey] == true &&
+        targetState.metadata[TopLevelRouteKey] == true
 
 /** Flutter 的 tab switcher 就是 70 ms 线性交叉淡化，进出两侧同参数。 */
 private fun AnimatedContentTransitionScope<*>.tabFade(): ContentTransform =
     fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing)) togetherWith
         fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
 
-private fun AnimatedContentTransitionScope<Scene<AppRoute>>.pushTransform(
-    topLevelRoutes: Set<AppRoute>,
-): ContentTransform =
-    if (isTabSwitch(topLevelRoutes)) {
+private fun AnimatedContentTransitionScope<Scene<AppRoute>>.pushTransform(): ContentTransform =
+    if (isTabSwitch()) {
         tabFade()
     } else {
         PageTransitions.enter() togetherWith PageTransitions.exit()
     }
 
-private fun AnimatedContentTransitionScope<Scene<AppRoute>>.popTransform(
-    topLevelRoutes: Set<AppRoute>,
-): ContentTransform =
-    if (isTabSwitch(topLevelRoutes)) {
+private fun AnimatedContentTransitionScope<Scene<AppRoute>>.popTransform(): ContentTransform =
+    if (isTabSwitch()) {
         tabFade()
     } else {
         PageTransitions.popEnter() togetherWith PageTransitions.popExit()
