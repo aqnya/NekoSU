@@ -4,6 +4,7 @@ package me.nekosu.aqnya.ui.screens
 import android.app.Application
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -274,22 +275,8 @@ fun MainScreen() {
                         entries = entries,
                         modifier = Modifier.fillMaxSize(),
                         onBack = onBack,
-                        transitionSpec = {
-                            if (isTabSwitch(topLevelRoutes)) {
-                                fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing)) togetherWith
-                                    fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
-                            } else {
-                                PageTransitions.enter() togetherWith PageTransitions.exit()
-                            }
-                        },
-                        popTransitionSpec = {
-                            if (isTabSwitch(topLevelRoutes)) {
-                                fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing)) togetherWith
-                                    fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
-                            } else {
-                                PageTransitions.popEnter() togetherWith PageTransitions.popExit()
-                            }
-                        },
+                        transitionSpec = { pushTransform(topLevelRoutes) },
+                        popTransitionSpec = { popTransform(topLevelRoutes) },
                     )
                 }
             }
@@ -332,7 +319,14 @@ fun MainScreen() {
     }
 }
 
-/** 标签之间切页只淡入淡出；推入/弹出二级页沿用 Cupertino 横滑。 */
+/**
+ * 标签之间切页只淡入淡出；推入/弹出二级页沿用 Cupertino 横滑。
+ *
+ * 这里与迁到 Navigation 3 之前的 NavHost 四段转场一一对应：
+ * `pushTransform` 是 enter/exit，`popTransform` 是 popEnter/popExit，
+ * 标签间则一律用同一段 70 ms 线性交叉淡化。NavDisplay 只比 NavHost 多一个
+ * 可选的 sizeTransform，默认就是 null，因此没有额外的尺寸动画。
+ */
 private fun AnimatedContentTransitionScope<Scene<AppRoute>>.isTabSwitch(
     topLevelRoutes: Set<AppRoute>,
 ): Boolean {
@@ -340,6 +334,29 @@ private fun AnimatedContentTransitionScope<Scene<AppRoute>>.isTabSwitch(
     val to = targetState.entries.lastOrNull()?.contentKey as? AppRoute
     return from in topLevelRoutes && to in topLevelRoutes
 }
+
+/** Flutter 的 tab switcher 就是 70 ms 线性交叉淡化，进出两侧同参数。 */
+private fun AnimatedContentTransitionScope<*>.tabFade(): ContentTransform =
+    fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing)) togetherWith
+        fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
+
+private fun AnimatedContentTransitionScope<Scene<AppRoute>>.pushTransform(
+    topLevelRoutes: Set<AppRoute>,
+): ContentTransform =
+    if (isTabSwitch(topLevelRoutes)) {
+        tabFade()
+    } else {
+        PageTransitions.enter() togetherWith PageTransitions.exit()
+    }
+
+private fun AnimatedContentTransitionScope<Scene<AppRoute>>.popTransform(
+    topLevelRoutes: Set<AppRoute>,
+): ContentTransform =
+    if (isTabSwitch(topLevelRoutes)) {
+        tabFade()
+    } else {
+        PageTransitions.popEnter() togetherWith PageTransitions.popExit()
+    }
 
 @Preview(showBackground = true)
 @Composable
