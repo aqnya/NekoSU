@@ -12,7 +12,6 @@ use std::sync::{Mutex, Once};
 
 use jni::EnvUnowned;
 use jni::errors::ThrowRuntimeExAndDefault;
-use jni::objects::JByteArray;
 use jni::objects::{JObject, JString};
 use jni::sys::{JNI_FALSE, JNI_TRUE, JNI_VERSION_1_6, jboolean, jbyteArray, jint, jlong, jstring};
 use kzcall::*;
@@ -99,34 +98,42 @@ pub extern "system" fn Java_me_nekosu_aqnya_core_Ncore_ctl(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_me_nekosu_aqnya_core_Ncore_setProfileProto(
+pub extern "system" fn Java_me_nekosu_aqnya_core_Ncore_setProfile(
     mut env: EnvUnowned,
     _this: JObject,
-    data: JByteArray,
+    uid: jint,
+    root_uid: jint,
+    caps: jlong,
+    ns: jint,
+    domain: JString,
 ) -> jint {
-    env.with_env(|env| -> jni::errors::Result<jint> {
-        let bytes = env.convert_byte_array(&data)?;
+    if uid < 0 || root_uid < 0 {
+        log::error!("set_profile: negative uid {uid} or root_uid {root_uid}");
+        return -1;
+    }
+    let Some(domain) = get_utf(&mut env, &domain) else {
+        log::error!("set_profile: invalid domain");
+        return -1;
+    };
 
-        let profile = match ProfileEntry::from_bytes(&bytes) {
-            Ok(p) => p,
-            Err(e) => {
-                log::error!("decode ProfileEntry failed: {e}");
-                return Ok(-1);
-            }
-        };
+    let profile = ProfileEntry {
+        uid: uid as u32,
+        root_uid: root_uid as u32,
+        caps: caps as u64,
+        ns,
+        domain,
+    };
 
-        if let Err(e) = set_profile(&profile) {
-            log::error!("set_profile failed: {e:#}");
+    if let Err(e) = set_profile(&profile) {
+        log::error!("set_profile failed: {e:#}");
+    }
+    match store::profile::save(&profile) {
+        Ok(()) => 0,
+        Err(e) => {
+            log::error!("save_profile failed: {e:#}");
+            -1
         }
-        match store::profile::save(&profile) {
-            Ok(()) => Ok(0),
-            Err(e) => {
-                log::error!("save_profile failed: {e:#}");
-                Ok(-1)
-            }
-        }
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -245,34 +252,27 @@ pub extern "system" fn Java_me_nekosu_aqnya_core_Ncore_featureGet(
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_me_nekosu_aqnya_core_Ncore_featureSet(
-    mut env: EnvUnowned,
+    _env: EnvUnowned,
     _this: JObject,
-    data: JByteArray,
+    id: jint,
+    value: jlong,
 ) -> jint {
-    env.with_env(|env| -> jni::errors::Result<jint> {
-        let bytes = env.convert_byte_array(&data)?;
+    let feat = FeatureEntry {
+        id,
+        value: value as u64,
+    };
 
-        let feat = match FeatureEntry::from_bytes(&bytes) {
-            Ok(p) => p,
-            Err(e) => {
-                log::error!("decode FeatureEntry failed: {e}");
-                return Ok(-1);
-            }
-        };
-
-        if let Err(e) = feature_set(&feat) {
+    if let Err(e) = feature_set(&feat) {
+        log::error!("set_feature failed: {e:#}");
+        return -1;
+    }
+    match store::feature::save_feature(&feat) {
+        Ok(()) => 0,
+        Err(e) => {
             log::error!("set_feature failed: {e:#}");
-            return Ok(-1);
+            -1
         }
-        match store::feature::save_feature(&feat) {
-            Ok(()) => Ok(0),
-            Err(e) => {
-                log::error!("set_feature failed: {e:#}");
-                Ok(-1)
-            }
-        }
-    })
-    .resolve::<ThrowRuntimeExAndDefault>()
+    }
 }
 
 #[unsafe(no_mangle)]

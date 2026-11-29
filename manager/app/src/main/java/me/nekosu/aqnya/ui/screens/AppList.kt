@@ -60,7 +60,6 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.protobuf.ProtoBuf
 import me.nekosu.aqnya.R
 import me.nekosu.aqnya.core.Ncore
-import me.nekosu.aqnya.proto.profileEntry
 import me.nekosu.aqnya.ui.component.AppCard
 import me.nekosu.aqnya.ui.component.SearchAppBar
 import me.nekosu.aqnya.ui.component.groupShape
@@ -327,14 +326,12 @@ class AppViewModel(
             try {
                 if (config != null) {
                     val capsBits = config.caps.fold(0L) { acc, cap -> acc or (1L shl cap.value) }
-                    Ncore.setProfileProto(
-                        profileEntry {
-                            uid = app.uid
-                            rootUid = config.rootUid
-                            caps = capsBits
-                            domain = config.selinuxDomain
-                            ns = config.namespace.value
-                        }.toByteArray(),
+                    Ncore.setProfile(
+                        uid = app.uid,
+                        rootUid = config.rootUid,
+                        caps = capsBits,
+                        ns = config.namespace.value,
+                        domain = config.selinuxDomain,
                     )
                 } else {
                     Ncore.removeProfile(app.uid)

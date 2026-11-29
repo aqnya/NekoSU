@@ -85,8 +85,14 @@ object Ncore {
         invert: Boolean,
     ): Int
 
-    @JvmName("setProfileProto")
-    private external fun nativeSetProfileProto(data: ByteArray): Int
+    @JvmName("setProfile")
+    private external fun nativeSetProfile(
+        uid: Int,
+        rootUid: Int,
+        caps: Long,
+        ns: Int,
+        domain: String,
+    ): Int
 
     @JvmName("listProfiles")
     private external fun nativeListProfiles(): String?
@@ -139,7 +145,10 @@ object Ncore {
     private external fun nativeFeatureGet(id: Int): Long
 
     @JvmName("featureSet")
-    private external fun nativeFeatureSet(data: ByteArray): Int
+    private external fun nativeFeatureSet(
+        id: Int,
+        value: Long,
+    ): Int
 
     @JvmName("getSlotSuffix")
     private external fun nativeGetSlotSuffix(): String?
@@ -180,8 +189,14 @@ object Ncore {
         invert: Boolean,
     ): Int = runJni { nativeAddSelinuxRule(src, tgt, cls, perm, effect, invert) }
 
-    @JvmName("setProfileProtoApi")
-    fun setProfileProto(data: ByteArray): Int = runJni { nativeSetProfileProto(data) }
+    @JvmName("setProfileApi")
+    fun setProfile(
+        uid: Int,
+        rootUid: Int,
+        caps: Long,
+        ns: Int,
+        domain: String,
+    ): Int = runJni { nativeSetProfile(uid, rootUid, caps, ns, domain) }
 
     @JvmName("listProfilesApi")
     fun listProfiles(): String? = runJni { nativeListProfiles() }
@@ -241,7 +256,10 @@ object Ncore {
     fun featureGet(id: Int): Long = runJni { nativeFeatureGet(id) }
 
     @JvmName("featureSetApi")
-    fun featureSet(data: ByteArray): Int = runJni { nativeFeatureSet(data) }
+    fun featureSet(
+        id: Int,
+        value: Long,
+    ): Int = runJni { nativeFeatureSet(id, value) }
 
     @JvmName("getSlotSuffixApi")
     fun getSlotSuffix(): String? = runJni { nativeGetSlotSuffix() }

@@ -2,7 +2,6 @@
 package me.nekosu.aqnya.data.kernel
 
 import me.nekosu.aqnya.core.Ncore
-import me.nekosu.aqnya.proto.featureEntry
 
 object KernelFeature {
     const val SELINUX_HIDE = 1
@@ -39,12 +38,7 @@ object KernelFeature {
     ): Boolean {
         val ret =
             runCatching {
-                Ncore.featureSet(
-                    featureEntry {
-                        this.id = id
-                        value = if (enabled) 1L else 0L
-                    }.toByteArray(),
-                )
+                Ncore.featureSet(id, if (enabled) 1L else 0L)
             }.getOrNull() ?: return false
         return ret == 0
     }
