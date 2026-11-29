@@ -330,9 +330,12 @@ fun MainScreen() {
 private fun AnimatedContentTransitionScope<Scene<AppRoute>>.isTabSwitch(
     topLevelRoutes: Set<AppRoute>,
 ): Boolean {
-    val from = initialState.entries.lastOrNull()?.contentKey as? AppRoute
-    val to = targetState.entries.lastOrNull()?.contentKey as? AppRoute
-    return from in topLevelRoutes && to in topLevelRoutes
+    // 注意不能用 NavEntry.contentKey：entryProvider 的默认 contentKey 是
+    // "$key:${key::class}" 这个 String，强转 AppRoute 会恒为 null，判断失效后
+    // 标签切换就会退化成二级页的横滑。NavEntry.key 才是返回栈里的原始路由。
+    val from = initialState.entries.lastOrNull()?.key
+    val to = targetState.entries.lastOrNull()?.key
+    return from != null && to != null && from in topLevelRoutes && to in topLevelRoutes
 }
 
 /** Flutter 的 tab switcher 就是 70 ms 线性交叉淡化，进出两侧同参数。 */
