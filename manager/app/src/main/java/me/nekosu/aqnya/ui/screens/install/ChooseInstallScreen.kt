@@ -31,11 +31,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import me.nekosu.aqnya.R
 import me.nekosu.aqnya.core.model.InstallStrategy
 import me.nekosu.aqnya.core.model.InstallTarget
-import me.nekosu.aqnya.core.navigation.AppRoute
 import me.nekosu.aqnya.ui.component.CardGroup
 import me.nekosu.aqnya.ui.component.CardItem
 import me.nekosu.aqnya.ui.component.ListRow
@@ -45,7 +43,10 @@ import me.nekosu.aqnya.ui.component.PageSection
 import me.nekosu.aqnya.ui.theme.ContinuousCornerShape
 
 @Composable
-fun ChooseInstallScreen(navController: NavController) {
+fun ChooseInstallScreen(
+    onBack: () -> Unit,
+    onInstall: (InstallTarget, InstallStrategy) -> Unit,
+) {
     val context = LocalContext.current
     val installViewModel: InstallViewModel =
         viewModel(factory = InstallViewModelFactory(context.applicationContext as Application))
@@ -55,20 +56,20 @@ fun ChooseInstallScreen(navController: NavController) {
 
     Page(
         title = stringResource(R.string.install_title),
-        onBack = { navController.popBackStack() },
+        onBack = onBack,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         InstallTargetSection(
             target = InstallTarget.VENDOR_BOOT,
             state = state,
-            onSelect = { strategy -> navController.navigate(AppRoute.install(InstallTarget.VENDOR_BOOT, strategy)) },
+            onSelect = { strategy -> onInstall(InstallTarget.VENDOR_BOOT, strategy) },
         )
 
         InstallTargetSection(
             target = InstallTarget.INIT_BOOT,
             state = state,
-            onSelect = { strategy -> navController.navigate(AppRoute.install(InstallTarget.INIT_BOOT, strategy)) },
+            onSelect = { strategy -> onInstall(InstallTarget.INIT_BOOT, strategy) },
         )
     }
 }

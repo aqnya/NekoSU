@@ -55,10 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
-import androidx.navigation.NavHostController
 import me.nekosu.aqnya.BuildConfig
 import me.nekosu.aqnya.R
-import me.nekosu.aqnya.core.navigation.AppRoute
 import me.nekosu.aqnya.ui.component.AppListItem
 import me.nekosu.aqnya.ui.component.AppTopAppBar
 import me.nekosu.aqnya.ui.component.CardGroup
@@ -67,7 +65,10 @@ import me.nekosu.aqnya.ui.component.ModeLabel
 private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
 
 @Composable
-fun AboutScreen(navController: NavHostController) {
+fun AboutScreen(
+    onBack: () -> Unit,
+    onOpenSource: () -> Unit,
+) {
     val context = LocalContext.current
     val isInPreview = LocalInspectionMode.current
     val versionName =
@@ -88,11 +89,11 @@ fun AboutScreen(navController: NavHostController) {
     AboutScreenContent(
         versionName = versionName,
         channel = channel,
-        onBack = { navController.popBackStack() },
+        onBack = onBack,
         onRepositoryClick = {
             context.startActivity(Intent(Intent.ACTION_VIEW, REPOSITORY_URL.toUri()))
         },
-        onOpenSourceClick = { navController.navigate(AppRoute.OpenSource) },
+        onOpenSourceClick = onOpenSource,
     )
 }
 

@@ -48,7 +48,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.nekosu.aqnya.R
@@ -76,7 +75,7 @@ import me.nekosu.aqnya.util.LogUtils
  */
 @Composable
 fun InstallScreen(
-    navController: NavController,
+    onBack: () -> Unit,
     target: InstallTarget,
     strategy: InstallStrategy,
 ) {
@@ -86,7 +85,7 @@ fun InstallScreen(
 
     val state by installViewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
-    val leavePage: () -> Unit = { navController.popBackStack() }
+    val leavePage = onBack
 
     val pickVendorBoot =
         rememberLauncherForActivityResult(

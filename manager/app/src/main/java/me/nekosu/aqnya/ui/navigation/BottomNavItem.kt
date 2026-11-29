@@ -18,41 +18,41 @@ import me.nekosu.aqnya.R
 import me.nekosu.aqnya.core.navigation.AppRoute
 
 sealed class BottomNavItem(
-    val route: String,
+    val key: AppRoute,
     @StringRes val titleRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
 ) {
     object Home : BottomNavItem(
-        route = AppRoute.Home,
+        key = AppRoute.Home,
         titleRes = R.string.nav_home,
         selectedIcon = Icons.Rounded.Home,
         unselectedIcon = Icons.Outlined.Home,
     )
 
     object History : BottomNavItem(
-        route = AppRoute.Apps,
+        key = AppRoute.Apps,
         titleRes = R.string.nav_apps,
         selectedIcon = Icons.AutoMirrored.Rounded.List,
         unselectedIcon = Icons.AutoMirrored.Outlined.List,
     )
 
     object Modules : BottomNavItem(
-        route = AppRoute.Modules,
+        key = AppRoute.Modules,
         titleRes = R.string.nav_modules,
         selectedIcon = Icons.Rounded.Extension,
         unselectedIcon = Icons.Outlined.Extension,
     )
 
     object FmacRules : BottomNavItem(
-        route = AppRoute.Rules,
+        key = AppRoute.Rules,
         titleRes = R.string.nav_rules,
         selectedIcon = Icons.Rounded.Security,
         unselectedIcon = Icons.Outlined.Security,
     )
 
     object Settings : BottomNavItem(
-        route = AppRoute.Settings,
+        key = AppRoute.Settings,
         titleRes = R.string.nav_settings,
         selectedIcon = Icons.Rounded.Settings,
         unselectedIcon = Icons.Outlined.Settings,

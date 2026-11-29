@@ -4,12 +4,11 @@ package me.nekosu.aqnya.ui.screens
 import android.app.Application
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -33,21 +32,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.NavDisplay
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
-import me.nekosu.aqnya.core.model.InstallStrategy
-import me.nekosu.aqnya.core.model.InstallTarget
 import me.nekosu.aqnya.core.navigation.AppRoute
+import me.nekosu.aqnya.core.navigation.Navigator
+import me.nekosu.aqnya.core.navigation.rememberNavigationState
 import me.nekosu.aqnya.data.prefs.AppPreferences
 import me.nekosu.aqnya.feature.home.presentation.HomeViewModel
 import me.nekosu.aqnya.feature.home.presentation.HomeViewModelFactory
@@ -78,52 +76,15 @@ import me.nekosu.aqnya.ui.screens.settings.enums.NavBarStyle
 // leave the tab set use the same Cupertino-style slide as pushed pages.
 private const val TabFadeMillis = 70
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(navItems: List<BottomNavItem>): Boolean {
-    val routes = navItems.map { it.route }
-    return initialState.destination.route in routes && targetState.destination.route in routes
-}
-
-private fun tabTransitionEnter(navItems: List<BottomNavItem>): AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition =
-    {
-        if (isTabSwitch(navItems)) {
-            fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
-        } else {
-            PageTransitions.enter()
-        }
-    }
-
-private fun tabTransitionExit(navItems: List<BottomNavItem>): AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
-    {
-        if (isTabSwitch(navItems)) {
-            fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
-        } else {
-            PageTransitions.exit()
-        }
-    }
-
-private fun tabTransitionPopEnter(navItems: List<BottomNavItem>): AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition =
-    {
-        if (isTabSwitch(navItems)) {
-            fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
-        } else {
-            PageTransitions.popEnter()
-        }
-    }
-
-private fun tabTransitionPopExit(navItems: List<BottomNavItem>): AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition =
-    {
-        if (isTabSwitch(navItems)) {
-            fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
-        } else {
-            PageTransitions.popExit()
-        }
-    }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen() {
-    val navController = rememberNavController()
+    // Navigation 3: 每个顶层标签一条返回栈，切标签不清空对方栈。
+    val navigationState = rememberNavigationState()
+    val navigator = remember { Navigator(navigationState) }
     val context = LocalContext.current
+    val onBackPressedDispatcher =
+        androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
     val navBarStyleValue by AppPreferences.navBarStyleFlow(context).collectAsState(
         initial = AppPreferences.navBarStyle(context),
@@ -141,19 +102,24 @@ fun MainScreen() {
         viewModel(
             factory = HomeViewModelFactory(context.applicationContext as Application),
         )
+    // AppList 与 AppDetail 共享同一个实例：详情页保存配置后列表立刻刷新，
+    // 不再依赖 Navigation 2 的 previousBackStackEntry 传结果。
+    val appViewModel: AppViewModel =
+        viewModel(
+            factory = AppViewModelFactory(context.applicationContext),
+        )
     val showRules by AppPreferences.showRulesFlow(context).collectAsState(initial = false)
     val navItems = remember(showRules) { BottomNavItem.items(showRules) }
+    val topLevelRoutes = remember(navItems) { navItems.map { it.key }.toSet() }
 
     val miuiAppsPermState = rememberPermissionState(AppPermission.MIUI_GET_INSTALLED_APPS)
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
-    val bottomBarRoutes = remember(navItems) { navItems.map { it.route }.toSet() }
-    val showBottomBar = currentRoute in bottomBarRoutes
-    val selectedIndex = navItems.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    val currentRoute = navigationState.currentRoute
+    val showBottomBar = currentRoute in topLevelRoutes
+    val selectedIndex = navItems.indexOfFirst { it.key == currentRoute }.coerceAtLeast(0)
 
     LaunchedEffect(currentRoute) {
-        if (currentRoute == BottomNavItem.Home.route) {
+        if (currentRoute == AppRoute.Home) {
             delay(300)
             homeViewModel.refresh()
         }
@@ -168,18 +134,121 @@ fun MainScreen() {
     }
 
     val onTabClick: (Int) -> Unit = { index ->
-        val target = navItems.getOrNull(index)?.route
-        if (target != null && target != currentRoute) {
-            navController.navigate(target) {
-                // 回到 Tab 根，保存/恢复各 Tab 的滚动状态等
-                popUpTo(BottomNavItem.Home.route) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
+        navItems.getOrNull(index)?.key?.let { navigator.switchTab(it) }
+    }
+    val onBack: () -> Unit = {
+        if (navigationState.canGoBack()) {
+            navigator.goBack()
+        } else if (onBackPressedDispatcher != null) {
+            onBackPressedDispatcher.onBackPressed()
         }
     }
+
+    val navEntryProvider =
+        entryProvider<AppRoute> {
+            entry<AppRoute.Home> {
+                HomeScreen(
+                    viewModel = homeViewModel,
+                    onInstallClick = { navigator.navigate(AppRoute.ChooseInstall) },
+                    onAboutClick = { navigator.navigate(AppRoute.About) },
+                )
+            }
+
+            entry<AppRoute.Apps> {
+                AppListScreen(
+                    appViewModel = appViewModel,
+                    onOpenApp = { pkg -> navigator.navigate(AppRoute.AppDetail(pkg)) },
+                    extraBottomPadding = bottomBarClearance,
+                )
+            }
+
+            entry<AppRoute.Modules> {
+                ModuleScreen()
+            }
+
+            // showRules 关闭时底栏不显示它，但栈里仍可能留着旧页面。
+            entry<AppRoute.Rules> {
+                Box(Modifier.fillMaxSize())
+            }
+
+            entry<AppRoute.Settings> {
+                SettingsScreen(onNavigate = { navigator.navigate(it) })
+            }
+
+            entry<AppRoute.SettingsAppearance> {
+                AppearanceSettingsScreen(onBack = onBack)
+            }
+
+            entry<AppRoute.SettingsFeatures> {
+                FeatureSettingsScreen(onBack = onBack)
+            }
+
+            entry<AppRoute.SettingsTools> {
+                ToolsSettingsScreen(onBack = onBack)
+            }
+
+            entry<AppRoute.SettingsLanguage> {
+                LanguageSettingsScreen(onBack = onBack)
+            }
+
+            entry<AppRoute.About> {
+                AboutScreen(
+                    onBack = onBack,
+                    onOpenSource = { navigator.navigate(AppRoute.OpenSource) },
+                )
+            }
+
+            entry<AppRoute.OpenSource> {
+                OpenSourceScreen(onBack = onBack)
+            }
+
+            entry<AppRoute.ChooseInstall> {
+                ChooseInstallScreen(
+                    onBack = onBack,
+                    onInstall = { target, strategy ->
+                        navigator.navigate(AppRoute.Install(target, strategy))
+                    },
+                )
+            }
+
+            entry<AppRoute.Install> { key ->
+                InstallScreen(
+                    onBack = onBack,
+                    target = key.target,
+                    strategy = key.strategy,
+                )
+            }
+
+            entry<AppRoute.AppDetail> { key ->
+                val app = appViewModel.allApps.find { it.packageName == key.packageName }
+                if (app != null) {
+                    AppDetailScreen(
+                        app = app,
+                        config = appViewModel.appConfigs[key.packageName],
+                        onSave = { appViewModel.setAppConfig(app, it) },
+                        onBack = onBack,
+                    )
+                } else {
+                    LaunchedEffect(key.packageName) {
+                        appViewModel.loadApps()
+                    }
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        LoadingState()
+                    }
+                }
+            }
+        }
+
+    val entries =
+        rememberDecoratedNavEntries(
+            backStack = navigationState.currentStack,
+            entryDecorators =
+                listOf(
+                    rememberSaveableStateHolderNavEntryDecorator<AppRoute>(),
+                    rememberViewModelStoreNavEntryDecorator<AppRoute>(),
+                ),
+            entryProvider = navEntryProvider,
+        )
 
     val hazeState = rememberHazeState()
     val backdrop = rememberLayerBackdrop()
@@ -201,159 +270,27 @@ fun MainScreen() {
                             .then(if (glassStyle) Modifier.hazeSource(hazeState) else Modifier)
                             .then(if (glassStyle) Modifier.layerBackdrop(backdrop) else Modifier),
                 ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = BottomNavItem.Home.route,
+                    NavDisplay(
+                        entries = entries,
                         modifier = Modifier.fillMaxSize(),
-                        enterTransition = { PageTransitions.enter() },
-                        exitTransition = { PageTransitions.exit() },
-                        popEnterTransition = { PageTransitions.popEnter() },
-                        popExitTransition = { PageTransitions.popExit() },
-                    ) {
-                        composable(
-                            route = BottomNavItem.Home.route,
-                            enterTransition = tabTransitionEnter(navItems),
-                            exitTransition = tabTransitionExit(navItems),
-                            popEnterTransition = tabTransitionPopEnter(navItems),
-                            popExitTransition = tabTransitionPopExit(navItems),
-                        ) {
-                            HomeScreen(
-                                viewModel = homeViewModel,
-                                onInstallClick = { navController.navigate(AppRoute.ChooseInstall) },
-                                onAboutClick = { navController.navigate(AppRoute.About) },
-                            )
-                        }
-
-                        composable(
-                            route = BottomNavItem.History.route,
-                            enterTransition = tabTransitionEnter(navItems),
-                            exitTransition = tabTransitionExit(navItems),
-                            popEnterTransition = tabTransitionPopEnter(navItems),
-                            popExitTransition = tabTransitionPopExit(navItems),
-                        ) {
-                            AppListScreen(
-                                navController = navController,
-                                extraBottomPadding = bottomBarClearance,
-                            )
-                        }
-
-                        composable(
-                            route = BottomNavItem.Modules.route,
-                            enterTransition = tabTransitionEnter(navItems),
-                            exitTransition = tabTransitionExit(navItems),
-                            popEnterTransition = tabTransitionPopEnter(navItems),
-                            popExitTransition = tabTransitionPopExit(navItems),
-                        ) {
-                            ModuleScreen()
-                        }
-
-                        composable(
-                            route = BottomNavItem.Settings.route,
-                            enterTransition = tabTransitionEnter(navItems),
-                            exitTransition = tabTransitionExit(navItems),
-                            popEnterTransition = tabTransitionPopEnter(navItems),
-                            popExitTransition = tabTransitionPopExit(navItems),
-                        ) {
-                            SettingsScreen(navController)
-                        }
-
-                        composable(
-                            route = AppRoute.SettingsAppearance,
-                        ) {
-                            AppearanceSettingsScreen(onBack = { navController.popBackStack() })
-                        }
-
-                        composable(
-                            route = AppRoute.SettingsFeatures,
-                        ) {
-                            FeatureSettingsScreen(onBack = { navController.popBackStack() })
-                        }
-
-                        composable(
-                            route = AppRoute.SettingsTools,
-                        ) {
-                            ToolsSettingsScreen(onBack = { navController.popBackStack() })
-                        }
-
-                        composable(
-                            route = AppRoute.SettingsLanguage,
-                        ) {
-                            LanguageSettingsScreen(onBack = { navController.popBackStack() })
-                        }
-
-                        composable(
-                            route = AppRoute.About,
-                        ) {
-                            AboutScreen(navController)
-                        }
-
-                        composable(
-                            route = AppRoute.OpenSource,
-                        ) {
-                            OpenSourceScreen(navController)
-                        }
-
-                        composable(
-                            route = AppRoute.InstallPattern,
-                            arguments =
-                                listOf(
-                                    navArgument("target") { type = NavType.StringType },
-                                    navArgument("strategy") { type = NavType.StringType },
-                                ),
-                        ) { backStackEntry ->
-                            val target =
-                                backStackEntry.arguments?.getString("target")?.let { name ->
-                                    InstallTarget.entries.firstOrNull { it.name == name }
-                                }
-                            val strategy =
-                                backStackEntry.arguments?.getString("strategy")?.let { name ->
-                                    InstallStrategy.entries.firstOrNull { it.name == name }
-                                }
-                            if (target == null || strategy == null) {
-                                LaunchedEffect(Unit) { navController.popBackStack() }
+                        onBack = onBack,
+                        transitionSpec = {
+                            if (isTabSwitch(topLevelRoutes)) {
+                                fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing)) togetherWith
+                                    fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
                             } else {
-                                InstallScreen(navController, target, strategy)
+                                PageTransitions.enter() togetherWith PageTransitions.exit()
                             }
-                        }
-
-                        composable(
-                            route = AppRoute.ChooseInstall,
-                        ) {
-                            ChooseInstallScreen(navController)
-                        }
-
-                        composable(AppRoute.AppDetailPattern) { backStackEntry ->
-                            val pkg = backStackEntry.arguments?.getString("packageName")
-                            if (pkg == null) {
-                                LaunchedEffect(Unit) { navController.popBackStack() }
-                                return@composable
-                            }
-                            val appViewModel: AppViewModel = viewModel(factory = AppViewModelFactory(context.applicationContext))
-                            val app = appViewModel.allApps.find { it.packageName == pkg }
-
-                            if (app != null) {
-                                AppDetailScreen(
-                                    app = app,
-                                    config = appViewModel.appConfigs[pkg],
-                                    onSave = { appViewModel.setAppConfig(app, it) },
-                                    onBack = { navController.popBackStack() },
-                                )
+                        },
+                        popTransitionSpec = {
+                            if (isTabSwitch(topLevelRoutes)) {
+                                fadeIn(animationSpec = tween(TabFadeMillis, easing = LinearEasing)) togetherWith
+                                    fadeOut(animationSpec = tween(TabFadeMillis, easing = LinearEasing))
                             } else {
-                                LaunchedEffect(Unit) {
-                                    appViewModel.loadApps()
-                                    if (appViewModel.allApps.none { it.packageName == pkg }) {
-                                        navController.popBackStack()
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    LoadingState()
-                                }
+                                PageTransitions.popEnter() togetherWith PageTransitions.popExit()
                             }
-                        }
-                    }
+                        },
+                    )
                 }
             }
 
@@ -393,6 +330,15 @@ fun MainScreen() {
             }
         }
     }
+}
+
+/** 标签之间切页只淡入淡出；推入/弹出二级页沿用 Cupertino 横滑。 */
+private fun AnimatedContentTransitionScope<Scene<AppRoute>>.isTabSwitch(
+    topLevelRoutes: Set<AppRoute>,
+): Boolean {
+    val from = initialState.entries.lastOrNull()?.contentKey as? AppRoute
+    val to = targetState.entries.lastOrNull()?.contentKey as? AppRoute
+    return from in topLevelRoutes && to in topLevelRoutes
 }
 
 @Preview(showBackground = true)

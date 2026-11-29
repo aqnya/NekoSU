@@ -47,8 +47,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +60,6 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.protobuf.ProtoBuf
 import me.nekosu.aqnya.R
 import me.nekosu.aqnya.core.Ncore
-import me.nekosu.aqnya.core.navigation.AppRoute
 import me.nekosu.aqnya.proto.profileEntry
 import me.nekosu.aqnya.ui.component.AppCard
 import me.nekosu.aqnya.ui.component.SearchAppBar
@@ -413,11 +410,14 @@ fun getAdapterShape(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppListScreen(
-    navController: NavController,
+    onOpenApp: (String) -> Unit,
     extraBottomPadding: Dp = 0.dp,
+    appViewModel: AppViewModel? = null,
 ) {
     val context = LocalContext.current.applicationContext
-    val viewModel: AppViewModel = viewModel(factory = AppViewModelFactory(context))
+    // MainScreen 传入共享实例，让详情页保存的配置立刻反映到这里；预览走自己的实例。
+    val viewModel: AppViewModel =
+        appViewModel ?: androidx.lifecycle.viewmodel.compose.viewModel(factory = AppViewModelFactory(context))
     val listState = viewModel.listState
     val apps = viewModel.filteredApps
     val filterMode = viewModel.filterMode
@@ -430,18 +430,6 @@ fun AppListScreen(
     val motionScheme = MaterialTheme.motionScheme
 
     LaunchedEffect(Unit) { viewModel.loadApps() }
-
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    LaunchedEffect(navBackStackEntry) {
-        val route = navBackStackEntry?.destination?.route ?: return@LaunchedEffect
-        if (route.startsWith("app_detail/")) {
-        } else {
-            val prevEntry = navController.previousBackStackEntry
-            val pkg = prevEntry?.arguments?.getString("packageName") ?: return@LaunchedEffect
-            delay(150)
-            viewModel.refreshAppConfig(pkg)
-        }
-    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -574,7 +562,7 @@ fun AppListScreen(
                             AppInfoItem(
                                 app = app,
                                 allowed = viewModel.appConfigs.containsKey(app.packageName),
-                                onClick = { navController.navigate(AppRoute.appDetail(app.packageName)) },
+                                onClick = { onOpenApp(app.packageName) },
                                 shape = groupShape(index, allItems.size),
                                 modifier =
                                     Modifier.animateItem(
@@ -754,8 +742,7 @@ fun AppIcon(
 @Preview(showBackground = true)
 @Composable
 fun PreviewAppListScreen() {
-    val navController = androidx.navigation.compose.rememberNavController()
     MaterialTheme {
-        AppListScreen(navController = navController)
+        AppListScreen(onOpenApp = {})
     }
 }

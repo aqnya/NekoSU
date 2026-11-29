@@ -36,8 +36,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
 import me.nekosu.aqnya.R
 import me.nekosu.aqnya.ui.component.AppTopAppBar
 import me.nekosu.aqnya.ui.component.CardItem
@@ -45,7 +43,7 @@ import me.nekosu.aqnya.ui.component.groupShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OpenSourceScreen(navController: NavHostController) {
+fun OpenSourceScreen(onBack: () -> Unit) {
     val scrollBehavior = pinnedScrollBehavior(rememberTopAppBarState())
     val context = LocalContext.current
 
@@ -55,7 +53,7 @@ fun OpenSourceScreen(navController: NavHostController) {
             AppTopAppBar(
                 title = stringResource(R.string.open_source_title),
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.cd_back),
@@ -183,6 +181,6 @@ private fun getLicense(type: LicenseType): String =
 @Composable
 fun OpenSourceScreenPreview() {
     OpenSourceScreen(
-        navController = rememberNavController(),
+        onBack = {},
     )
 }

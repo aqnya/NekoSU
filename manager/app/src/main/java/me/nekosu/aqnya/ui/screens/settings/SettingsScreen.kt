@@ -30,7 +30,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import me.nekosu.aqnya.R
@@ -45,7 +44,7 @@ import me.nekosu.aqnya.util.LocaleHelper
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(navController: NavController) {
+fun SettingsScreen(onNavigate: (AppRoute) -> Unit) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
 
@@ -102,7 +101,7 @@ fun SettingsScreen(navController: NavController) {
                         icon = Icons.Rounded.Palette,
                         title = stringResource(R.string.theme_title),
                         summary = appearanceSummary,
-                        onClick = { navController.navigate(AppRoute.SettingsAppearance) },
+                        onClick = { onNavigate(AppRoute.SettingsAppearance) },
                     )
                 }
                 item {
@@ -110,7 +109,7 @@ fun SettingsScreen(navController: NavController) {
                         icon = Icons.Rounded.Tune,
                         title = stringResource(R.string.settings_section_kernel),
                         summary = stringResource(R.string.settings_group_kernel_summary),
-                        onClick = { navController.navigate(AppRoute.SettingsFeatures) },
+                        onClick = { onNavigate(AppRoute.SettingsFeatures) },
                     )
                 }
                 item {
@@ -118,7 +117,7 @@ fun SettingsScreen(navController: NavController) {
                         icon = Icons.Rounded.Build,
                         title = stringResource(R.string.settings_section_tools),
                         summary = stringResource(R.string.settings_group_tools_summary),
-                        onClick = { navController.navigate(AppRoute.SettingsTools) },
+                        onClick = { onNavigate(AppRoute.SettingsTools) },
                     )
                 }
                 item {
@@ -126,7 +125,7 @@ fun SettingsScreen(navController: NavController) {
                         icon = Icons.Rounded.Translate,
                         title = stringResource(R.string.language_title),
                         summary = currentLangLabel,
-                        onClick = { navController.navigate(AppRoute.SettingsLanguage) },
+                        onClick = { onNavigate(AppRoute.SettingsLanguage) },
                     )
                 }
                 item {
@@ -134,7 +133,7 @@ fun SettingsScreen(navController: NavController) {
                         icon = Icons.Rounded.Info,
                         title = stringResource(R.string.about),
                         summary = stringResource(R.string.settings_about_summary),
-                        onClick = { navController.navigate(AppRoute.About) },
+                        onClick = { onNavigate(AppRoute.About) },
                     )
                 }
             }
