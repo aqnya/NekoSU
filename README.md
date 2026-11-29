@@ -17,9 +17,7 @@
 
   <p>
     <a href="#overview">Overview</a> ·
-    <a href="#features">Features</a> ·
-    <a href="#architecture">Architecture</a> ·
-    <a href="#build">Build</a> ·
+    <a href="docs/Build.md">Build</a> ·
     <a href="#install">Install</a> ·
     <a href="#license">License</a>
   </p>
