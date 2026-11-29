@@ -108,7 +108,10 @@ jobs:
           manager/gradle/libs.versions.toml
           manager/app/build.gradle.kts
           neko/build.gradle.kts
-
+          
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v5
+        
     - name: Cache Android NDK
       id: ndk-cache
       uses: actions/cache@v6
