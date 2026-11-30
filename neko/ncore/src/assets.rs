@@ -17,9 +17,13 @@ mod android {
             if file.ends_with(".ko") {
                 continue;
             }
+            let path = format!("{BINARY_DIR}{file}");
+            if ignore_if_exist && std::path::Path::new(&path).exists() {
+                continue;
+            }
             let asset =
                 Asset::get(&file).ok_or_else(|| anyhow::anyhow!("asset not found: {file}"))?;
-            ensure_binary(format!("{BINARY_DIR}{file}"), &asset.data, ignore_if_exist)?;
+            ensure_binary(path, &asset.data, ignore_if_exist)?;
         }
 
         // Create resetprop -> ncore symlink (resetprop is now built into ncore)

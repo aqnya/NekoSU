@@ -1,39 +1,85 @@
 mod proto {
-    include!(concat!(env!("OUT_DIR"), "/me.nekosu.aqnya.proto.rs"));
-
-    use prost::Message;
+    use serde::{Deserialize, Serialize};
+    use std::fmt;
 
     #[derive(Debug)]
-    pub struct Error(prost::DecodeError);
+    pub struct Error(String);
 
-    impl std::fmt::Display for Error {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            write!(f, "proto decode failed: {}", self.0)
+    impl fmt::Display for Error {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            write!(f, "proto codec failed: {}", self.0)
+        }
+    }
+    impl std::error::Error for Error {}
+
+    impl From<postcard::Error> for Error {
+        fn from(e: postcard::Error) -> Self {
+            Error(e.to_string())
         }
     }
 
-    impl std::error::Error for Error {}
-
-    macro_rules! impl_codec {
-        ($($t:ty),* $(,)?) => {
-            $(
-                impl $t {
-                    pub fn to_bytes(&self) -> Vec<u8> {
-                        self.encode_to_vec()
-                    }
-
-                    pub fn from_bytes(bytes: &[u8]) -> Result<Self, $crate::proto::Error> {
-                        Self::decode(bytes).map_err($crate::proto::Error)
-                    }
-                }
-            )*
-        };
+    #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+    pub struct FeatureEntry {
+        pub id: i32,
+        pub value: u64,
     }
 
-    impl_codec!(ProfileEntry,);
-    impl_codec!(ProfileStore,);
-    impl_codec!(FeatureEntry,);
-    impl_codec!(FeatureStore,);
+    #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+    pub struct FeatureStore {
+        pub entries: Vec<FeatureEntry>,
+        pub total: u32,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+    pub struct ProfileEntry {
+        pub uid: u32,
+        pub root_uid: u32,
+        pub caps: u64,
+        pub ns: i32,
+        pub domain: String,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+    pub struct ProfileStore {
+        pub entries: Vec<ProfileEntry>,
+        pub total: u32,
+    }
+
+    impl FeatureEntry {
+        pub fn to_bytes(&self) -> Vec<u8> {
+            postcard::to_allocvec(self).expect("postcard serialize FeatureEntry")
+        }
+        pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+            Ok(postcard::from_bytes(bytes)?)
+        }
+    }
+
+    impl FeatureStore {
+        pub fn to_bytes(&self) -> Vec<u8> {
+            postcard::to_allocvec(self).expect("postcard serialize FeatureStore")
+        }
+        pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+            Ok(postcard::from_bytes(bytes)?)
+        }
+    }
+
+    impl ProfileEntry {
+        pub fn to_bytes(&self) -> Vec<u8> {
+            postcard::to_allocvec(self).expect("postcard serialize ProfileEntry")
+        }
+        pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+            Ok(postcard::from_bytes(bytes)?)
+        }
+    }
+
+    impl ProfileStore {
+        pub fn to_bytes(&self) -> Vec<u8> {
+            postcard::to_allocvec(self).expect("postcard serialize ProfileStore")
+        }
+        pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+            Ok(postcard::from_bytes(bytes)?)
+        }
+    }
 }
 
 pub use proto::*;
