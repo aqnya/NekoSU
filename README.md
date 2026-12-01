@@ -15,12 +15,6 @@
     <a href="LICENSE"><img src="https://img.shields.io/github/license/nksu-crew/NekoSU?style=flat-square" alt="License"></a>
   </p>
 
-  <p>
-    <a href="#overview">Overview</a> ·
-    <a href="docs/Build.md">Build</a> ·
-    <a href="#install">Install</a> ·
-    <a href="#license">License</a>
-  </p>
 </div>
 
 ## Overview
