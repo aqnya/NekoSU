@@ -32,7 +32,7 @@ android {
 val buildRust =
     tasks.register("buildRust") {
         group = "rust"
-        description = "Build ncore, libjni and libstore for Android arm64"
+        description = "Build ncore and libjni for Android arm64"
 
         doLast {
             val targetTriple = "aarch64-linux-android"
@@ -59,45 +59,46 @@ val buildRust =
             val signingKey = File(projectDir, "../signing/signing_key.pem")
             val signingPassword = System.getenv("SIGNING_PASSWORD").orEmpty()
 
-            listOf(
-                "ncore" to "libncore.so",
-                "libjni.so" to "libjni.so",
-                "libstore.so" to "libstore.so",
-            ).forEach { (binary, name) ->
+            // The APK carries three native pieces:
+            // - libncore.so: the signed PIE runtime (this AAR);
+            // - libjni.so: the boot-image/patch JNI bridge (this AAR);
+            // - libneko.so + libstore.so: the manager's control-channel JNI
+            //   bridge and shared store C ABI (built by CMake in manager/app).
+            for ((binary, name) in listOf("ncore" to "libncore.so", "libjni.so" to "libjni.so")) {
                 val source = File(targetDir, "aarch64-linux-android/release/$binary")
                 check(source.isFile) { "Rust binary not found: $source" }
                 val target = File(abiDir, name)
                 source.copyTo(target, overwrite = true)
 
-                if (name == "libncore.so") {
-                    if (signingKey.isFile && signingPassword.isNotEmpty()) {
-                        val sigFile = File(targetDir, "libncore.sig")
-                        providers.exec {
-                            environment("SIGNING_PASSWORD", signingPassword)
-                            commandLine(
-                                "openssl", "dgst", "-sha256", "-sign", signingKey.absolutePath,
-                                "-passin", "env:SIGNING_PASSWORD",
-                                "-out", sigFile.absolutePath,
-                                target.absolutePath,
-                            )
-                        }.result.get().assertNormalExitValue()
+                if (name != "libncore.so") continue
 
-                        val sig = sigFile.readBytes()
-                        check(sig.size == 512) {
-                            "Expected 512-byte RSA-4096 signature, got ${sig.size}. " +
-                                "Check that ../signing/signing_key.pem really is RSA-4096."
-                        }
-                        target.appendBytes(sig)
-                        sigFile.delete()
-                        logger.lifecycle(
-                            "Signed ${target.name}: ${target.length()} bytes total " +
-                                "(${sig.size}-byte RSA-4096 signature appended)",
+                if (signingKey.isFile && signingPassword.isNotEmpty()) {
+                    val sigFile = File(targetDir, "libncore.sig")
+                    providers.exec {
+                        environment("SIGNING_PASSWORD", signingPassword)
+                        commandLine(
+                            "openssl", "dgst", "-sha256", "-sign", signingKey.absolutePath,
+                            "-passin", "env:SIGNING_PASSWORD",
+                            "-out", sigFile.absolutePath,
+                            target.absolutePath,
                         )
-                    } else {
-                        logger.lifecycle(
-                            "signing_key.pem or SIGNING_PASSWORD missing; ${target.name} stays unsigned",
-                        )
+                    }.result.get().assertNormalExitValue()
+
+                    val sig = sigFile.readBytes()
+                    check(sig.size == 512) {
+                        "Expected 512-byte RSA-4096 signature, got ${sig.size}. " +
+                            "Check that ../signing/signing_key.pem really is RSA-4096."
                     }
+                    target.appendBytes(sig)
+                    sigFile.delete()
+                    logger.lifecycle(
+                        "Signed ${target.name}: ${target.length()} bytes total " +
+                            "(${sig.size}-byte RSA-4096 signature appended)",
+                    )
+                } else {
+                    logger.lifecycle(
+                        "signing_key.pem or SIGNING_PASSWORD missing; ${target.name} stays unsigned",
+                    )
                 }
             }
         }

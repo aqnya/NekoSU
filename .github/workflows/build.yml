@@ -51,8 +51,8 @@ permissions:
 
 jobs:
   # The KO matrix runs in parallel, one Docker image per KMI. Its modules are
-  # downloaded into the Compose manager's assets below, so the APK always
-  # packages the files produced by this run.
+  # both published as workflow artifacts and staged into the manager's assets,
+  # so the init_boot installer can bundle the matching nksu.ko.
   ko:
     uses: ./.github/workflows/ko.yml
     with:
@@ -130,10 +130,11 @@ jobs:
         mv android-ndk-"$NDK_VERSION" "$ANDROID_NDK_HOME"
         rm -f ndk.zip
 
-    # neko/ncore, neko/jni and neko/store are compiled by Gradle with the Rust
-    # aarch64-linux-android target and the NDK clang wrappers, so the APK always
-    # carries a userspace runtime built from the same checkout. The manager
-    # reaches the runtime through libjni.
+    # neko/ncore and neko/jni are compiled by Gradle with the Rust
+    # aarch64-linux-android target and the NDK clang wrappers, so the APK
+    # always carries the runtime and the init_boot patcher built from the same
+    # checkout. The manager's control channel uses its own C++ JNI bridge
+    # (libneko.so) and libstore.so, both built by the app's CMake step.
     #
     # neko/proto generates its bindings with the protoc bundled by
     # protoc-bin-vendored, so neither the runner nor a developer machine needs a
@@ -179,11 +180,6 @@ jobs:
       uses: Swatinem/rust-cache@v2
       with:
         workspaces: neko -> ../build/neko/rust/target
-
-    - name: List packaged assets
-      run: |
-        ls -la manager/app/src/main/assets/
-        ls -la "$KO_OUTPUT_DIR"
 
     - name: Decode Release Keystore
       env:

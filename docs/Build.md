@@ -9,12 +9,13 @@ cd manager
 
 The wrapper must run from `manager/`; it is the Gradle root.
 
-The Rust binaries are built for `aarch64-linux-android`. The Android linker,
-`CC`/`AR` and bindgen sysroot must already be configured in the environment;
-see [neko/README.md](neko/README.md) for the expected variables and the
-reusable AAR flow.
+The Rust binaries are built for `aarch64-linux-android`. The `:neko` project
+builds and signs `libncore.so`; the app's CMake step builds `libneko.so` and
+`libstore.so` from the same workspace. The Android linker, `CC`/`AR`, bindgen
+sysroot and `cargo` must already be configured in the environment; see
+[neko/README.md](neko/README.md) for the expected variables.
 
-To reuse a previously built native AAR and skip the Rust build:
+To reuse a previously built ncore/libjni AAR and skip the Rust build:
 
 ```sh
 cd manager
@@ -22,6 +23,9 @@ cd manager
 ./gradlew :app:assembleRelease \
   -PnekoAar=neko/build/outputs/aar/neko-release.aar
 ```
+
+The app still needs `cargo` for `libstore.so`, so the AAR shortcut only skips
+the ncore cross-compile.
 
 The `nekoAar` path is resolved from the repository root.
 

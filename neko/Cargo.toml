@@ -9,10 +9,12 @@ members = [
     "proto",
     "store",
 ]
+# The AAR ships the ncore PIE executable and libjni (boot-image patching).
+# libstore.so is built by the manager's CMake step; the control-channel bridge
+# used at runtime is app/src/main/cpp/neko_jni.cpp.
 default-members = [
     "ncore",
     "jni",
-    "store",
 ]
 resolver = "3"
 

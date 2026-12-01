@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.nekosu.manager.data.installer
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Application-scoped init_boot install job.
+ *
+ * The patch/export (or dump/flash) can take a while; keeping it here instead of
+ * in the screen means rotating the device or leaving the page does not cancel
+ * the operation halfway through a partition write.
+ */
+object InitBootInstallSession {
+    data class State(
+        val running: Boolean = false,
+        val done: Boolean = false,
+        val success: Boolean? = null,
+        val log: String = "",
+        /** Exported image path (image mode) or partition path (direct mode). */
+        val result: String? = null,
+    )
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    fun startImage(
+        context: Context,
+        imageUri: Uri,
+        koName: String?,
+        koUri: Uri?,
+    ) {
+        start(context.applicationContext) { app, log ->
+            InitBootInstaller.installImage(app, imageUri, koName, koUri, log)
+        }
+    }
+
+    fun startDirect(
+        context: Context,
+        partition: String,
+        koName: String?,
+        koUri: Uri?,
+    ) {
+        start(context.applicationContext) { app, log ->
+            InitBootInstaller.installDirect(app, partition, koName, koUri, log)
+            partition
+        }
+    }
+
+    private fun start(
+        app: Context,
+        action: suspend (Context, (String) -> Unit) -> String,
+    ) {
+        if (_state.value.running) return
+        _state.value = State(running = true)
+        scope.launch {
+            val log = StringBuilder()
+            val emit: (String) -> Unit = { line ->
+                log.append(line).append('\n')
+                _state.value = _state.value.copy(log = log.toString())
+            }
+            runCatching { action(app, emit) }
+                .onSuccess { result ->
+                    _state.value =
+                        _state.value.copy(
+                            running = false,
+                            done = true,
+                            success = true,
+                            log = log.toString(),
+                            result = result,
+                        )
+                }.onFailure { error ->
+                    val message = error.message ?: error::class.java.simpleName
+                    emit("ERROR: $message")
+                    _state.value =
+                        _state.value.copy(
+                            running = false,
+                            done = true,
+                            success = false,
+                            log = log.toString(),
+                            result = null,
+                        )
+                }
+        }
+    }
+
+    /** Clear a finished result; a running job keeps going. */
+    fun dismiss() {
+        if (_state.value.running) return
+        _state.value = State()
+    }
+}
