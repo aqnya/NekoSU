@@ -9,7 +9,7 @@
     <string name="home_status_detached">内核模块未连接</string>
     <string name="home_status_detached_hint">ncore 已就位，但没有拿到内核控制通道。确认已刷入 NekoSU 内核模块、本应用签名与内核配置的管理器一致，然后重启。</string>
     <string name="home_status_absent">未安装</string>
-    <string name="home_status_absent_hint">未检测到 NekoSU 内核模块与 ncore。</string>
+    <string name="home_status_absent_hint">未检测到 NekoSU 内核模块与 ncore；点击此卡片安装 init_boot。</string>
     <string name="home_device_model">设备型号</string>
     <string name="home_system_version">系统版本</string>
     <string name="home_manager_version">管理器版本</string>
@@ -27,7 +27,7 @@
     <string name="seccomp_status_filter">过滤</string>
     <string name="seccomp_status_unknown">未知</string>
     <string name="home_support_title">赞助开发者</string>
-    <string name="home_learn_kernelsu">了解 KernelSU</string>
+    <string name="home_learn_nekosu">了解 NekoSU</string>
 
     <!-- 通用 -->
     <string name="tab_home">首页</string>
@@ -48,6 +48,9 @@
     <string name="module_install_saved">安装日志已保存到「%1$s」</string>
     <string name="module_install_save_failed">保存失败：%1$s</string>
     <string name="module_install_unknown_error">未知错误</string>
+    <string name="log_screen_saved">日志已保存到「%1$s」</string>
+    <string name="log_screen_save_failed">保存失败：%1$s</string>
+    <string name="log_screen_unknown_error">未知错误</string>
     <string name="action">执行</string>
     <string name="open">打开</string>
     <string name="uninstall">卸载</string>
@@ -113,10 +116,9 @@
     <string name="profile_umount_modules_summary">对该应用隐藏已挂载的模块</string>
     <string name="profile_reset">恢复默认配置</string>
     <string name="profile_section_shared">共享 UID 应用</string>
-    <string name="profile_shared_hint">这些应用与当前应用共用 UID %1$d。KernelSU 的授权按 UID 存储，所以这里的授权与运行身份配置对整组应用生效。</string>
+    <string name="profile_shared_hint">这些应用与当前应用共用 UID %1$d。NekoSU 的授权按 UID 存储，所以这里的授权与运行身份配置对整组应用生效。</string>
     <string name="group_contains_apps">包含 %1$d 个应用</string>
     <string name="group_shared_uid">共享 UID %1$d</string>
-    <string name="profile_footer">配置仅保存在本机。工程尚未接入 root，这些设置不会真正影响 su 行为。</string>
 
     <!-- 超级用户：附加组、能力位与分组 -->
     <string name="su_group_root_desc">超级用户组，等同 uid 0 的全部权限</string>
@@ -181,7 +183,6 @@
     <string name="mochi_home_details">设备信息</string>
     <string name="mochi_home_support_short">捐助以支持开发者</string>
     <string name="mochi_home_learn_short">安装方式与模块开发</string>
-    <string name="mochi_credit">界面由 mochi-compose 构建</string>
     <string name="mochi_su_section_root">已授权</string>
     <string name="mochi_su_section_custom">自定义配置</string>
     <string name="mochi_su_section_others">其他应用</string>
@@ -224,7 +225,6 @@
     <string name="repo_retry">重试</string>
     <string name="repo_detail_load_failed">详情加载失败，检查网络后重试</string>
     <string name="repo_stale">无法刷新模块仓库，正在显示上次获取的内容</string>
-    <string name="repo_footer">数据来自 KernelSU Modules（modules.kernelsu.org）。安装会校验 Release 记录的大小与 SHA-256，并通过 ksud 完成，需要 KernelSU 授权 root。</string>
     <string name="repo_author_value">作者：%1$s</string>
     <string name="repo_section_install">安装</string>
     <string name="repo_section_info">信息</string>
@@ -250,7 +250,7 @@
     <string name="repo_release_meta">%1$s · %2$s</string>
     <string name="repo_no_changelog">这个版本没有写更新说明。</string>
     <string name="repo_release_footer">ZIP 大小 %1$s，下载后校验 SHA-256。</string>
-    <string name="repo_integrity">安装包来自 GitHub Release，安装前会核对记录的文件大小与 SHA-256，不一致就删掉不安装。</string>
+    <string name="repo_integrity">安装包来自 GitHub Release，安装前会核对记录的文件大小与 SHA-256</string>
 
     <!-- 设置 -->
     <string name="settings_section_general">通用</string>
@@ -274,12 +274,10 @@
     <string name="theme_glass_style_thick">厚实</string>
     <string name="theme_glass_style_regular_desc">更透，折射更明显，接近系统控制中心</string>
     <string name="theme_glass_style_thick_desc">磨砂更实，深色壁纸下文字更清楚</string>
-    <string name="theme_glass_state_on">当前使用玻璃材质（%1$s）：%2$s。</string>
-    <string name="theme_glass_state_off">当前使用不透明材质。</string>
     <string name="theme_glass_warning_title">开启玻璃材质？</string>
     <string name="theme_glass_warning_message">玻璃材质每帧都要采样背后的页面，GPU 与耗电会略高。可以在这里随时关闭。</string>
     <string name="theme_glass_enable">开启</string>
-    <string name="settings_kernel_umount">内核级卸载</string>
+    <string name="settings_kernel_umount">卸载模块</string>
     <string name="settings_kernel_umount_summary">按应用的卸载策略在内核层隐藏模块</string>
     <string name="settings_selinux_hide">隐藏 SELinux 修改</string>
     <string name="settings_selinux_hide_summary">对已授权应用隐藏 SELinux 的 permissive 状态</string>
@@ -306,21 +304,18 @@
     <string name="installer_title">安装 NekoSU</string>
     <string name="installer_subtitle">仅支持 init_boot</string>
     <string name="installer_note">本页只处理 init_boot：把 init 包装器与内核模块打进镜像，原 init 保留为 /init.real。不支持 vendor_boot。</string>
-    <string name="installer_section_target">安装目标</string>
-    <string name="installer_target">分区</string>
     <string name="installer_section_module">内核模块</string>
     <string name="installer_module">内核模块</string>
     <string name="installer_module_missing">未找到内置内核模块，请选择本地 .ko</string>
     <string name="installer_module_pick">选择本地 .ko</string>
     <string name="installer_module_local">本地模块：%1$s</string>
+    <string name="installer_kmi">内核版本 (KMI)</string>
     <string name="installer_section_image">镜像安装</string>
     <string name="installer_image">init_boot 镜像</string>
     <string name="installer_image_none">未选择</string>
     <string name="installer_image_pick">选择 init_boot.img</string>
     <string name="installer_generate">生成补丁镜像</string>
     <string name="installer_running">安装中…</string>
-    <string name="installer_section_direct">直接安装</string>
-    <string name="installer_direct_hint">需要 root；写入失败会自动尝试恢复原镜像。</string>
     <string name="installer_direct_current">写入当前 init_boot</string>
     <string name="installer_direct_inactive">写入非活动 init_boot</string>
     <string name="installer_direct_no_root">未检测到 root 或 init_boot 分区，仍可生成镜像后用 fastboot 刷入。</string>
@@ -328,6 +323,7 @@
     <string name="installer_direct_confirm_message">将把补丁后的镜像写入 %1$s。请确认已备份原分区。</string>
     <string name="installer_direct_confirm">写入</string>
     <string name="installer_log">安装日志</string>
+    <string name="installer_success_title">安装成功</string>
     <string name="installer_success">安装完成：%1$s</string>
     <string name="installer_failed">安装失败</string>
     <string name="installer_result">结果：%1$s</string>

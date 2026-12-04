@@ -10,26 +10,11 @@ plugins {
 val repoRoot = rootDir.parentFile
 
 /*
- * Reuse a previously built neko AAR and skip the Rust/native build:
- *   ./gradlew assembleRelease -PnekoAar=neko/build/outputs/aar/neko-release.aar
- * The path is resolved from the repository root. Without this property the
- * :neko project is built and its AAR is consumed as a project dependency.
- *
- * The AAR carries libncore.so and libjni.so (init_boot patcher); the
- * manager's control-channel JNI bridge (libneko.so), the profile/feature store
- * (libstore.so) and the init wrapper (libinit.so) are built by CMake from
- * app/src/main/cpp.
+ * Native inputs come from the standalone neko.yml workflow: its artifact is
+ * staged into app/src/main/jniLibs/arm64-v8a (libncore.so, libjni.so,
+ * libstore.so) before Gradle runs. CMake builds libneko.so and libinit.so and
+ * links the staged libstore.so.
  */
-val nekoAar: File? =
-    providers.gradleProperty("nekoAar")
-        .orNull
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
-        ?.let { repoRoot.resolve(it) }
-if (nekoAar != null) {
-    check(nekoAar.isFile) { "nekoAar does not exist: $nekoAar" }
-}
-
 fun gitCommitCount(): Int =
     ProcessBuilder("git", "rev-list", "--count", "HEAD")
         .directory(repoRoot)
@@ -139,9 +124,9 @@ if (requireReleaseSigning && !hasReleaseSigning) {
 
 android {
     // The Kotlin source package (and the JNI symbol names in
-    // app/src/main/cpp/neko_jni.cpp) is com.nekosu.manager, while the installed
+    // app/src/main/cpp/neko_jni.cpp) is me.aqnya.nekosu, while the installed
     // package id remains rotatable through managerId.
-    namespace = "com.nekosu.manager"
+    namespace = "me.aqnya.nekosu"
     compileSdk {
         version =
             release(37) {
@@ -261,14 +246,9 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
 }
 
 dependencies {
-    // libncore.so (PIE executable) and libjni.so (init_boot patcher) from the
-    // :neko AAR; libneko.so, libstore.so and libinit.so come from CMake.
-    if (nekoAar != null) {
-        implementation(files(nekoAar))
-    } else {
-        implementation(project(":neko"))
-    }
-
+    // libncore.so, libjni.so and libstore.so are prebuilt by neko.yml and
+    // packaged from app/src/main/jniLibs; libneko.so and libinit.so are built
+    // by CMake.
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

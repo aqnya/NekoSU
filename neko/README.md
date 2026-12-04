@@ -11,39 +11,43 @@ NekoSU's userspace runtime.
   - `selinux/` — sepolicy parsing/patching and file-context restoration
   - `system/` — `su`, `resetprop` and filesystem/process/property helpers
   - `assets.rs`, `cli.rs`, `defs.rs` — embedded runtime assets, CLI dispatch and constants
-- `jni/` — the Rust JNI bridge (`libjni.so`) and its boot-image patchers
-  (`jni/src/patch/`). The manager loads it only from the init_boot installer;
-  the runtime control channel still uses `manager/app/src/main/cpp/neko_jni.cpp`
-  (libneko.so). Only the `init_boot` patcher is exposed by the current UI; the
-  `vendor_boot` patcher is kept but not reachable from the app.
+- `jni/` — the Rust JNI bridge (`libjni.so`). The manager loads it only from
+  the init_boot installer; the runtime control channel still uses
+  `manager/app/src/main/cpp/jni/neko_jni.cpp` (libneko.so). `libjni.so` links
+  `libboot.so` at link time (`DT_NEEDED`) and calls its exported C ABI to patch
+  an image. The `vendor_boot` patcher still lives in `jni/src/patch/` but is not
+  reachable from the app.
+- `boot/` — the `init_boot` patcher, split out of `jni/` into its own cdylib
+  (`libboot.so`). It owns the `bootparse` dependency and exports a small C ABI
+  (`nksu_boot_patch_init_boot` / `nksu_boot_free_string`) declared by the JNI
+  bridge as `extern "C"`. Building it as a shared object lets the patcher
+  evolve independently of the JNI layer.
 - `store/` — the unified profile/feature store backed by
   `/data/adb/nksu/profile`. It is an rlib for `ncore` and is also built as
   `libstore.so`, a standalone C ABI library declared in
   `store/include/nksu_store.h`. The C ABI exchanges the `nksu_profile_entry`
   and `nksu_feature_entry` structs; the protobuf encoding remains internal to
-  the Rust path. The manager's CMake step builds the cdylib and links it into
-  `libneko.so`; `store/build.rs` supplies the SONAME so the device linker finds
-  it at runtime.
+  the Rust path. `neko.yml` builds the cdylib; the manager's CMake step links
+  the staged `libstore.so` into `libneko.so`; `store/build.rs` supplies the
+  SONAME so the device linker finds it at runtime.
 - `bootparse` (Git dependency) — the boot/vendor_boot image library the patcher
   is built on: AOSP headers via bindgen, block extraction with compression
   detection, a newc `cpio` reader/writer and the vendor_boot repacker.
 
-`ncore` and `jni` are cross-compiled by Gradle (`cargo build --target
-aarch64-linux-android`) and shipped as `libncore.so` and `libjni.so` in
-`neko/build/outputs/aar/neko-release.aar`. `libstore.so`, the manager's
+`ncore`, `boot`, `jni` and `store` are cross-compiled by the standalone
+[neko.yml](../.github/workflows/neko.yml) workflow (`cargo build --target
+aarch64-linux-android`). Its `neko-arm64` artifact contains `libncore.so`
+(signed), `libboot.so`, `libjni.so` and `libstore.so`; `build.yml` stages them
+into `manager/app/src/main/jniLibs/arm64-v8a`. `libjni.so` carries a `DT_NEEDED`
+entry for `libboot.so`, so the two must be staged together. The manager's
 `libneko.so` and the init wrapper (`libinit.so`) are built by the app's CMake
-step from the same workspace. The Android linker, `CC`/`AR` and bindgen sysroot
-must be configured in the build environment first; CI exports them from the NDK.
+step and link the staged `libstore.so`. The Android linker, `CC`/`AR` and
+bindgen sysroot must be configured in the neko workflow environment; it exports
+them from the NDK.
 
-To reuse that AAR and skip the Rust build:
-
-```sh
-cd manager
-./gradlew :app:assembleRelease \
-  -PnekoAar=neko/build/outputs/aar/neko-release.aar
-```
-
-The `nekoAar` path is resolved from the repository root.
+Local manager builds need those four `.so` files in
+`manager/app/src/main/jniLibs/arm64-v8a`; download the artifact from a
+neko.yml run first. Gradle no longer builds an AAR or invokes cargo.
 
 ### Store C ABI
 

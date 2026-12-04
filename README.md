@@ -4,7 +4,7 @@
   <h1>NekoSU</h1>
 
   <p><strong>Kernel-level root for Android.</strong><br>
-  A Mochi-style Compose manager, a Rust userspace runtime, and a GKI kernel module.</p>
+  A Compose manager, a Rust userspace runtime, and a GKI kernel module.</p>
 
   <p>
     <a href="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml"><img src="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml/badge.svg" alt="Build"></a>
@@ -21,7 +21,8 @@
 
 NekoSU is a kernel-assisted root implementation for modern Android. It keeps
 privileged work in a small GKI kernel module and moves policy, module
-management and the manager-facing API into a Rust userspace runtime.
+management, boot patching and the manager-facing API into a Rust userspace
+runtime.
 
 > [!NOTE]
 > NekoSU is under active development.
@@ -33,32 +34,16 @@ management and the manager-facing API into a Rust userspace runtime.
 
 1. Download the latest manager APK from
    [Releases](https://github.com/nksu-crew/NekoSU/releases).
-2. Open the manager → **Install NekoSU** and select the stock `init_boot.img` for
-   your device. Only `init_boot` is supported; `vendor_boot` and the Android 12
-   `boot` fallback are intentionally not exposed.
-3. The manager patches the image (bundled `libinit.so` wrapper + the matching
-   `nksu.ko` from the APK) and exports `nekosu_<id>_init_boot.img` to Download.
-   Flash it and reboot:
+2. Back up the current `init_boot` partition.
+3. Open the manager and use the in-app installer to patch the `init_boot` image.
+4. Copy and flash the patched `init_boot` image.
 
-   ```sh
-   fastboot flash init_boot nekosu_<id>_init_boot.img
-   ```
-
-   If the device already has root, the same page can also write the current or
-   inactive `init_boot` partition directly (with rollback on failure).
-4. After booting, the kernel module bootstraps `/data/adb/ncore` from the
-   manager APK automatically on debug kernels; release kernels only accept an
-   ncore image signed with the release key.
-
-The manager targets Android 12+ (`minSdk 31`) and `arm64-v8a`; the in-app
-installer itself is restricted to `init_boot` (Android 13+ layout).
+The lowest requests Android 12+ (`minSdk 31`) and `arm64-v8a` abi support.
 
 ## Credits
 
 NekoSU's userspace runtime is ported from [KernelSU](https://github.com/tiann/KernelSU)
-(GPL-3.0-or-later). The manager UI follows the Mochi design explored in
-[mochi-manager](https://github.com/aqnya/mochi-manager) and KernelSU PR #4005,
-built on [`mochi-compose`](https://github.com/feice11/mochi-compose).
+(GPL-3.0-or-later). Boot image parsing uses the pinned `bootparse` dependency.
 Third-party components under `neko/third_party/` and the generated Gradle
 wrapper keep their original licenses.
 

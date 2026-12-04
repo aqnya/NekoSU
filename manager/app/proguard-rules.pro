@@ -18,12 +18,12 @@
 -dontwarn javax.annotation.**
 
 # JNI 按「类名 + 方法名」查符号，混淆后 Java_com_nekosu_manager_neko_* 就对不上了。
--keep class com.nekosu.manager.neko.NekoNative { *; }
+-keep class me.aqnya.nekosu.neko.NekoNative { *; }
 
 # init_boot 安装器走 libjni.so（neko/jni），符号名固定为
 # Java_me_nekosu_aqnya_core_Ncore_*，类名/方法名不能混淆。
--keep class me.nekosu.aqnya.core.Ncore { *; }
--keep class me.nekosu.aqnya.core.NcoreLoader { *; }
+-keep class me.aqnya.nekosu.core.Ncore { *; }
+-keep class me.aqnya.nekosu.core.NcoreLoader { *; }
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }

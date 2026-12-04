@@ -8,7 +8,7 @@
     <string name="home_status_detached">Kernel module not connected</string>
     <string name="home_status_detached_hint">ncore is present but the kernel control channel is unavailable. Make sure the NekoSU kernel module is flashed and this app\'s signature matches the kernel\'s manager configuration, then reboot.</string>
     <string name="home_status_absent">Not installed</string>
-    <string name="home_status_absent_hint">No NekoSU kernel module or ncore detected.</string>
+    <string name="home_status_absent_hint">No NekoSU kernel module or ncore detected. Tap this card to install init_boot.</string>
     <string name="home_device_model">Device model</string>
     <string name="home_system_version">System version</string>
     <string name="home_manager_version">Manager version</string>
@@ -26,7 +26,7 @@
     <string name="seccomp_status_filter">Filter</string>
     <string name="seccomp_status_unknown">Unknown</string>
     <string name="home_support_title">Support the developer</string>
-    <string name="home_learn_kernelsu">Learn about KernelSU</string>
+    <string name="home_learn_nekosu">Learn about KernelSU</string>
     <string name="tab_home">Home</string>
     <string name="superuser">Superuser</string>
     <string name="module">Modules</string>
@@ -45,6 +45,9 @@
     <string name="module_install_saved">Install log saved to "%1$s"</string>
     <string name="module_install_save_failed">Save failed: %1$s</string>
     <string name="module_install_unknown_error">Unknown error</string>
+    <string name="log_screen_saved">Log saved to "%1$s"</string>
+    <string name="log_screen_save_failed">Save failed: %1$s</string>
+    <string name="log_screen_unknown_error">Unknown error</string>
     <string name="action">Run</string>
     <string name="open">Open</string>
     <string name="uninstall">Uninstall</string>
@@ -109,7 +112,6 @@
     <string name="profile_shared_hint">These apps share UID %1$d with the current app. KernelSU stores grants by UID, so the access and runtime identity here apply to the whole group.</string>
     <string name="group_contains_apps">%1$d apps</string>
     <string name="group_shared_uid">Shared UID %1$d</string>
-    <string name="profile_footer">Settings are stored only on this device. The project does not control su yet, so these settings do not affect su behavior.</string>
     <string name="su_group_root_desc">Superuser group, full uid 0 privileges</string>
     <string name="su_group_system_desc">System group</string>
     <string name="su_group_adb_desc">ADB debugging group</string>
@@ -172,7 +174,6 @@
     <string name="mochi_home_details">Device information</string>
     <string name="mochi_home_support_short">Donate to support the developer</string>
     <string name="mochi_home_learn_short">Installation and module development</string>
-    <string name="mochi_credit">UI built with mochi-compose</string>
     <string name="mochi_su_section_root">Granted</string>
     <string name="mochi_su_section_custom">Custom configuration</string>
     <string name="mochi_su_section_others">Other apps</string>
@@ -209,7 +210,6 @@
     <string name="repo_retry">Retry</string>
     <string name="repo_detail_load_failed">Failed to load details. Check your connection and retry.</string>
     <string name="repo_stale">Could not refresh the repository; showing the last fetched content</string>
-    <string name="repo_footer">Data from KernelSU Modules (modules.kernelsu.org). Installs verify the recorded size and SHA-256 and run through ksud, which requires KernelSU root access.</string>
     <string name="repo_author_value">By %1$s</string>
     <string name="repo_section_install">Install</string>
     <string name="repo_section_info">Information</string>
@@ -235,7 +235,7 @@
     <string name="repo_release_meta">%1$s · %2$s</string>
     <string name="repo_no_changelog">No changelog for this version.</string>
     <string name="repo_release_footer">ZIP size %1$s; SHA-256 is verified after download.</string>
-    <string name="repo_integrity">Packages come from GitHub Releases. The recorded size and SHA-256 are verified before install; mismatches are deleted and not installed.</string>
+    <string name="repo_integrity">Packages come from GitHub Releases. The recorded size and SHA-256 are verified before install</string>
     <string name="settings_section_general">General</string>
     <string name="settings_language">Language</string>
     <string name="language_system">Follow system</string>
@@ -257,8 +257,6 @@
     <string name="theme_glass_style_thick">Thick</string>
     <string name="theme_glass_style_regular_desc">More transparent with stronger refraction, closer to Control Center</string>
     <string name="theme_glass_style_thick_desc">Frostier; text stays clearer on dark wallpapers</string>
-    <string name="theme_glass_state_on">Using glass (%1$s): %2$s.</string>
-    <string name="theme_glass_state_off">Using an opaque material.</string>
     <string name="theme_glass_warning_title">Enable glass?</string>
     <string name="theme_glass_warning_message">Glass samples the page behind it every frame, so GPU and battery use will be slightly higher. You can turn it off here anytime.</string>
     <string name="theme_glass_enable">Enable</string>
@@ -287,21 +285,18 @@
     <string name="installer_title">Install NekoSU</string>
     <string name="installer_subtitle">init_boot only</string>
     <string name="installer_note">This page only patches init_boot: the init wrapper and the kernel module are written into the image, and the original init is kept as /init.real. vendor_boot is not supported.</string>
-    <string name="installer_section_target">Target</string>
-    <string name="installer_target">Partition</string>
     <string name="installer_section_module">Kernel module</string>
     <string name="installer_module">Kernel module</string>
     <string name="installer_module_missing">No bundled kernel module found; pick a local .ko</string>
     <string name="installer_module_pick">Pick a local .ko</string>
     <string name="installer_module_local">Local module: %1$s</string>
+    <string name="installer_kmi">Kernel version (KMI)</string>
     <string name="installer_section_image">Image install</string>
     <string name="installer_image">init_boot image</string>
     <string name="installer_image_none">Not selected</string>
     <string name="installer_image_pick">Pick init_boot.img</string>
     <string name="installer_generate">Generate patched image</string>
     <string name="installer_running">Installing…</string>
-    <string name="installer_section_direct">Direct install</string>
-    <string name="installer_direct_hint">Requires root; the original image is restored if the write fails.</string>
     <string name="installer_direct_current">Write current init_boot</string>
     <string name="installer_direct_inactive">Write inactive init_boot</string>
     <string name="installer_direct_no_root">No root or init_boot partition detected; you can still generate an image and flash it with fastboot.</string>
@@ -309,6 +304,7 @@
     <string name="installer_direct_confirm_message">The patched image will be written to %1$s. Make sure the original partition is backed up.</string>
     <string name="installer_direct_confirm">Write</string>
     <string name="installer_log">Install log</string>
+    <string name="installer_success_title">Install successful</string>
     <string name="installer_success">Installed: %1$s</string>
     <string name="installer_failed">Install failed</string>
     <string name="installer_result">Result: %1$s</string>
