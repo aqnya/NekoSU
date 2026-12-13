@@ -173,7 +173,7 @@ fun AppProfileScreen(
                         stringResource(R.string.profile_reset),
                         leading = { Tile("refresh", TileColors.Red) },
                         destructive = true,
-                        onClick = { SuProfileStore.reset(group.uid) },
+                        onClick = { update(default.copy(allowSu = true)) },
                     )
                 }
             }
