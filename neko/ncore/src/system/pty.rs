@@ -14,10 +14,10 @@
 //! The relay runs in the parent (the original `su` process); the shell runs
 //! in the forked child, so `su` still returns the shell's exit status.
 //!
-//! The fresh pty is always taken from a private devpts instance: in a private
-//! (per-app) mount namespace a new devpts is mounted directly over /dev/pts; in
-//! init's global mount namespace a separate instance is mounted under NekoSU's
-//! directory instead.
+//! The fresh pty is normally taken from a private devpts instance: in a private
+//! (per-app) mount namespace a new devpts is mounted directly over /dev/pts.  In
+//! init's global mount namespace that would replace every process's view, so
+//! the stock /dev/pts allocation is used as-is (no hiding there).
 
 #![allow(clippy::pedantic)]
 
@@ -31,8 +31,6 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
-
-use crate::defs;
 
 // bionic's TIOCGPTN; the libc crate does not define it for Android.
 const TIOCGPTN: libc::c_int = 0x8004_5430u32 as libc::c_int;
@@ -141,24 +139,6 @@ fn open_devpts_pty(dir: &str) -> Result<(c_int, c_int)> {
     Ok((master, slave))
 }
 
-/// Allocate a pty from the private devpts instance under NekoSU's directory.
-///
-/// Used when the caller is in init's global mount namespace: mounting over
-/// /dev/pts there would replace every process's view of it.
-fn open_isolated_pty() -> Result<(c_int, c_int)> {
-    let dir = defs::FAKE_DEVPTS_DIR;
-    let ptmx = format!("{dir}/ptmx");
-    if !std::path::Path::new(&ptmx).exists() {
-        // A concurrent su may have won the race and mounted it already.
-        if let Err(e) = mount_devpts(dir) {
-            if !std::path::Path::new(&ptmx).exists() {
-                return Err(e);
-            }
-        }
-    }
-    open_devpts_pty(dir)
-}
-
 /// Allocate a pty from a fresh devpts mounted directly over /dev/pts.
 ///
 /// Only valid in a private (per-app) mount namespace, where replacing
@@ -179,7 +159,9 @@ fn open_pts_pty() -> Result<(c_int, c_int)> {
 /// Allocate the root shell's pty using the strategy for this mount namespace.
 fn allocate_pty() -> Result<(c_int, c_int)> {
     if in_global_mount_ns() {
-        open_isolated_pty()
+        // In init's global mount namespace, mounting over /dev/pts would
+        // replace every process's view of it: use the stock /dev/pts as-is.
+        open_global_pty()
     } else {
         open_pts_pty()
     }
