@@ -14,9 +14,10 @@
 //! The relay runs in the parent (the original `su` process); the shell runs
 //! in the forked child, so `su` still returns the shell's exit status.
 //!
-//! The fresh pty is always taken from a private devpts instance instead of the
-//! globally visible /dev/pts, so an app scanning /dev/pts cannot see a root
-//! shell's pty at all.
+//! The fresh pty is always taken from a private devpts instance: in a private
+//! (per-app) mount namespace a new devpts is mounted directly over /dev/pts; in
+//! init's global mount namespace a separate instance is mounted under NekoSU's
+//! directory instead.
 
 #![allow(clippy::pedantic)]
 
@@ -36,42 +37,63 @@ use crate::defs;
 // bionic's TIOCGPTN; the libc crate does not define it for Android.
 const TIOCGPTN: libc::c_int = 0x8004_5430u32 as libc::c_int;
 
-/// Allocate a pty from a private devpts instance.
-///
-/// The instance is mounted on first use at `defs::FAKE_DEVPTS_DIR`.  Every
-/// devpts mount is its own superblock, so a pty created this way never
-/// appears in the globally visible /dev/pts.
-fn open_isolated_pty() -> Result<(c_int, c_int)> {
-    let dir = defs::FAKE_DEVPTS_DIR;
-    let ptmx = format!("{dir}ptmx");
+// Source string for the devpts mounts we create.  It lets a later su tell
+// that /dev/pts in this mount namespace is already our private instance.
+const DEVPTS_MOUNT_SOURCE: &str = "nksu_pts";
 
-    if !std::path::Path::new(&ptmx).exists() {
-        std::fs::create_dir_all(dir)?;
-        let source = CString::new("devpts")?;
-        let target = CString::new(dir)?;
-        let fstype = CString::new("devpts")?;
-        let data = CString::new("newinstance,ptmxmode=0666")?;
-        // SAFETY: the arguments are valid NUL-terminated strings and the
-        // flags/data pointers match what mount(2) expects.
-        let rc = unsafe {
-            libc::mount(
-                source.as_ptr(),
-                target.as_ptr(),
-                fstype.as_ptr(),
-                libc::MS_NOSUID | libc::MS_NOEXEC,
-                data.as_ptr().cast(),
-            )
-        };
-        // A concurrent su may have won the race and mounted it already.
-        if rc != 0 && !std::path::Path::new(&ptmx).exists() {
-            return Err(anyhow!(
-                "mount isolated devpts at {dir}: {}",
-                io::Error::last_os_error()
-            ));
-        }
+/// True if the calling process is in init's (the global) mount namespace.
+fn in_global_mount_ns() -> bool {
+    match (
+        std::fs::read_link("/proc/self/ns/mnt"),
+        std::fs::read_link("/proc/1/ns/mnt"),
+    ) {
+        (Ok(current), Ok(init)) => current == init,
+        // Fail safe: if it cannot be told, assume the global namespace and
+        // keep away from /dev/pts.
+        _ => true,
     }
+}
 
-    let ptmx_path = CString::new(ptmx)?;
+/// True if /dev/pts in this mount namespace is our private devpts instance.
+fn pts_is_ours() -> bool {
+    std::fs::read_to_string("/proc/self/mountinfo")
+        .map(|info| {
+            info.lines()
+                .any(|line| line.contains(" /dev/pts ") && line.contains(DEVPTS_MOUNT_SOURCE))
+        })
+        .unwrap_or(false)
+}
+
+/// Mount a fresh devpts instance (an independent superblock) at `dir`.
+fn mount_devpts(dir: &str) -> Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let source = CString::new(DEVPTS_MOUNT_SOURCE)?;
+    let target = CString::new(dir)?;
+    let fstype = CString::new("devpts")?;
+    let data = CString::new("newinstance,ptmxmode=0666")?;
+    // SAFETY: the arguments are valid NUL-terminated strings and the
+    // flags/data pointers match what mount(2) expects.
+    let rc = unsafe {
+        libc::mount(
+            source.as_ptr(),
+            target.as_ptr(),
+            fstype.as_ptr(),
+            libc::MS_NOSUID | libc::MS_NOEXEC,
+            data.as_ptr().cast(),
+        )
+    };
+    if rc != 0 {
+        return Err(anyhow!(
+            "mount isolated devpts at {dir}: {}",
+            io::Error::last_os_error()
+        ));
+    }
+    Ok(())
+}
+
+/// Allocate a pty pair from the devpts instance mounted at `dir`.
+fn open_devpts_pty(dir: &str) -> Result<(c_int, c_int)> {
+    let ptmx_path = CString::new(format!("{dir}/ptmx"))?;
     // SAFETY: ptmx_path is a valid path; O_NOCTTY keeps the master from
     // becoming the caller's controlling terminal.
     let master = unsafe {
@@ -101,8 +123,8 @@ fn open_isolated_pty() -> Result<(c_int, c_int)> {
         return Err(anyhow!("TIOCGPTN: {error}"));
     }
 
-    let slave_path = CString::new(format!("{dir}{num}"))?;
-    // SAFETY: slave_path is a valid path in the private devpts instance.
+    let slave_path = CString::new(format!("{dir}/{num}"))?;
+    // SAFETY: slave_path is a valid path in the devpts instance.
     let slave = unsafe {
         libc::open(
             slave_path.as_ptr(),
@@ -119,7 +141,51 @@ fn open_isolated_pty() -> Result<(c_int, c_int)> {
     Ok((master, slave))
 }
 
-/// Allocate a pty from the globally visible /dev/pts instance.
+/// Allocate a pty from the private devpts instance under NekoSU's directory.
+///
+/// Used when the caller is in init's global mount namespace: mounting over
+/// /dev/pts there would replace every process's view of it.
+fn open_isolated_pty() -> Result<(c_int, c_int)> {
+    let dir = defs::FAKE_DEVPTS_DIR;
+    let ptmx = format!("{dir}/ptmx");
+    if !std::path::Path::new(&ptmx).exists() {
+        // A concurrent su may have won the race and mounted it already.
+        if let Err(e) = mount_devpts(dir) {
+            if !std::path::Path::new(&ptmx).exists() {
+                return Err(e);
+            }
+        }
+    }
+    open_devpts_pty(dir)
+}
+
+/// Allocate a pty from a fresh devpts mounted directly over /dev/pts.
+///
+/// Only valid in a private (per-app) mount namespace, where replacing
+/// /dev/pts affects nothing else and the shell keeps the usual /dev/pts/N
+/// paths.
+fn open_pts_pty() -> Result<(c_int, c_int)> {
+    if !pts_is_ours() {
+        // A concurrent su may have won the race and mounted it already.
+        if let Err(e) = mount_devpts("/dev/pts") {
+            if !pts_is_ours() {
+                return Err(e);
+            }
+        }
+    }
+    open_devpts_pty("/dev/pts")
+}
+
+/// Allocate the root shell's pty using the strategy for this mount namespace.
+fn allocate_pty() -> Result<(c_int, c_int)> {
+    if in_global_mount_ns() {
+        open_isolated_pty()
+    } else {
+        open_pts_pty()
+    }
+}
+
+/// Allocate a pty from the stock, globally visible /dev/pts instance.
 fn open_global_pty() -> Result<(c_int, c_int)> {
     let mut master: c_int = -1;
     let mut slave: c_int = -1;
@@ -160,10 +226,10 @@ pub fn prepare_pty() -> Result<()> {
         return Ok(());
     }
 
-    let (master, slave) = match open_isolated_pty() {
+    let (master, slave) = match allocate_pty() {
         Ok(pair) => pair,
         Err(e) => {
-            log::warn!("isolated devpts unavailable, falling back to /dev/pts: {e:#}");
+            log::warn!("private devpts unavailable, falling back to the stock /dev/pts: {e:#}");
             open_global_pty()?
         }
     };

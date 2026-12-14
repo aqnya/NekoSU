@@ -13,9 +13,10 @@ mod android {
     pub const BINARY_DIR: &str = concatcp!(WORKING_DIR, "bin/");
     pub const LOG_DIR: &str = concatcp!(WORKING_DIR, "log/");
 
-    // Private devpts instance for root shells.  It sits in NekoSU's root-only
-    // store directory, so apps cannot reach it.
-    pub const FAKE_DEVPTS_DIR: &str = concatcp!(WORKING_DIR, "pts/");
+    // Private devpts instance for root shells when the caller is in the global
+    // mount namespace.  It sits in NekoSU's root-only store directory, so apps
+    // cannot reach it.
+    pub const FAKE_DEVPTS_DIR: &str = concatcp!(WORKING_DIR, "pts");
 
     pub const KSURC_PATH: &str = concatcp!(WORKING_DIR, ".ksurc");
     pub const DAEMON_PATH: &str = concatcp!(ADB_DIR, "ncore");
