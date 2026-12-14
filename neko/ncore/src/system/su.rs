@@ -293,7 +293,8 @@ pub fn root_shell() -> Result<()> {
 
     // Give an interactive root shell its own pty.  The app's terminal keeps
     // its own label, while system_server can write the generic devpts type
-    // this pty gets, so pm/am work without a policy loophole.
+    // this pty gets, so pm/am work without a policy loophole.  The pty comes
+    // from a private devpts instance instead of the globally visible /dev/pts.
     if !matches.opt_present("no-pty") {
         if let Err(e) = prepare_pty() {
             log::error!("failed to prepare pty: {e:?}");
