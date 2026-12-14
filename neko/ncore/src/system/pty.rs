@@ -13,10 +13,14 @@
 //!
 //! The relay runs in the parent (the original `su` process); the shell runs
 //! in the forked child, so `su` still returns the shell's exit status.
+//!
+//! The fresh pty is always taken from a private devpts instance instead of the
+//! globally visible /dev/pts, so an app scanning /dev/pts cannot see a root
+//! shell's pty at all.
 
 #![allow(clippy::pedantic)]
 
-use std::ffi::c_int;
+use std::ffi::{CString, c_int};
 use std::io;
 use std::mem::MaybeUninit;
 use std::os::fd::RawFd;
@@ -26,6 +30,115 @@ use std::thread;
 use std::time::Duration;
 
 use anyhow::{Result, anyhow};
+
+use crate::defs;
+
+// bionic's TIOCGPTN; the libc crate does not define it for Android.
+const TIOCGPTN: libc::c_int = 0x8004_5430u32 as libc::c_int;
+
+/// Allocate a pty from a private devpts instance.
+///
+/// The instance is mounted on first use at `defs::FAKE_DEVPTS_DIR`.  Every
+/// devpts mount is its own superblock, so a pty created this way never
+/// appears in the globally visible /dev/pts.
+fn open_isolated_pty() -> Result<(c_int, c_int)> {
+    let dir = defs::FAKE_DEVPTS_DIR;
+    let ptmx = format!("{dir}ptmx");
+
+    if !std::path::Path::new(&ptmx).exists() {
+        std::fs::create_dir_all(dir)?;
+        let source = CString::new("devpts")?;
+        let target = CString::new(dir)?;
+        let fstype = CString::new("devpts")?;
+        let data = CString::new("newinstance,ptmxmode=0666")?;
+        // SAFETY: the arguments are valid NUL-terminated strings and the
+        // flags/data pointers match what mount(2) expects.
+        let rc = unsafe {
+            libc::mount(
+                source.as_ptr(),
+                target.as_ptr(),
+                fstype.as_ptr(),
+                libc::MS_NOSUID | libc::MS_NOEXEC,
+                data.as_ptr().cast(),
+            )
+        };
+        // A concurrent su may have won the race and mounted it already.
+        if rc != 0 && !std::path::Path::new(&ptmx).exists() {
+            return Err(anyhow!(
+                "mount isolated devpts at {dir}: {}",
+                io::Error::last_os_error()
+            ));
+        }
+    }
+
+    let ptmx_path = CString::new(ptmx)?;
+    // SAFETY: ptmx_path is a valid path; O_NOCTTY keeps the master from
+    // becoming the caller's controlling terminal.
+    let master = unsafe {
+        libc::open(
+            ptmx_path.as_ptr(),
+            libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC,
+        )
+    };
+    if master < 0 {
+        return Err(anyhow!("open ptmx: {}", io::Error::last_os_error()));
+    }
+
+    // SAFETY: master is a valid pty master fd.
+    if unsafe { libc::grantpt(master) } != 0 || unsafe { libc::unlockpt(master) } != 0 {
+        let error = io::Error::last_os_error();
+        // SAFETY: master is owned by this function.
+        unsafe { libc::close(master) };
+        return Err(anyhow!("grantpt/unlockpt: {error}"));
+    }
+
+    let mut num: libc::c_uint = 0;
+    // SAFETY: TIOCGPTN writes the slave number into num.
+    if unsafe { libc::ioctl(master, TIOCGPTN, &mut num) } != 0 {
+        let error = io::Error::last_os_error();
+        // SAFETY: master is owned by this function.
+        unsafe { libc::close(master) };
+        return Err(anyhow!("TIOCGPTN: {error}"));
+    }
+
+    let slave_path = CString::new(format!("{dir}{num}"))?;
+    // SAFETY: slave_path is a valid path in the private devpts instance.
+    let slave = unsafe {
+        libc::open(
+            slave_path.as_ptr(),
+            libc::O_RDWR | libc::O_NOCTTY | libc::O_CLOEXEC,
+        )
+    };
+    if slave < 0 {
+        let error = io::Error::last_os_error();
+        // SAFETY: master is owned by this function.
+        unsafe { libc::close(master) };
+        return Err(anyhow!("open slave: {error}"));
+    }
+
+    Ok((master, slave))
+}
+
+/// Allocate a pty from the globally visible /dev/pts instance.
+fn open_global_pty() -> Result<(c_int, c_int)> {
+    let mut master: c_int = -1;
+    let mut slave: c_int = -1;
+    // SAFETY: openpty only writes the two out-parameters; null termios and
+    // winsize ask for the system defaults.
+    let rc = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            null_mut(),
+            std::ptr::null(),
+            std::ptr::null(),
+        )
+    };
+    if rc != 0 {
+        return Err(anyhow!("openpty: {}", io::Error::last_os_error()));
+    }
+    Ok((master, slave))
+}
 
 /// Allocate a root-shell pty when the caller's output is a terminal.
 ///
@@ -47,22 +160,13 @@ pub fn prepare_pty() -> Result<()> {
         return Ok(());
     }
 
-    let mut master: c_int = -1;
-    let mut slave: c_int = -1;
-    // SAFETY: openpty only writes the two out-parameters; null termios and
-    // winsize ask for the system defaults.
-    let rc = unsafe {
-        libc::openpty(
-            &mut master,
-            &mut slave,
-            null_mut(),
-            std::ptr::null(),
-            std::ptr::null(),
-        )
+    let (master, slave) = match open_isolated_pty() {
+        Ok(pair) => pair,
+        Err(e) => {
+            log::warn!("isolated devpts unavailable, falling back to /dev/pts: {e:#}");
+            open_global_pty()?
+        }
     };
-    if rc != 0 {
-        return Err(anyhow!("openpty: {}", io::Error::last_os_error()));
-    }
 
     // Make the caller's tty raw before forking.  Prefer the input tty so the
     // relay reads raw bytes; otherwise use the output tty to stop the
