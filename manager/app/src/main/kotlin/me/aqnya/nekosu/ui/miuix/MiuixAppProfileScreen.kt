@@ -29,7 +29,7 @@ import me.aqnya.nekosu.data.SuGroups
 import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.isValidSelinuxContext
-import me.aqnya.nekosu.ui.rememberHideKeyboard
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField

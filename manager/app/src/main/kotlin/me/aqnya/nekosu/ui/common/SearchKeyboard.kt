@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui
+package me.aqnya.nekosu.ui.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember

@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.module
+package me.aqnya.nekosu.ui.mochi
 
 import android.app.Activity
 import android.content.Intent
@@ -53,7 +53,7 @@ import me.aqnya.nekosu.data.ModuleUpdate
 import me.aqnya.nekosu.data.ModuleUpdateInfo
 import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.StagedModule
-import me.aqnya.nekosu.ui.rememberHideKeyboard
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.webui.WebUIActivity
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem

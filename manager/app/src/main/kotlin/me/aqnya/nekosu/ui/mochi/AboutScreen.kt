@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.settings
+package me.aqnya.nekosu.ui.mochi
 
 import android.content.Context
 import android.content.Intent

@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.log
+package me.aqnya.nekosu.ui.mochi
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler

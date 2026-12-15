@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.module
+package me.aqnya.nekosu.ui.mochi
 
 import android.content.Intent
 import android.net.Uri
@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable

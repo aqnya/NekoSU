@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.settings
+package me.aqnya.nekosu.ui.mochi
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.size

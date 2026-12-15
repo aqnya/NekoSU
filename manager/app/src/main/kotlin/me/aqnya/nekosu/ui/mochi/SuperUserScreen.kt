@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.superuser
+package me.aqnya.nekosu.ui.mochi
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,9 +39,9 @@ import me.aqnya.nekosu.data.InstalledAppsRepository
 import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.groupApps
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.mochi.AppIcon
 import me.aqnya.nekosu.ui.mochi.TileColors
-import me.aqnya.nekosu.ui.rememberHideKeyboard
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiButton

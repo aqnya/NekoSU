@@ -36,8 +36,8 @@ import me.aqnya.nekosu.data.registry.RegistryIntegrityException
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.data.registry.RepoModuleDetail
 import me.aqnya.nekosu.data.registry.RepoRelease
-import me.aqnya.nekosu.ui.module.formatIsoDate
-import me.aqnya.nekosu.ui.module.formatSize
+import me.aqnya.nekosu.ui.mochi.formatIsoDate
+import me.aqnya.nekosu.ui.mochi.formatSize
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -220,7 +220,7 @@ fun MiuixModuleRepoDetailScreen(
                     BasicComponent(
                         title = stringResource(R.string.repo_published),
                         summary =
-                            me.aqnya.nekosu.ui.module
+                            me.aqnya.nekosu.ui.mochi
                                 .formatDate(module.releaseEpochMillis),
                     )
                     module.stars?.let { stars ->

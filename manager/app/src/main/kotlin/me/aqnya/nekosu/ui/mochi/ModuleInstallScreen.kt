@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.module
+package me.aqnya.nekosu.ui.mochi
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.InstallState
 import me.aqnya.nekosu.data.ModuleInstallSession
-import me.aqnya.nekosu.ui.log.LogScreen
+import me.aqnya.nekosu.ui.mochi.LogScreen
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.icons.MochiIonicon

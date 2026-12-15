@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.module
+package me.aqnya.nekosu.ui.mochi
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,9 +27,9 @@ import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
 import me.aqnya.nekosu.data.registry.RepoCatalog
 import me.aqnya.nekosu.data.registry.RepoModule
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.mochi.RepoIcon
-import me.aqnya.nekosu.ui.rememberHideKeyboard
-import me.aqnya.nekosu.ui.superuser.runRefresh
+import me.aqnya.nekosu.ui.mochi.runRefresh
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiButton

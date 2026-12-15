@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.superuser
+package me.aqnya.nekosu.ui.mochi
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope

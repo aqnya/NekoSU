@@ -25,7 +25,7 @@ import me.aqnya.nekosu.data.DeviceInfoRepository
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.SuProfileStore
-import me.aqnya.nekosu.ui.RootTabKey
+import me.aqnya.nekosu.ui.common.RootTabKey
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon

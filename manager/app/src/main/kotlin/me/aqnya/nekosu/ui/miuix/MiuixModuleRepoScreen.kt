@@ -21,9 +21,9 @@ import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
 import me.aqnya.nekosu.data.registry.RepoCatalog
 import me.aqnya.nekosu.data.registry.RepoModule
-import me.aqnya.nekosu.ui.module.RepoSort
-import me.aqnya.nekosu.ui.module.repoModules
-import me.aqnya.nekosu.ui.module.shortVersion
+import me.aqnya.nekosu.ui.mochi.RepoSort
+import me.aqnya.nekosu.ui.mochi.repoModules
+import me.aqnya.nekosu.ui.mochi.shortVersion
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton

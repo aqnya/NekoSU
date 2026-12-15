@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.home
+package me.aqnya.nekosu.ui.mochi
 
 import android.content.Context
 import android.os.PowerManager
@@ -18,7 +18,6 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.Reboot
-import me.aqnya.nekosu.data.RebootTarget
 import ui.feice.mochi.basic.MochiBarIconDropdown
 import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.icons.MochiIonicon

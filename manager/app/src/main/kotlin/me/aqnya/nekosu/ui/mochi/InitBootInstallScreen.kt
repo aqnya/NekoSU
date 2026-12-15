@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.install
+package me.aqnya.nekosu.ui.mochi
 
 import android.content.Context
 import android.content.Intent
@@ -29,7 +29,7 @@ import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
 import me.aqnya.nekosu.data.installer.InitBootInstaller
-import me.aqnya.nekosu.ui.log.LogScreen
+import me.aqnya.nekosu.ui.mochi.LogScreen
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
 import ui.feice.mochi.basic.MochiButton

@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.settings
+package me.aqnya.nekosu.ui.mochi
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

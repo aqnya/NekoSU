@@ -15,9 +15,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.ui.RootTab
-import me.aqnya.nekosu.ui.RootTabKey
-import me.aqnya.nekosu.ui.rootTabsFor
+import me.aqnya.nekosu.ui.common.RootTab
+import me.aqnya.nekosu.ui.common.RootTabKey
+import me.aqnya.nekosu.ui.common.rootTabsFor
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarItem

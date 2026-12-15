@@ -1,4 +1,4 @@
-package me.aqnya.nekosu.ui.home
+package me.aqnya.nekosu.ui.mochi
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,7 +39,7 @@ import me.aqnya.nekosu.data.DeviceInfoRepository
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.SuProfileStore
-import me.aqnya.nekosu.ui.RootTabKey
+import me.aqnya.nekosu.ui.common.RootTabKey
 import me.aqnya.nekosu.ui.mochi.TileColors
 import me.aqnya.nekosu.ui.mochi.rememberTileTone
 import me.aqnya.nekosu.ui.mochi.shortKernelVersion

@@ -6,7 +6,7 @@ import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.AppRoute
-import me.aqnya.nekosu.ui.rememberHideKeyboard
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import ui.feice.mochi.navigation.MochiNavigator
 
 /**
