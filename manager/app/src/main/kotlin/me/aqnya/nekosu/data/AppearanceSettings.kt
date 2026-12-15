@@ -9,6 +9,7 @@ import ui.feice.mochi.theme.MochiTopBarStyle
 
 enum class GlassStyle {
     Regular,
+    Frosted,
     Thick,
     ;
 

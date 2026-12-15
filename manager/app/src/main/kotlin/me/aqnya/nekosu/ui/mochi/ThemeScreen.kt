@@ -150,6 +150,7 @@ internal val GlassStyle.label: Int
     get() =
         when (this) {
             GlassStyle.Regular -> R.string.theme_glass_style_regular
+            GlassStyle.Frosted -> R.string.theme_glass_style_frosted
             GlassStyle.Thick -> R.string.theme_glass_style_thick
         }
 
@@ -157,5 +158,6 @@ internal val GlassStyle.description: Int
     get() =
         when (this) {
             GlassStyle.Regular -> R.string.theme_glass_style_regular_desc
+            GlassStyle.Frosted -> R.string.theme_glass_style_frosted_desc
             GlassStyle.Thick -> R.string.theme_glass_style_thick_desc
         }

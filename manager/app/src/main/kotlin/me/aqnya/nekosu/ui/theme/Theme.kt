@@ -13,6 +13,7 @@ import me.aqnya.nekosu.data.GlassStyle
 import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassDefaults
+import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiScrollEdge
 import ui.feice.mochi.theme.MochiTheme
@@ -61,5 +62,6 @@ internal fun mochiMaterialsFor(
 internal fun GlassStyle.toMochiGlass(): MochiGlass =
     when (this) {
         GlassStyle.Regular -> MochiGlassDefaults.Regular
+        GlassStyle.Frosted -> MochiGlass(style = MochiGlassStyle.Frosted)
         GlassStyle.Thick -> MochiGlassDefaults.Thick
     }

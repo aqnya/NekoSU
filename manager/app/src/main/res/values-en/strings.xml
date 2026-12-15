@@ -259,8 +259,10 @@
     <string name="theme_glass_footer">Glass samples the page behind it every frame, so GPU and battery use are slightly higher; older systems fall back to a translucent material automatically.</string>
     <string name="theme_glass_style">Glass style</string>
     <string name="theme_glass_style_regular">Standard</string>
+    <string name="theme_glass_style_frosted">Frosted</string>
     <string name="theme_glass_style_thick">Thick</string>
     <string name="theme_glass_style_regular_desc">More transparent with stronger refraction, closer to Control Center</string>
+    <string name="theme_glass_style_frosted_desc">Frosted blur with refraction off; text stays clearer on dark wallpapers</string>
     <string name="theme_glass_style_thick_desc">Frostier; text stays clearer on dark wallpapers</string>
     <string name="theme_glass_warning_title">Enable glass?</string>
     <string name="theme_glass_warning_message">Glass samples the page behind it every frame, so GPU and battery use will be slightly higher. You can turn it off here anytime.</string>
