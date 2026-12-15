@@ -43,8 +43,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
-import top.yukonga.miuix.kmp.icon.extended.Sort
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class MiuixSortType(
@@ -146,7 +147,11 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
         actions = {
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(imageVector = MiuixIcons.Sort, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(
+                        imageVector = MiuixIcons.Symbol.Sort1.toImageVector(),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
                 }
                 val optionCount = MiuixSortType.entries.size + 2
                 MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
@@ -218,7 +223,7 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
                         item(key = "empty") {
                             MiuixEmptyState(
                                 title = stringResource(R.string.mochi_no_results),
-                                icon = MiuixIcons.Basic.Search,
+                                icon = MiuixIcons.Symbol.Search.toImageVector(),
                             )
                         }
                     }

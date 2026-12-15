@@ -227,8 +227,11 @@ dependencies {
     implementation(libs.mochi.icons)
 
     implementation(libs.miuix.ui)
-    implementation(libs.miuix.icons)
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.preference)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.material)
+    implementation(libs.miuix.blur)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

@@ -32,9 +32,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.icon.extended.Store
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.icon.symbol.Store
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -82,7 +83,7 @@ fun MiuixModuleRepoScreen(
         actions = {
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(MiuixIcons.Sort, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(MiuixIcons.Symbol.Sort1.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
                 }
                 MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
                     RepoSort.entries.forEachIndexed { index, item ->
@@ -126,7 +127,7 @@ fun MiuixModuleRepoScreen(
                             stringResource(
                                 if (noPermission) R.string.repo_load_failed_permission else R.string.repo_load_failed_hint,
                             ),
-                        icon = MiuixIcons.Info,
+                        icon = MiuixIcons.Symbol.Info.toImageVector(),
                     )
                     if (!noPermission) {
                         TextButton(
@@ -153,7 +154,7 @@ fun MiuixModuleRepoScreen(
                     item(key = "empty") {
                         MiuixEmptyState(
                             title = stringResource(if (searching) R.string.repo_no_results else R.string.repo_empty),
-                            icon = MiuixIcons.Store,
+                            icon = MiuixIcons.Symbol.Store.toImageVector(),
                         )
                     }
                 } else {

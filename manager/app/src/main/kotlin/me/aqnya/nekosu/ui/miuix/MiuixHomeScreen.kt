@@ -30,10 +30,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close2
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close2
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -103,21 +104,21 @@ private fun MiuixStatusCard(
                 NekoStatus.Phase.Checking -> InfiniteProgressIndicator(color = accent, size = 24.dp)
                 NekoStatus.Phase.Active ->
                     Icon(
-                        MiuixIcons.Ok,
+                        MiuixIcons.Symbol.Ok.toImageVector(),
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(26.dp),
                     )
                 NekoStatus.Phase.Detached ->
                     Icon(
-                        MiuixIcons.Info,
+                        MiuixIcons.Symbol.Info.toImageVector(),
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(26.dp),
                     )
                 NekoStatus.Phase.Absent ->
                     Icon(
-                        MiuixIcons.Close2,
+                        MiuixIcons.Symbol.Close2.toImageVector(),
                         contentDescription = null,
                         tint = accent,
                         modifier = Modifier.size(26.dp),

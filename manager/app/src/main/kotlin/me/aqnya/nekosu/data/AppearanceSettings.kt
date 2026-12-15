@@ -42,6 +42,9 @@ class AppearanceSettings private constructor(
     var blurEffects by mutableStateOf(prefs.getBoolean(KEY_BLUR, true))
         private set
 
+    var miuixGlass by mutableStateOf(prefs.getBoolean(KEY_MIUIX_GLASS, false))
+        private set
+
     var tabBadge by mutableStateOf(prefs.getBoolean(KEY_TAB_BADGE, true))
         private set
 
@@ -65,6 +68,11 @@ class AppearanceSettings private constructor(
         prefs.edit().putBoolean(KEY_BLUR, value).apply()
     }
 
+    fun updateMiuixGlass(value: Boolean) {
+        miuixGlass = value
+        prefs.edit().putBoolean(KEY_MIUIX_GLASS, value).apply()
+    }
+
     fun updateTabBadge(value: Boolean) {
         tabBadge = value
         prefs.edit().putBoolean(KEY_TAB_BADGE, value).apply()
@@ -77,6 +85,7 @@ class AppearanceSettings private constructor(
         private const val KEY_GLASS_STYLE = "mochi_glass_style"
         private const val KEY_BLUR = "mochi_blur"
         private const val KEY_TAB_BADGE = "mochi_tab_badge"
+        private const val KEY_MIUIX_GLASS = "miuix_glass"
 
         @Volatile
         private var instance: AppearanceSettings? = null

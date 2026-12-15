@@ -32,7 +32,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Download
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import java.text.SimpleDateFormat
@@ -100,7 +101,11 @@ fun MiuixLogScreen(
             onBack = onExit,
             actions = {
                 IconButton(onClick = { saveLog() }) {
-                    Icon(imageVector = MiuixIcons.Download, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(
+                        imageVector = MiuixIcons.Symbol.Download.toImageVector(),
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
                 }
                 extraActions()
             },

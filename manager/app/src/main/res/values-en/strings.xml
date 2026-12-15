@@ -259,6 +259,7 @@
     <string name="theme_glass_style_thick">Thick</string>
     <string name="theme_glass_style_regular_desc">More transparent with stronger refraction, closer to Control Center</string>
     <string name="theme_glass_style_thick_desc">Frostier; text stays clearer on dark wallpapers</string>
+    <string name="theme_miuix_glass_style_summary">Enable glass styling for the Miuix interface</string>
     <string name="theme_glass_warning_title">Enable glass?</string>
     <string name="theme_glass_warning_message">Glass samples the page behind it every frame, so GPU and battery use will be slightly higher. You can turn it off here anytime.</string>
     <string name="theme_glass_enable">Enable</string>

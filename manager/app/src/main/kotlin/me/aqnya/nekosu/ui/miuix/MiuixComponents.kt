@@ -1,6 +1,7 @@
 package me.aqnya.nekosu.ui.miuix
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import me.aqnya.nekosu.data.AppearanceSettings
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
@@ -37,17 +40,22 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.material.GlassDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun MiuixBackButton(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Icon(imageVector = MiuixIcons.Back, contentDescription = null)
+        Icon(imageVector = MiuixIcons.Symbol.Back.toImageVector(), contentDescription = null)
     }
 }
 
@@ -61,16 +69,30 @@ internal fun MiuixPage(
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    val glass = AppearanceSettings.get(LocalContext.current).miuixGlass
+    val backdrop = rememberLayerBackdrop()
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier),
         topBar = {
-            TopAppBar(
-                title = title,
-                subtitle = subtitle,
-                navigationIcon = { if (onBack != null) MiuixBackButton(onClick = onBack) },
-                actions = actions,
-                scrollBehavior = scrollBehavior,
-            )
+            if (glass) {
+                GlassTopAppBar(
+                    title = title,
+                    subtitle = subtitle,
+                    navigationIcon = { if (onBack != null) MiuixBackButton(onClick = onBack) },
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                    backdrop = backdrop,
+                    style = GlassDefaults.style(isSystemInDarkTheme()),
+                )
+            } else {
+                TopAppBar(
+                    title = title,
+                    subtitle = subtitle,
+                    navigationIcon = { if (onBack != null) MiuixBackButton(onClick = onBack) },
+                    actions = actions,
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
     ) { padding ->
         LazyColumn(

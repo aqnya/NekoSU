@@ -57,11 +57,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Filter
-import top.yukonga.miuix.kmp.icon.extended.Store
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -200,7 +201,7 @@ fun MiuixModuleScreen(
         modifier = modifier,
         actions = {
             IconButton(onClick = onOpenRepo) {
-                Icon(MiuixIcons.Store, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                Icon(MiuixIcons.Symbol.Store.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
             }
             IconButton(
                 onClick = {
@@ -213,11 +214,11 @@ fun MiuixModuleScreen(
                 },
                 modifier = Modifier.semantics { contentDescription = "" },
             ) {
-                Icon(MiuixIcons.Add, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                Icon(MiuixIcons.Symbol.Add.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
             }
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(MiuixIcons.Filter, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(MiuixIcons.Symbol.Filter.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
                 }
                 MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
                     DropdownImpl(
@@ -270,7 +271,7 @@ fun MiuixModuleScreen(
                                     else -> R.string.module_empty
                                 },
                             ),
-                        icon = MiuixIcons.Store,
+                        icon = MiuixIcons.Symbol.Store.toImageVector(),
                     )
                 }
             }
@@ -515,7 +516,7 @@ private fun MiuixModuleCard(
                         onClick = onUninstall,
                         modifier = Modifier.semantics { contentDescription = trashLabel },
                     ) {
-                        Icon(MiuixIcons.Delete, contentDescription = null, tint = cs.error)
+                        Icon(MiuixIcons.Symbol.Delete.toImageVector(), contentDescription = null, tint = cs.error)
                     }
                 }
             }

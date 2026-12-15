@@ -18,8 +18,9 @@ import me.aqnya.nekosu.data.ModuleInstallSession
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close2
-import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Close2
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -65,7 +66,12 @@ fun MiuixModuleInstallScreen(onExit: () -> Unit) {
                         backgroundColor = MiuixTheme.colorScheme.primary,
                     ) {
                         Icon(
-                            imageVector = if (reboot) MiuixIcons.Refresh else MiuixIcons.Close2,
+                            imageVector =
+                                if (reboot) {
+                                    MiuixIcons.Symbol.Refresh.toImageVector()
+                                } else {
+                                    MiuixIcons.Symbol.Close2.toImageVector()
+                                },
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.onPrimary,
                         )

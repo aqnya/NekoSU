@@ -44,9 +44,10 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Link
+import top.yukonga.miuix.kmp.icon.symbol.Link
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val TAG = "NekoSU/ModuleRepoDetail"
@@ -144,7 +145,7 @@ fun MiuixModuleRepoDetailScreen(
         actions = {
             if (current?.webUrl != null) {
                 IconButton(onClick = { open(current.webUrl) }) {
-                    Icon(MiuixIcons.Link, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(MiuixIcons.Symbol.Link.toImageVector(), contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
                 }
             }
         },
