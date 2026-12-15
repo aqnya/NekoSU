@@ -165,7 +165,7 @@ fn open_pts_pty() -> Result<(c_int, c_int)> {
 /// Detach the devpts overlay mounted over /dev/pts in this mount namespace,
 /// including any layers left by earlier invocations.
 fn cleanup_pts_overlay() {
-    for _ in 0..8 {
+    loop {
         if !pts_is_ours() {
             return;
         }

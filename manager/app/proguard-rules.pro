@@ -1,8 +1,3 @@
-# NekoSU release 混淆规则
-#
-# 工程里没有反射式序列化（配置用 org.json 手写编解码），也没有按类名加载自己的类，
-# 所以不需要大面积 keep；这里只保留排错所需的信息和几处运行时会读的元数据。
-
 # 崩溃栈保留行号与源文件名，R8 默认会去掉
 -keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod
 
@@ -17,7 +12,6 @@
 -dontwarn org.jetbrains.annotations.**
 -dontwarn javax.annotation.**
 
-# JNI 按「类名 + 方法名」查符号，混淆后 Java_com_nekosu_manager_neko_* 就对不上了。
 -keep class me.aqnya.nekosu.neko.NekoNative { *; }
 
 # init_boot 安装器走 libjni.so（neko/jni），符号名固定为
@@ -27,8 +21,3 @@
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
-
-# miuix 0.9.5-rc06 把 material-color-utilities 升到 6.1.0，旧的 com.materialkolor.scheme.DynamicScheme
-# 已挪到 com.materialkolor.dynamiccolor；mochi-compose 0.3.0 的编译产物仍引用旧类。
-# R8 只报缺失类，这里按 missing_rules 忽略。
--dontwarn com.materialkolor.scheme.**

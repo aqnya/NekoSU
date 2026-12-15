@@ -262,9 +262,7 @@
     <string name="settings_tab_badges_summary">超级用户显示已授权数，模块只在有更新时显示</string>
     <string name="theme_section_style">界面风格</string>
     <string name="theme_ui_title">界面主题</string>
-    <string name="theme_ui_summary">在 Mochi 与 Miuix 两套界面间切换</string>
     <string name="theme_ui_mochi">Mochi</string>
-    <string name="theme_ui_miuix">Miuix</string>
     <string name="theme_section_materials">材质</string>
     <string name="theme_glass">液态玻璃</string>
     <string name="theme_glass_summary">标签栏、顶栏按钮、菜单与弹窗</string>
@@ -276,7 +274,6 @@
     <string name="theme_glass_style_thick">厚实</string>
     <string name="theme_glass_style_regular_desc">更透，折射更明显，接近系统控制中心</string>
     <string name="theme_glass_style_thick_desc">磨砂更实，深色壁纸下文字更清楚</string>
-    <string name="theme_miuix_glass_style_summary">为 Miuix 界面启用玻璃样式</string>
     <string name="theme_glass_warning_title">开启玻璃材质？</string>
     <string name="theme_glass_warning_message">玻璃材质每帧都要采样背后的页面，GPU 与耗电会略高。可以在这里随时关闭。</string>
     <string name="theme_glass_enable">开启</string>

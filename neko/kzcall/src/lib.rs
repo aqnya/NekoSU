@@ -118,7 +118,7 @@ pub fn feature_set(entry: &FeatureEntry) -> Result<()> {
     Ok(())
 }
 
-pub fn feature_get(id: i32) -> Option<u64> {  
+pub fn feature_get(id: i32) -> Option<u64> {
     let mut data = nksu_uapi_feature {
         key: id as u32,
         value: 0,

@@ -18,8 +18,6 @@ import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.registry.RepoModule
-import me.aqnya.nekosu.ui.miuix.MiuixNavHost
-import me.aqnya.nekosu.ui.miuix.MiuixRouteGraph
 import me.aqnya.nekosu.ui.mochi.MochiRouteGraph
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.rememberMochiNavigator
@@ -71,31 +69,6 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
         AppTheme.Mochi -> {
             MochiNavHost(navigator = navigator) { route ->
                 MochiRouteGraph(
-                    route = route,
-                    navigator = navigator,
-                    phase = status.phase,
-                    grantedCount = grantedCount,
-                    moduleUpdateCount = moduleUpdates.size,
-                    showBadges = appearance.tabBadge,
-                    moduleReloadKey = moduleReloadKey,
-                    openedGroup = openedGroup,
-                    openedRepoModule = openedRepoModule,
-                    onOpenGroup = onOpenGroup,
-                    onOpenModule = onOpenModule,
-                    onOpenRepo = onOpenRepo,
-                    onOpenInstall = onOpenInstall,
-                    onOpenInstaller = onOpenInstaller,
-                    onOpenTheme = onOpenTheme,
-                    onOpenAbout = onOpenAbout,
-                    onOpenOpenSource = onOpenOpenSource,
-                    onModuleReload = onModuleReload,
-                )
-            }
-        }
-
-        AppTheme.Miuix -> {
-            MiuixNavHost(navigator = navigator) { route ->
-                MiuixRouteGraph(
                     route = route,
                     navigator = navigator,
                     phase = status.phase,
