@@ -28,6 +28,15 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.MochiTopBarStyle
+
+private val TOP_BAR_STYLES =
+    listOf(
+        MochiTopBarStyle.Frosted to R.string.theme_top_bar_style_frosted,
+        MochiTopBarStyle.GradientBlur to R.string.theme_top_bar_style_gradient_blur,
+        MochiTopBarStyle.SolidFade to R.string.theme_top_bar_style_solid_fade,
+        MochiTopBarStyle.TranslucentFade to R.string.theme_top_bar_style_translucent_fade,
+    )
 
 @Composable
 fun ThemeScreen(
@@ -104,17 +113,12 @@ fun ThemeScreen(
                         leadingStyle = MochiListLeadingStyle.Tile,
                     )
                 }
-                MochiListRow(
-                    stringResource(R.string.theme_blur),
-                    subtitle = stringResource(R.string.theme_blur_summary),
+                MochiListPickerRow(
+                    stringResource(R.string.theme_top_bar_style),
+                    options = persistentListOf(*TOP_BAR_STYLES.map { stringResource(it.second) }.toTypedArray()),
+                    selectedIndex = TOP_BAR_STYLES.indexOfFirst { it.first == appearance.topBarStyle }.coerceAtLeast(0),
+                    onSelect = { appearance.updateTopBarStyle(TOP_BAR_STYLES[it].first) },
                     leading = { Tile("aperture", TileColors.Teal) },
-                    trailing = {
-                        MochiSwitch(
-                            appearance.blurEffects,
-                            { appearance.updateBlurEffects(it) },
-                        )
-                    },
-                    onClick = { appearance.updateBlurEffects(!appearance.blurEffects) },
                     leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }

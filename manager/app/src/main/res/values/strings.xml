@@ -268,6 +268,11 @@
     <string name="theme_glass_summary">标签栏、顶栏按钮、菜单与弹窗</string>
     <string name="theme_blur">模糊效果</string>
     <string name="theme_blur_summary">顶栏下面的内容模糊</string>
+    <string name="theme_top_bar_style">顶栏样式</string>
+    <string name="theme_top_bar_style_frosted">毛玻璃</string>
+    <string name="theme_top_bar_style_gradient_blur">渐变模糊</string>
+    <string name="theme_top_bar_style_solid_fade">实色渐隐</string>
+    <string name="theme_top_bar_style_translucent_fade">半透明渐隐</string>
     <string name="theme_glass_footer">玻璃会实时采样背后的页面，GPU 与耗电略高；低版本系统会自动回退成半透明材质。</string>
     <string name="theme_glass_style">玻璃样式</string>
     <string name="theme_glass_style_regular">标准</string>

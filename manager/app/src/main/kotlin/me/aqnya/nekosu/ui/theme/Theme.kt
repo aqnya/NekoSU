@@ -16,6 +16,7 @@ import ui.feice.mochi.theme.MochiGlassDefaults
 import ui.feice.mochi.theme.MochiMaterials
 import ui.feice.mochi.theme.MochiScrollEdge
 import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.ThemeController
 import ui.feice.mochi.theme.mochiGlassMaterials
 
@@ -34,8 +35,8 @@ fun MochiAppTheme(content: @Composable () -> Unit) {
     val appearance = AppearanceSettings.get(LocalContext.current)
     val glass = appearance.glass
     val style = appearance.glassStyle
-    val blurEffects = appearance.blurEffects
-    val materials = remember(glass, style, blurEffects) { mochiMaterialsFor(glass, style, blurEffects) }
+    val topBarStyle = appearance.topBarStyle
+    val materials = remember(glass, style, topBarStyle) { mochiMaterialsFor(glass, style, topBarStyle) }
     MochiTheme(
         controller = remember { ThemeController(ColorSchemeMode.MonetSystem) },
         materials = materials,
@@ -47,9 +48,9 @@ fun MochiAppTheme(content: @Composable () -> Unit) {
 internal fun mochiMaterialsFor(
     glass: Boolean,
     style: GlassStyle = GlassStyle.Regular,
-    blurEffects: Boolean = true,
+    topBarStyle: MochiTopBarStyle = MochiTopBarStyle.Frosted,
 ): MochiMaterials {
-    val scrollEdge = if (blurEffects) MochiScrollEdge.Default else null
+    val scrollEdge = MochiScrollEdge.of(topBarStyle)
     return if (glass) {
         mochiGlassMaterials(glass = style.toMochiGlass(), scrollEdge = scrollEdge)
     } else {

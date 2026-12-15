@@ -251,6 +251,11 @@
     <string name="theme_glass_summary">Tab bar, top bar buttons, menus, and dialogs</string>
     <string name="theme_blur">Blur effects</string>
     <string name="theme_blur_summary">Blur content under the top bar</string>
+    <string name="theme_top_bar_style">Top bar style</string>
+    <string name="theme_top_bar_style_frosted">Frosted</string>
+    <string name="theme_top_bar_style_gradient_blur">Gradient blur</string>
+    <string name="theme_top_bar_style_solid_fade">Solid fade</string>
+    <string name="theme_top_bar_style_translucent_fade">Translucent fade</string>
     <string name="theme_glass_footer">Glass samples the page behind it every frame, so GPU and battery use are slightly higher; older systems fall back to a translucent material automatically.</string>
     <string name="theme_glass_style">Glass style</string>
     <string name="theme_glass_style_regular">Standard</string>

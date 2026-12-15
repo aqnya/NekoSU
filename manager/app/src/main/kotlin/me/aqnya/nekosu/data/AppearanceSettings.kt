@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import ui.feice.mochi.theme.MochiTopBarStyle
 
 enum class GlassStyle {
     Regular,
@@ -38,7 +39,10 @@ class AppearanceSettings private constructor(
     var glassStyle by mutableStateOf(GlassStyle.from(prefs.getString(KEY_GLASS_STYLE, null)))
         private set
 
-    var blurEffects by mutableStateOf(prefs.getBoolean(KEY_BLUR, true))
+    var topBarStyle by mutableStateOf(
+        MochiTopBarStyle.entries.firstOrNull { it.name == prefs.getString(KEY_TOP_BAR_STYLE, null) }
+            ?: if (prefs.getBoolean(KEY_BLUR, true)) MochiTopBarStyle.Frosted else MochiTopBarStyle.SolidFade,
+    )
         private set
 
     var tabBadge by mutableStateOf(prefs.getBoolean(KEY_TAB_BADGE, true))
@@ -59,9 +63,9 @@ class AppearanceSettings private constructor(
         prefs.edit().putString(KEY_GLASS_STYLE, value.name).apply()
     }
 
-    fun updateBlurEffects(value: Boolean) {
-        blurEffects = value
-        prefs.edit().putBoolean(KEY_BLUR, value).apply()
+    fun updateTopBarStyle(value: MochiTopBarStyle) {
+        topBarStyle = value
+        prefs.edit().putString(KEY_TOP_BAR_STYLE, value.name).apply()
     }
 
     fun updateTabBadge(value: Boolean) {
@@ -75,6 +79,7 @@ class AppearanceSettings private constructor(
         private const val KEY_GLASS = "mochi_glass"
         private const val KEY_GLASS_STYLE = "mochi_glass_style"
         private const val KEY_BLUR = "mochi_blur"
+        private const val KEY_TOP_BAR_STYLE = "mochi_top_bar_style"
         private const val KEY_TAB_BADGE = "mochi_tab_badge"
 
         @Volatile
