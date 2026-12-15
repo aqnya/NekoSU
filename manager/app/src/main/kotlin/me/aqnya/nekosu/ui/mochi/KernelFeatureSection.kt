@@ -16,6 +16,7 @@ import me.aqnya.nekosu.data.KernelFeature
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
 import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 
 @Composable
@@ -51,6 +52,7 @@ fun KernelFeatureSection() {
                     enabled = !busy,
                 )
             },
+            leadingStyle = MochiListLeadingStyle.Tile,
         )
     }
 }

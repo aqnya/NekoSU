@@ -44,6 +44,7 @@ import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -84,6 +85,7 @@ fun AppProfileScreen(
                             subtitle = member.packageName,
                             leading = { AppIcon(member.packageName, member.label, TileColors.Blue, 28.dp) },
                             leadingSize = 28.dp,
+                            leadingStyle = MochiListLeadingStyle.Tile,
                         )
                     }
                 }
@@ -172,6 +174,7 @@ fun AppProfileScreen(
                         leading = { Tile("refresh", TileColors.Red) },
                         destructive = true,
                         onClick = { update(default.copy(allowSu = true)) },
+                        leadingStyle = MochiListLeadingStyle.Tile,
                     )
                 }
             }

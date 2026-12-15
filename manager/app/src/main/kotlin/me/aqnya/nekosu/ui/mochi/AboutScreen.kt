@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
@@ -44,11 +45,13 @@ fun AboutScreen(
                     stringResource(R.string.home_manager_version),
                     value = versionName ?: unknown,
                     leading = { Tile("information-circle", TileColors.Blue) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 MochiListRow(
                     stringResource(R.string.about_license),
                     value = stringResource(R.string.about_license_value),
                     leading = { Tile("document-text", TileColors.Gray) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
         }
@@ -61,6 +64,7 @@ fun AboutScreen(
                     leading = { Tile("code-slash", TileColors.Indigo) },
                     chevron = true,
                     onClick = { openUrl(context, REPOSITORY_URL) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 MochiListRow(
                     stringResource(R.string.about_open_source),
@@ -68,6 +72,7 @@ fun AboutScreen(
                     leading = { Tile("sparkles", TileColors.Green) },
                     chevron = true,
                     onClick = onOpenOpenSource,
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
         }

@@ -39,6 +39,7 @@ import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.mochiListSection
@@ -260,6 +261,7 @@ private fun RepoRow(
         },
         chevron = true,
         onClick = onClick,
+        leadingStyle = MochiListLeadingStyle.Tile,
     )
 }
 

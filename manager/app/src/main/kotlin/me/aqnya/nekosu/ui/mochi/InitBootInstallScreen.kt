@@ -35,6 +35,7 @@ import me.aqnya.nekosu.ui.mochi.TileColors
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -157,6 +158,7 @@ fun InitBootInstallScreen(
                     leading = { Tile("cube", TileColors.Indigo) },
                     chevron = true,
                     onClick = { pickKo.launch(arrayOf("*/*")) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 if (localKoUri == null && kmiNames.isNotEmpty()) {
                     MochiListPickerRow(
@@ -165,6 +167,7 @@ fun InitBootInstallScreen(
                         selectedIndex = selectedKmiIndex,
                         onSelect = { selectedKmiIndex = it },
                         leading = { Tile("chevron-expand", TileColors.Teal) },
+                        leadingStyle = MochiListLeadingStyle.Tile,
                     )
                 }
             }
@@ -179,6 +182,7 @@ fun InitBootInstallScreen(
                         leading = { Tile("document-attach", TileColors.Green) },
                         chevron = true,
                         onClick = { pickImage.launch(arrayOf("*/*")) },
+                        leadingStyle = MochiListLeadingStyle.Tile,
                     )
                 }
             }

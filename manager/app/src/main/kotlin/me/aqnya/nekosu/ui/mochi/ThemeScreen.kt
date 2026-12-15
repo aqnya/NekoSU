@@ -21,6 +21,7 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.icons.MochiIonicon
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -64,6 +65,7 @@ fun ThemeScreen(
                     selectedIndex = AppTheme.entries.indexOf(appearance.theme),
                     onSelect = { appearance.updateTheme(AppTheme.entries[it]) },
                     leading = { Tile("color-palette", TileColors.Indigo) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
         }
@@ -91,6 +93,7 @@ fun ThemeScreen(
                     onClick = {
                         if (appearance.glass) appearance.updateGlass(false) else confirmGlass = true
                     },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 if (appearance.glass) {
                     MochiListPickerRow(
@@ -99,6 +102,7 @@ fun ThemeScreen(
                         selectedIndex = styles.indexOf(appearance.glassStyle),
                         onSelect = { appearance.updateGlassStyle(styles[it]) },
                         leading = { Tile("layers", TileColors.Indigo) },
+                        leadingStyle = MochiListLeadingStyle.Tile,
                     )
                 }
                 MochiListRow(
@@ -112,6 +116,7 @@ fun ThemeScreen(
                         )
                     },
                     onClick = { appearance.updateBlurEffects(!appearance.blurEffects) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
         }

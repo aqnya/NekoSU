@@ -26,6 +26,7 @@ import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -67,6 +68,7 @@ fun SettingsScreen(
                         }
                     },
                     leading = { Tile("language", TileColors.Teal) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
         }
@@ -78,12 +80,14 @@ fun SettingsScreen(
                     leading = { Tile("color-palette", TileColors.Indigo) },
                     chevron = true,
                     onClick = onOpenTheme,
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 MochiListRow(
                     stringResource(R.string.settings_tab_badges),
                     subtitle = stringResource(R.string.settings_tab_badges_summary),
                     leading = { Tile("notifications", TileColors.Orange) },
                     trailing = { MochiSwitch(appearance.tabBadge, onCheckedChange = { appearance.updateTabBadge(it) }) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
         }
@@ -101,12 +105,14 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.save_log_summary),
                     leading = { Tile("save") },
                     onClick = { LogExportCoordinator.start(context, LogAction.Save) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 MochiListRow(
                     stringResource(R.string.send_log),
                     subtitle = stringResource(R.string.send_log_summary),
                     leading = { Tile("share") },
                     onClick = { LogExportCoordinator.start(context, LogAction.Share) },
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 MochiListRow(
                     stringResource(R.string.about),
@@ -114,6 +120,7 @@ fun SettingsScreen(
                     leading = { Tile("information-circle", TileColors.Blue) },
                     chevron = true,
                     onClick = onOpenAbout,
+                    leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
         }

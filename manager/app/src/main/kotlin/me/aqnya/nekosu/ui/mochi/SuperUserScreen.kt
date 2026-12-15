@@ -52,6 +52,7 @@ import ui.feice.mochi.basic.MochiSearchBar
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListStatusChip
@@ -334,6 +335,7 @@ private fun AppRow(
             },
         chevron = true,
         onClick = onClick,
+        leadingStyle = MochiListLeadingStyle.Tile,
     )
 }
 

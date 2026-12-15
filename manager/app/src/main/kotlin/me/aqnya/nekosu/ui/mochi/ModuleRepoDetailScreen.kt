@@ -55,6 +55,7 @@ import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListStatusChip
@@ -262,6 +263,7 @@ fun ModuleRepoDetailScreen(
                             leading = { Tile("link", TileColors.Indigo) },
                             chevron = true,
                             onClick = { open(url) },
+                            leadingStyle = MochiListLeadingStyle.Tile,
                         )
                     }
                     current.sourceUrl?.let { url ->
@@ -271,6 +273,7 @@ fun ModuleRepoDetailScreen(
                             leading = { Tile("code-slash", TileColors.Gray) },
                             chevron = true,
                             onClick = { open(url) },
+                            leadingStyle = MochiListLeadingStyle.Tile,
                         )
                     }
                     current.support?.let { url ->
@@ -280,6 +283,7 @@ fun ModuleRepoDetailScreen(
                             leading = { Tile("help-buoy", TileColors.Green) },
                             chevron = true,
                             onClick = { open(url) },
+                            leadingStyle = MochiListLeadingStyle.Tile,
                         )
                     }
                 }
@@ -499,6 +503,7 @@ private fun InfoRow(
         title,
         subtitle = value,
         leading = { Tile(icon, TileColors.Gray) },
+        leadingStyle = MochiListLeadingStyle.Tile,
     )
 }
 
