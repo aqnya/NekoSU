@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.data.AppGroup
-import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.ui.common.RootTab
 import me.aqnya.nekosu.ui.common.RootTabKey
@@ -71,7 +70,7 @@ fun MiuixMainTabs(
     }
 
     val context = LocalContext.current
-    val glass = AppearanceSettings.get(context).miuixGlass
+    val glass = isMiuixGlassEnabled(context)
     val backdrop = rememberLayerBackdrop()
 
     Scaffold(

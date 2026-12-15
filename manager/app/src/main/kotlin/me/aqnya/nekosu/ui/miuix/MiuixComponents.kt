@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.miuix
 
+import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +54,9 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
+internal fun isMiuixGlassEnabled(context: Context): Boolean =
+    AppearanceSettings.get(context).miuixGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
 @Composable
 internal fun MiuixBackButton(onClick: () -> Unit) {
     IconButton(onClick = onClick) {
@@ -69,7 +74,7 @@ internal fun MiuixPage(
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val glass = AppearanceSettings.get(LocalContext.current).miuixGlass
+    val glass = isMiuixGlassEnabled(LocalContext.current)
     val backdrop = rememberLayerBackdrop()
     Scaffold(
         modifier = modifier.then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier),
