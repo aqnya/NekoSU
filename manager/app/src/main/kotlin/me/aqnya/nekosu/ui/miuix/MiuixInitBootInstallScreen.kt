@@ -30,9 +30,6 @@ import me.aqnya.nekosu.data.installer.InitBootInstaller
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Download
-import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -142,7 +139,6 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
                 ArrowPreference(
                     title = stringResource(R.string.installer_module),
                     summary = localKoName ?: koName ?: stringResource(R.string.installer_module_missing),
-                    startAction = { MiuixIconTile(MiuixIcons.File) },
                     onClick = { pickKo.launch(arrayOf("*/*")) },
                 )
                 if (localKoUri == null && kmiNames.isNotEmpty()) {
@@ -161,7 +157,6 @@ fun MiuixInitBootInstallScreen(onBack: () -> Unit) {
                     ArrowPreference(
                         title = stringResource(R.string.installer_image),
                         summary = imageName ?: stringResource(R.string.installer_image_none),
-                        startAction = { MiuixIconTile(MiuixIcons.Download) },
                         onClick = { pickImage.launch(arrayOf("*/*")) },
                     )
                 }

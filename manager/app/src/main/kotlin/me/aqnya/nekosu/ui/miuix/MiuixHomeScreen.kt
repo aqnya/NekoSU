@@ -1,6 +1,5 @@
 package me.aqnya.nekosu.ui.miuix
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,10 +31,9 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close2
-import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Lock
 import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -62,36 +59,25 @@ fun MiuixHomeScreen(
             if (status.phase == NekoStatus.Phase.Active) MiuixRebootMenu()
         },
     ) {
-        item(key = "status") {
+        item(key = "overview") {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 MiuixStatusCard(status = status, onClick = onOpenInstaller)
                 if (functionalTabs) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MiuixStatTile(
-                            title = stringResource(R.string.superuser),
-                            count = profiles.values.count { it.allowSu },
-                            icon = MiuixIcons.Lock,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onOpenTab(RootTabKey.SuperUser) },
-                        )
-                        MiuixStatTile(
-                            title = stringResource(R.string.module),
-                            count = status.moduleCount,
-                            icon = MiuixIcons.Folder,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onOpenTab(RootTabKey.Module) },
-                        )
-                    }
+                    MiuixQuickAccessCard(
+                        grantedCount = profiles.values.count { it.allowSu },
+                        moduleCount = status.moduleCount,
+                        onOpenTab = onOpenTab,
+                    )
                 }
             }
         }
         item(key = "info") { MiuixSystemInfoSection(device) }
         item(key = "support") { MiuixSupportSection() }
         item(key = "bottom") {
-            Box(Modifier.size(16.dp))
+            Box(Modifier.size(4.dp))
         }
     }
 }
@@ -111,36 +97,31 @@ private fun MiuixStatusCard(
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier.size(48.dp).background(accent.copy(alpha = 0.12f), RoundedCornerShape(24.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                when (status.phase) {
-                    NekoStatus.Phase.Checking -> InfiniteProgressIndicator(color = accent, size = 24.dp)
-                    NekoStatus.Phase.Active ->
-                        Icon(
-                            MiuixIcons.Ok,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    NekoStatus.Phase.Detached ->
-                        Icon(
-                            MiuixIcons.Info,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    NekoStatus.Phase.Absent ->
-                        Icon(
-                            MiuixIcons.Close2,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(26.dp),
-                        )
-                }
+            when (status.phase) {
+                NekoStatus.Phase.Checking -> InfiniteProgressIndicator(color = accent, size = 24.dp)
+                NekoStatus.Phase.Active ->
+                    Icon(
+                        MiuixIcons.Ok,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(26.dp),
+                    )
+                NekoStatus.Phase.Detached ->
+                    Icon(
+                        MiuixIcons.Info,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(26.dp),
+                    )
+                NekoStatus.Phase.Absent ->
+                    Icon(
+                        MiuixIcons.Close2,
+                        contentDescription = null,
+                        tint = accent,
+                        modifier = Modifier.size(26.dp),
+                    )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -153,7 +134,7 @@ private fun MiuixStatusCard(
                                 NekoStatus.Phase.Absent -> R.string.home_status_absent
                             },
                         ),
-                    style = MiuixTheme.textStyles.title2,
+                    style = MiuixTheme.textStyles.title3,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
                 if (status.phase == NekoStatus.Phase.Active) {
@@ -170,39 +151,32 @@ private fun MiuixStatusCard(
 }
 
 @Composable
-private fun MiuixStatTile(
-    title: String,
-    count: Int?,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+private fun MiuixQuickAccessCard(
+    grantedCount: Int,
+    moduleCount: Int?,
+    onOpenTab: (RootTabKey) -> Unit,
 ) {
-    Card(modifier = modifier, onClick = onClick) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = title,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                )
-            }
-            Text(
-                text = count?.toString() ?: "—",
-                style = MiuixTheme.textStyles.title1,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-        }
+    Card(modifier = Modifier.fillMaxWidth()) {
+        ArrowPreference(
+            title = stringResource(R.string.superuser),
+            endActions = { MiuixCountText(grantedCount) },
+            onClick = { onOpenTab(RootTabKey.SuperUser) },
+        )
+        ArrowPreference(
+            title = stringResource(R.string.module),
+            endActions = { MiuixCountText(moduleCount) },
+            onClick = { onOpenTab(RootTabKey.Module) },
+        )
     }
+}
+
+@Composable
+private fun MiuixCountText(count: Int?) {
+    Text(
+        text = count?.toString() ?: "—",
+        style = MiuixTheme.textStyles.body2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+    )
 }
 
 @Composable
@@ -226,37 +200,30 @@ private fun MiuixSystemInfoSection(info: DeviceInfo) {
         BasicComponent(
             title = stringResource(R.string.home_device_model),
             summary = info.model,
-            startAction = { MiuixIconTile(MiuixIcons.Info) },
         )
         BasicComponent(
             title = stringResource(R.string.home_system_version),
             summary = info.system,
-            startAction = { MiuixIconTile(MiuixIcons.Info) },
         )
         BasicComponent(
             title = stringResource(R.string.home_kernel),
             summary = miuixShortKernelVersion(info.kernel),
-            startAction = { MiuixIconTile(MiuixIcons.Info) },
         )
         BasicComponent(
             title = stringResource(R.string.home_selinux_status),
             summary = selinux,
-            startAction = { MiuixIconTile(MiuixIcons.Lock) },
         )
         BasicComponent(
             title = stringResource(R.string.home_seccomp_status),
             summary = seccomp,
-            startAction = { MiuixIconTile(MiuixIcons.Lock) },
         )
         BasicComponent(
             title = stringResource(R.string.home_manager_version),
             summary = info.managerVersion,
-            startAction = { MiuixIconTile(MiuixIcons.Info) },
         )
         BasicComponent(
             title = stringResource(R.string.home_fingerprint),
             summary = info.fingerprint,
-            startAction = { MiuixIconTile(MiuixIcons.Info) },
         )
     }
 }
@@ -267,12 +234,10 @@ private fun MiuixSupportSection() {
         BasicComponent(
             title = stringResource(R.string.home_support_title),
             summary = stringResource(R.string.mochi_home_support_short),
-            startAction = { MiuixIconTile(MiuixIcons.Info) },
         )
         BasicComponent(
             title = stringResource(R.string.home_learn_nekosu),
             summary = stringResource(R.string.mochi_home_learn_short),
-            startAction = { MiuixIconTile(MiuixIcons.Info) },
         )
     }
 }

@@ -469,7 +469,7 @@ private fun MiuixModuleCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (module.remove) {
-                    MiuixChip(stringResource(R.string.uninstall), cs.error.copy(alpha = 0.12f), cs.error)
+                    MiuixChip(stringResource(R.string.uninstall), cs.errorContainer, cs.onErrorContainer)
                 }
                 if (module.metaModule) MiuixChip("META")
                 if (module.version.isNotBlank()) MiuixChip(module.version)

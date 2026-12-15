@@ -12,7 +12,6 @@ import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.GlassStyle
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
-import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import ui.feice.mochi.theme.ColorSchemeMode
 import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassDefaults
@@ -50,7 +49,11 @@ fun MochiAppTheme(content: @Composable () -> Unit) {
     }
 }
 
-/** The Miuix (HyperOS) theme. */
+/**
+ * The Miuix (HyperOS) theme.  It deliberately uses Miuix's own light/dark palette and the
+ * classic MIUIX color spec rather than Material You monet colors: monet would pull the
+ * Manager back towards Material 3 and lose the white cards on the grey MIUIX background.
+ */
 @Composable
 fun MiuixAppTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -58,10 +61,9 @@ fun MiuixAppTheme(content: @Composable () -> Unit) {
     val controller =
         remember(darkTheme) {
             MiuixThemeController(
-                colorSchemeMode = MiuixColorSchemeMode.MonetSystem,
+                colorSchemeMode = MiuixColorSchemeMode.System,
                 isDark = darkTheme,
-                colorSpec = ThemeColorSpec.Spec2025,
-                paletteStyle = ThemePaletteStyle.TonalSpot,
+                colorSpec = ThemeColorSpec.Spec2021,
             )
         }
     MiuixTheme(controller = controller) {

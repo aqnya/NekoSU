@@ -8,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.R
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 private const val TAG = "NekoSU/OpenSource"
@@ -47,7 +45,6 @@ fun MiuixOpenSourceScreen(onBack: () -> Unit) {
                     ArrowPreference(
                         title = item.name,
                         summary = "${item.author} · ${item.license}",
-                        startAction = { MiuixIconTile(MiuixIcons.Link) },
                         onClick = { openLicenseUrl(context, item.url) },
                     )
                 }

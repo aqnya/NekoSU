@@ -24,15 +24,6 @@ import me.aqnya.nekosu.data.LogExportCoordinator
 import me.aqnya.nekosu.data.LogExportState
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.NekoStatusRepository
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.FileDownloads
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Layers
-import top.yukonga.miuix.kmp.icon.extended.Notes
-import top.yukonga.miuix.kmp.icon.extended.Share
-import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.icon.extended.Translate
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -61,7 +52,6 @@ fun MiuixSettingsScreen(
                     title = stringResource(R.string.settings_language),
                     items = languageOptions,
                     selectedIndex = language.language.ordinal,
-                    startAction = { MiuixIconTile(MiuixIcons.Translate) },
                     onSelectedIndexChange = { index ->
                         val next = AppLanguage.entries.getOrNull(index)
                         if (next != null && next != language.language) {
@@ -77,13 +67,11 @@ fun MiuixSettingsScreen(
                 ArrowPreference(
                     title = stringResource(R.string.settings_theme),
                     summary = stringResource(R.string.settings_theme_summary),
-                    startAction = { MiuixIconTile(MiuixIcons.Theme) },
                     onClick = onOpenTheme,
                 )
                 SwitchPreference(
                     title = stringResource(R.string.settings_tab_badges),
                     summary = stringResource(R.string.settings_tab_badges_summary),
-                    startAction = { MiuixIconTile(MiuixIcons.Notes) },
                     checked = appearance.tabBadge,
                     onCheckedChange = { appearance.updateTabBadge(it) },
                 )
@@ -99,19 +87,16 @@ fun MiuixSettingsScreen(
                 ArrowPreference(
                     title = stringResource(R.string.save_log),
                     summary = stringResource(R.string.save_log_summary),
-                    startAction = { MiuixIconTile(MiuixIcons.FileDownloads) },
                     onClick = { LogExportCoordinator.start(context, LogAction.Save) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.send_log),
                     summary = stringResource(R.string.send_log_summary),
-                    startAction = { MiuixIconTile(MiuixIcons.Share) },
                     onClick = { LogExportCoordinator.start(context, LogAction.Share) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.about),
                     summary = stringResource(R.string.settings_about_summary),
-                    startAction = { MiuixIconTile(MiuixIcons.Info) },
                     onClick = onOpenAbout,
                 )
             }
@@ -179,7 +164,6 @@ private fun MiuixKernelFeatureSection() {
                 summary = featureSummary(feature),
                 checked = feature.enabled,
                 enabled = !busy,
-                startAction = { MiuixIconTile(featureIcon(feature)) },
                 onCheckedChange = { checked ->
                     scope.launch {
                         busy = true
@@ -207,11 +191,4 @@ private fun featureSummary(feature: KernelFeature.Info): String? =
         KernelFeature.SELINUX_HIDE -> stringResource(R.string.settings_selinux_hide_summary)
         KernelFeature.UMOUNT -> stringResource(R.string.settings_kernel_umount_summary)
         else -> null
-    }
-
-private fun featureIcon(feature: KernelFeature.Info) =
-    when (feature.id) {
-        KernelFeature.SELINUX_HIDE -> MiuixIcons.Hide
-        KernelFeature.UMOUNT -> MiuixIcons.Layers
-        else -> MiuixIcons.Info
     }

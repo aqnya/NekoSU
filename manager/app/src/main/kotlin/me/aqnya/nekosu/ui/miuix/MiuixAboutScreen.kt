@@ -11,10 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.R
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Info
-import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 
 private const val REPOSITORY_URL = "https://github.com/nksu-crew/NekoSU"
@@ -36,12 +32,10 @@ fun MiuixAboutScreen(
                 ArrowPreference(
                     title = stringResource(R.string.home_manager_version),
                     summary = versionName ?: unknown,
-                    startAction = { MiuixIconTile(MiuixIcons.Info) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.about_license),
                     summary = stringResource(R.string.about_license_value),
-                    startAction = { MiuixIconTile(MiuixIcons.Notes) },
                 )
             }
         }
@@ -50,13 +44,11 @@ fun MiuixAboutScreen(
                 ArrowPreference(
                     title = stringResource(R.string.about_repository),
                     summary = stringResource(R.string.about_repository_summary),
-                    startAction = { MiuixIconTile(MiuixIcons.Link) },
                     onClick = { openUrl(context, REPOSITORY_URL) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.about_open_source),
                     summary = stringResource(R.string.about_open_source_summary),
-                    startAction = { MiuixIconTile(MiuixIcons.Info) },
                     onClick = onOpenOpenSource,
                 )
             }

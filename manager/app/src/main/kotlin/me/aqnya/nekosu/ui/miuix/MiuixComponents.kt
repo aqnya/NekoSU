@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +31,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -85,13 +87,14 @@ internal fun MiuixSection(
     footer: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+    // The page owns the outer 12dp horizontal margin; SmallTitle adds the remaining 16dp so
+    // section titles line up with MIUIX's 28dp inset. Cards sit white on the grey surface
+    // because they use Miuix's own surfaceContainer color.
+    Column(Modifier.fillMaxWidth().padding(top = if (title == null) 12.dp else 0.dp, bottom = 12.dp)) {
         if (title != null) {
-            Text(
+            SmallTitle(
                 text = title,
-                modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                insideMargin = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp),
             )
         }
         Card(modifier = Modifier.fillMaxWidth(), content = content)
@@ -107,27 +110,10 @@ internal fun MiuixSection(
 }
 
 @Composable
-internal fun MiuixIconTile(
-    icon: ImageVector,
-    tint: Color = MiuixTheme.colorScheme.primary,
-) {
-    Box(
-        modifier =
-            Modifier
-                .padding(end = 12.dp)
-                .size(32.dp)
-                .background(tint.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = tint)
-    }
-}
-
-@Composable
 internal fun MiuixChip(
     text: String,
-    containerColor: Color = MiuixTheme.colorScheme.secondaryContainer,
-    contentColor: Color = MiuixTheme.colorScheme.onSecondaryContainer,
+    containerColor: Color = MiuixTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
 ) {
     Text(
         text = text,
