@@ -29,6 +29,7 @@ private val LICENSES =
         LicenseItem("Material 3", "Google", "Apache-2.0", "https://m3.material.io/"),
         LicenseItem("Kotlin", "JetBrains", "Apache-2.0", "https://kotlinlang.org/"),
         LicenseItem("Mochi Compose", "feice11", "MIT", "https://github.com/feice11/mochi-compose"),
+        LicenseItem("Miuix", "compose-miuix-ui", "Apache-2.0", "https://github.com/compose-miuix-ui/miuix"),
         LicenseItem("AndroidX WebKit", "Google", "Apache-2.0", "https://developer.android.com/reference/androidx/webkit/package-summary"),
         LicenseItem("Kotlin Coroutines", "JetBrains", "Apache-2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
     )

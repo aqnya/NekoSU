@@ -1,0 +1,220 @@
+package me.aqnya.nekosu.ui.miuix
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun MiuixBackButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(imageVector = MiuixIcons.Back, contentDescription = null)
+    }
+}
+
+@Composable
+internal fun MiuixPage(
+    title: String,
+    subtitle: String = "",
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: LazyListScope.() -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior()
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = title,
+                subtitle = subtitle,
+                navigationIcon = { if (onBack != null) MiuixBackButton(onClick = onBack) },
+                actions = actions,
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = padding,
+            content = content,
+        )
+    }
+}
+
+@Composable
+internal fun MiuixSection(
+    title: String? = null,
+    footer: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        if (title != null) {
+            Text(
+                text = title,
+                modifier = Modifier.padding(start = 16.dp, bottom = 6.dp),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Card(modifier = Modifier.fillMaxWidth(), content = content)
+        if (footer != null) {
+            Text(
+                text = footer,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MiuixIconTile(
+    icon: ImageVector,
+    tint: Color = MiuixTheme.colorScheme.primary,
+) {
+    Box(
+        modifier =
+            Modifier
+                .padding(end = 12.dp)
+                .size(32.dp)
+                .background(tint.copy(alpha = 0.12f), RoundedCornerShape(10.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = tint)
+    }
+}
+
+@Composable
+internal fun MiuixChip(
+    text: String,
+    containerColor: Color = MiuixTheme.colorScheme.secondaryContainer,
+    contentColor: Color = MiuixTheme.colorScheme.onSecondaryContainer,
+) {
+    Text(
+        text = text,
+        modifier = Modifier.background(containerColor, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        style = MiuixTheme.textStyles.footnote1,
+        color = contentColor,
+        maxLines = 1,
+    )
+}
+
+@Composable
+internal fun MiuixConfirmDialog(
+    visible: Boolean,
+    title: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onDismissRequest: () -> Unit,
+    message: String? = null,
+    dismissText: String? = stringResource(android.R.string.cancel),
+) {
+    if (!visible) return
+    OverlayDialog(
+        show = true,
+        title = title,
+        summary = message,
+        onDismissRequest = onDismissRequest,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            if (dismissText != null) {
+                TextButton(
+                    text = dismissText,
+                    onClick = onDismissRequest,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            TextButton(
+                text = confirmText,
+                onClick = onConfirm,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MiuixLoading(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+        InfiniteProgressIndicator(color = MiuixTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+internal fun MiuixEmptyState(
+    title: String,
+    icon: ImageVector? = null,
+    message: String? = null,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(44.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.subtitle,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center,
+        )
+        if (message != null) {
+            Text(
+                text = message,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}

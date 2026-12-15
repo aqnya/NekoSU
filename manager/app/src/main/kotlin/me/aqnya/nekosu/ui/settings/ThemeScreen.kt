@@ -1,6 +1,5 @@
 package me.aqnya.nekosu.ui.settings
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import me.aqnya.nekosu.R
+import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.GlassStyle
 import me.aqnya.nekosu.ui.mochi.Tile
@@ -45,6 +45,28 @@ fun ThemeScreen(
         modifier = modifier,
         navigationIcon = { MochiBackButton(onClick = onBack) },
     ) {
+        item(key = "theme") {
+            MochiListSection(header = stringResource(R.string.theme_section_style)) {
+                MochiListPickerRow(
+                    stringResource(R.string.theme_ui_title),
+                    options =
+                        persistentListOf(
+                            *AppTheme.entries
+                                .map {
+                                    stringResource(
+                                        when (it) {
+                                            AppTheme.Mochi -> R.string.theme_ui_mochi
+                                            AppTheme.Miuix -> R.string.theme_ui_miuix
+                                        },
+                                    )
+                                }.toTypedArray(),
+                        ),
+                    selectedIndex = AppTheme.entries.indexOf(appearance.theme),
+                    onSelect = { appearance.updateTheme(AppTheme.entries[it]) },
+                    leading = { Tile("color-palette", TileColors.Indigo) },
+                )
+            }
+        }
         item(key = "materials") {
             MochiListSection(
                 header = stringResource(R.string.theme_section_materials),

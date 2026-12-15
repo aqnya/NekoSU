@@ -16,9 +16,23 @@ enum class GlassStyle {
     }
 }
 
+/** The app-wide visual theme; screens are dispatched to a theme-specific page implementation. */
+enum class AppTheme {
+    Mochi,
+    Miuix,
+    ;
+
+    companion object {
+        fun from(raw: String?): AppTheme = entries.firstOrNull { it.name == raw } ?: Mochi
+    }
+}
+
 class AppearanceSettings private constructor(
     private val prefs: SharedPreferences,
 ) {
+    var theme by mutableStateOf(AppTheme.from(prefs.getString(KEY_THEME, null)))
+        private set
+
     var glass by mutableStateOf(prefs.getBoolean(KEY_GLASS, false))
         private set
 
@@ -30,6 +44,11 @@ class AppearanceSettings private constructor(
 
     var tabBadge by mutableStateOf(prefs.getBoolean(KEY_TAB_BADGE, true))
         private set
+
+    fun updateTheme(value: AppTheme) {
+        theme = value
+        prefs.edit().putString(KEY_THEME, value.name).apply()
+    }
 
     fun updateGlass(value: Boolean) {
         glass = value
@@ -53,6 +72,7 @@ class AppearanceSettings private constructor(
 
     companion object {
         private const val PREFS = "settings"
+        private const val KEY_THEME = "app_theme"
         private const val KEY_GLASS = "mochi_glass"
         private const val KEY_GLASS_STYLE = "mochi_glass_style"
         private const val KEY_BLUR = "mochi_blur"

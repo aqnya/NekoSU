@@ -15,7 +15,7 @@ import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.ProfileTrimmer
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.installer.NcoreBoot
-import me.aqnya.nekosu.ui.MochiRoot
+import me.aqnya.nekosu.ui.NekoSUApp
 import me.aqnya.nekosu.ui.theme.NekoSUTheme
 
 class MainActivity : ComponentActivity() {
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             NekoSUTheme {
-                MochiRoot()
+                NekoSUApp()
             }
         }
     }

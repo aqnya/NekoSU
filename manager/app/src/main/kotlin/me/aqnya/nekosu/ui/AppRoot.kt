@@ -17,6 +17,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.StateFlow
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppGroup
+import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.NekoStatus
@@ -25,6 +26,8 @@ import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.home.HomeScreen
 import me.aqnya.nekosu.ui.install.InitBootInstallScreen
+import me.aqnya.nekosu.ui.miuix.MiuixNavHost
+import me.aqnya.nekosu.ui.miuix.MiuixRouteGraph
 import me.aqnya.nekosu.ui.module.ModuleInstallScreen
 import me.aqnya.nekosu.ui.module.ModuleRepoDetailScreen
 import me.aqnya.nekosu.ui.module.ModuleRepoScreen
@@ -39,19 +42,10 @@ import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.MochiNavigator
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
-
-private const val RouteMain = "main"
-private const val RouteAppProfile = "su/profile"
-private const val RouteModuleRepo = "module/repo"
-private const val RouteModuleDetail = "module/repo/detail"
-private const val RouteModuleInstall = "module/install"
-private const val RouteInstall = "install"
-private const val RouteTheme = "settings/theme"
-private const val RouteAbout = "settings/about"
-private const val RouteOpenSource = "settings/about/open-source"
 
 enum class RootTabKey {
     Home,
@@ -95,9 +89,14 @@ internal fun tabBadgeText(
     return if (value > MAX_TAB_BADGE) "$MAX_TAB_BADGE+" else value.toString()
 }
 
+/**
+ * App root: owns the navigation stack and dispatches the current route to the page of the
+ * selected theme. The route stack lives above the theme switch, so changing the theme in
+ * settings re-renders the same route with the other theme's page implementation.
+ */
 @Composable
-fun MochiRoot(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
-    val navigator = rememberMochiNavigator(root = RouteMain)
+fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
+    val navigator = rememberMochiNavigator(root = AppRoute.Main.key)
     val context = LocalContext.current
     val status by statusFlow.collectAsState()
     val appearance = AppearanceSettings.get(context)
@@ -111,92 +110,75 @@ fun MochiRoot(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
             ModuleUpdates.startOnce()
         }
     }
-    val hideKeyboard = rememberHideKeyboard()
+
     var openedGroup by remember { mutableStateOf<AppGroup?>(null) }
     var openedRepoModule by remember { mutableStateOf<RepoModule?>(null) }
     var moduleReloadKey by remember { mutableIntStateOf(0) }
 
-    MochiNavHost(navigator = navigator) { route ->
-        LaunchedEffect(route) {
-            if (route != RouteMain) hideKeyboard()
-        }
-        when (route) {
-            RouteAppProfile -> {
-                val group = openedGroup
-                if (group == null) {
-                    LaunchedEffect(Unit) { navigator.popTo(0) }
-                } else {
-                    AppProfileScreen(group = group, onBack = { navigator.pop() })
-                }
-            }
+    val grantedCount = profiles.values.count { it.allowSu }
+    val onOpenGroup: (AppGroup) -> Unit = {
+        openedGroup = it
+        navigator.push(AppRoute.AppProfile.key)
+    }
+    val onOpenModule: (RepoModule) -> Unit = {
+        openedRepoModule = it
+        navigator.push(AppRoute.ModuleRepoDetail.key)
+    }
+    val onOpenRepo = { navigator.push(AppRoute.ModuleRepo.key) }
+    val onOpenInstall = { navigator.push(AppRoute.ModuleInstall.key) }
+    val onOpenInstaller = { navigator.push(AppRoute.Install.key) }
+    val onOpenTheme = { navigator.push(AppRoute.Theme.key) }
+    val onOpenAbout = { navigator.push(AppRoute.About.key) }
+    val onOpenOpenSource = { navigator.push(AppRoute.OpenSource.key) }
+    val onModuleReload: () -> Unit = { moduleReloadKey++ }
 
-            RouteModuleRepo -> {
-                ModuleRepoScreen(
-                    onBack = { navigator.pop() },
-                    onOpenModule = { module ->
-                        openedRepoModule = module
-                        navigator.push(RouteModuleDetail)
-                    },
-                )
-            }
-
-            RouteModuleDetail -> {
-                val module = openedRepoModule
-                if (module == null) {
-                    LaunchedEffect(Unit) { navigator.popTo(0) }
-                } else {
-                    ModuleRepoDetailScreen(
-                        module = module,
-                        onBack = { navigator.pop() },
-                        onOpenInstall = { navigator.push(RouteModuleInstall) },
-                    )
-                }
-            }
-
-            RouteModuleInstall -> {
-                ModuleInstallScreen(
-                    onExit = {
-                        moduleReloadKey++
-                        navigator.pop()
-                    },
-                )
-            }
-
-            RouteInstall -> {
-                InitBootInstallScreen(onBack = { navigator.pop() })
-            }
-
-            RouteTheme -> {
-                ThemeScreen(onBack = { navigator.pop() })
-            }
-
-            RouteAbout -> {
-                AboutScreen(
-                    onBack = { navigator.pop() },
-                    onOpenOpenSource = { navigator.push(RouteOpenSource) },
-                )
-            }
-
-            RouteOpenSource -> {
-                OpenSourceScreen(onBack = { navigator.pop() })
-            }
-
-            else -> {
-                MainTabs(
+    when (appearance.theme) {
+        AppTheme.Mochi -> {
+            MochiNavHost(navigator = navigator) { route ->
+                MochiRouteGraph(
+                    route = route,
+                    navigator = navigator,
                     phase = status.phase,
-                    grantedCount = profiles.values.count { it.allowSu },
+                    grantedCount = grantedCount,
                     moduleUpdateCount = moduleUpdates.size,
                     showBadges = appearance.tabBadge,
                     moduleReloadKey = moduleReloadKey,
-                    onOpenGroup = { group ->
-                        openedGroup = group
-                        navigator.push(RouteAppProfile)
-                    },
-                    onOpenRepo = { navigator.push(RouteModuleRepo) },
-                    onOpenInstall = { navigator.push(RouteModuleInstall) },
-                    onOpenInstaller = { navigator.push(RouteInstall) },
-                    onOpenTheme = { navigator.push(RouteTheme) },
-                    onOpenAbout = { navigator.push(RouteAbout) },
+                    openedGroup = openedGroup,
+                    openedRepoModule = openedRepoModule,
+                    onOpenGroup = onOpenGroup,
+                    onOpenModule = onOpenModule,
+                    onOpenRepo = onOpenRepo,
+                    onOpenInstall = onOpenInstall,
+                    onOpenInstaller = onOpenInstaller,
+                    onOpenTheme = onOpenTheme,
+                    onOpenAbout = onOpenAbout,
+                    onOpenOpenSource = onOpenOpenSource,
+                    onModuleReload = onModuleReload,
+                )
+            }
+        }
+
+        AppTheme.Miuix -> {
+            MiuixNavHost(navigator = navigator) { route ->
+                MiuixRouteGraph(
+                    route = route,
+                    navigator = navigator,
+                    phase = status.phase,
+                    grantedCount = grantedCount,
+                    moduleUpdateCount = moduleUpdates.size,
+                    showBadges = appearance.tabBadge,
+                    moduleReloadKey = moduleReloadKey,
+                    openedGroup = openedGroup,
+                    openedRepoModule = openedRepoModule,
+                    onOpenGroup = onOpenGroup,
+                    onOpenModule = onOpenModule,
+                    onOpenRepo = onOpenRepo,
+                    onOpenInstall = onOpenInstall,
+                    onOpenInstaller = onOpenInstaller,
+                    onOpenTheme = onOpenTheme,
+                    onOpenAbout = onOpenAbout,
+                    onOpenOpenSource = onOpenOpenSource,
+                    onModuleReload = onModuleReload,
                 )
             }
         }
@@ -204,7 +186,108 @@ fun MochiRoot(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
 }
 
 @Composable
-private fun MainTabs(
+private fun MochiRouteGraph(
+    route: String,
+    navigator: MochiNavigator,
+    phase: NekoStatus.Phase,
+    grantedCount: Int,
+    moduleUpdateCount: Int?,
+    showBadges: Boolean,
+    moduleReloadKey: Int,
+    openedGroup: AppGroup?,
+    openedRepoModule: RepoModule?,
+    onOpenGroup: (AppGroup) -> Unit,
+    onOpenModule: (RepoModule) -> Unit,
+    onOpenRepo: () -> Unit,
+    onOpenInstall: () -> Unit,
+    onOpenInstaller: () -> Unit,
+    onOpenTheme: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenOpenSource: () -> Unit,
+    onModuleReload: () -> Unit,
+) {
+    val hideKeyboard = rememberHideKeyboard()
+    LaunchedEffect(route) {
+        if (AppRoute.fromKey(route) != AppRoute.Main) hideKeyboard()
+    }
+    when (AppRoute.fromKey(route)) {
+        AppRoute.AppProfile -> {
+            val group = openedGroup
+            if (group == null) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
+            } else {
+                AppProfileScreen(group = group, onBack = { navigator.pop() })
+            }
+        }
+
+        AppRoute.ModuleRepo -> {
+            ModuleRepoScreen(
+                onBack = { navigator.pop() },
+                onOpenModule = onOpenModule,
+            )
+        }
+
+        AppRoute.ModuleRepoDetail -> {
+            val module = openedRepoModule
+            if (module == null) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
+            } else {
+                ModuleRepoDetailScreen(
+                    module = module,
+                    onBack = { navigator.pop() },
+                    onOpenInstall = onOpenInstall,
+                )
+            }
+        }
+
+        AppRoute.ModuleInstall -> {
+            ModuleInstallScreen(
+                onExit = {
+                    onModuleReload()
+                    navigator.pop()
+                },
+            )
+        }
+
+        AppRoute.Install -> {
+            InitBootInstallScreen(onBack = { navigator.pop() })
+        }
+
+        AppRoute.Theme -> {
+            ThemeScreen(onBack = { navigator.pop() })
+        }
+
+        AppRoute.About -> {
+            AboutScreen(
+                onBack = { navigator.pop() },
+                onOpenOpenSource = onOpenOpenSource,
+            )
+        }
+
+        AppRoute.OpenSource -> {
+            OpenSourceScreen(onBack = { navigator.pop() })
+        }
+
+        else -> {
+            MochiMainTabs(
+                phase = phase,
+                grantedCount = grantedCount,
+                moduleUpdateCount = moduleUpdateCount,
+                showBadges = showBadges,
+                moduleReloadKey = moduleReloadKey,
+                onOpenGroup = onOpenGroup,
+                onOpenRepo = onOpenRepo,
+                onOpenInstall = onOpenInstall,
+                onOpenInstaller = onOpenInstaller,
+                onOpenTheme = onOpenTheme,
+                onOpenAbout = onOpenAbout,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MochiMainTabs(
     phase: NekoStatus.Phase,
     grantedCount: Int,
     moduleUpdateCount: Int?,

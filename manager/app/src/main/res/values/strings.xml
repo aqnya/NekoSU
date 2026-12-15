@@ -260,6 +260,11 @@
     <string name="settings_theme_summary">配色、字体、圆角与动效</string>
     <string name="settings_tab_badges">标签栏角标</string>
     <string name="settings_tab_badges_summary">超级用户显示已授权数，模块只在有更新时显示</string>
+    <string name="theme_section_style">界面风格</string>
+    <string name="theme_ui_title">界面主题</string>
+    <string name="theme_ui_summary">在 Mochi 与 Miuix 两套界面间切换</string>
+    <string name="theme_ui_mochi">Mochi</string>
+    <string name="theme_ui_miuix">Miuix</string>
     <string name="theme_section_materials">材质</string>
     <string name="theme_glass">液态玻璃</string>
     <string name="theme_glass_summary">标签栏、顶栏按钮、菜单与弹窗</string>
