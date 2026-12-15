@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +49,7 @@ import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.StagedModule
 import me.aqnya.nekosu.ui.webui.WebUIActivity
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Switch
@@ -213,8 +215,32 @@ fun MiuixModuleScreen(
             ) {
                 Icon(MiuixIcons.Add, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
             }
-            IconButton(onClick = { menu = true }) {
-                Icon(MiuixIcons.Filter, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(MiuixIcons.Filter, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                }
+                MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
+                    DropdownImpl(
+                        text = stringResource(R.string.module_sort_action_first),
+                        optionSize = 2,
+                        isSelected = actionFirst,
+                        index = 0,
+                        onSelectedIndexChange = {
+                            actionFirst = !actionFirst
+                            menu = false
+                        },
+                    )
+                    DropdownImpl(
+                        text = stringResource(R.string.module_sort_enabled_first),
+                        optionSize = 2,
+                        isSelected = enabledFirst,
+                        index = 1,
+                        onSelectedIndexChange = {
+                            enabledFirst = !enabledFirst
+                            menu = false
+                        },
+                    )
+                }
             }
         },
     ) {
@@ -279,33 +305,6 @@ fun MiuixModuleScreen(
                         )
                     }
                 }
-            }
-        }
-    }
-
-    if (menu) {
-        OverlayDialog(
-            show = true,
-            title = stringResource(R.string.module),
-            onDismissRequest = { menu = false },
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                TextButton(
-                    text = (if (actionFirst) "✓ " else "") + stringResource(R.string.module_sort_action_first),
-                    onClick = {
-                        actionFirst = !actionFirst
-                        menu = false
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = (if (enabledFirst) "✓ " else "") + stringResource(R.string.module_sort_enabled_first),
-                    onClick = {
-                        enabledFirst = !enabledFirst
-                        menu = false
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }

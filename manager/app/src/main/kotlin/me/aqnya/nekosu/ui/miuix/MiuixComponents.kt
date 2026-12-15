@@ -29,7 +29,9 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -38,6 +40,7 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -84,6 +87,26 @@ internal fun MiuixPage(
             overscrollEffect = null,
             content = content,
         )
+    }
+}
+
+/**
+ * MIUIX's popup option list. Compose it next to its trigger inside the same layout - the enclosing
+ * layout is used as the anchor for the popup. Options are [top.yukonga.miuix.kmp.basic.DropdownImpl]
+ * rows inside a [ListPopupColumn].
+ */
+@Composable
+internal fun MiuixOptionMenu(
+    show: Boolean,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    OverlayListPopup(
+        show = show,
+        alignment = PopupPositionProvider.Align.End,
+        onDismissRequest = onDismissRequest,
+    ) {
+        ListPopupColumn(content = content)
     }
 }
 

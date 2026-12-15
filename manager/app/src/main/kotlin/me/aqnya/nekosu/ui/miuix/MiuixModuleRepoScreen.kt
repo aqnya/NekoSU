@@ -1,6 +1,6 @@
 package me.aqnya.nekosu.ui.miuix
 
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -25,6 +25,7 @@ import me.aqnya.nekosu.ui.mochi.RepoSort
 import me.aqnya.nekosu.ui.mochi.repoModules
 import me.aqnya.nekosu.ui.mochi.shortVersion
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -34,7 +35,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Sort
 import top.yukonga.miuix.kmp.icon.extended.Store
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -80,8 +80,24 @@ fun MiuixModuleRepoScreen(
         onBack = onBack,
         modifier = modifier,
         actions = {
-            IconButton(onClick = { menu = true }) {
-                Icon(MiuixIcons.Sort, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(MiuixIcons.Sort, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                }
+                MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
+                    RepoSort.entries.forEachIndexed { index, item ->
+                        DropdownImpl(
+                            text = sortLabels[index],
+                            optionSize = RepoSort.entries.size,
+                            isSelected = sort == item,
+                            index = index,
+                            onSelectedIndexChange = {
+                                sort = item
+                                menu = false
+                            },
+                        )
+                    }
+                }
             }
         },
     ) {
@@ -148,27 +164,6 @@ fun MiuixModuleRepoScreen(
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    if (menu) {
-        OverlayDialog(
-            show = true,
-            title = stringResource(R.string.repo_title),
-            onDismissRequest = { menu = false },
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                RepoSort.entries.forEach { item ->
-                    TextButton(
-                        text = (if (sort == item) "✓ " else "") + sortLabels[item.ordinal],
-                        onClick = {
-                            sort = item
-                            menu = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         }

@@ -3,6 +3,7 @@ package me.aqnya.nekosu.ui.miuix
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,7 @@ import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.groupApps
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -43,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.Search
 import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class MiuixSortType(
@@ -143,8 +144,39 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
     MiuixPage(
         title = stringResource(R.string.superuser),
         actions = {
-            IconButton(onClick = { menu = true }) {
-                Icon(imageVector = MiuixIcons.Sort, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(imageVector = MiuixIcons.Sort, contentDescription = null, tint = MiuixTheme.colorScheme.onSurface)
+                }
+                val optionCount = MiuixSortType.entries.size + 2
+                MiuixOptionMenu(show = menu, onDismissRequest = { menu = false }) {
+                    MiuixSortType.entries.forEachIndexed { index, type ->
+                        DropdownImpl(
+                            text = sortLabels[index],
+                            optionSize = optionCount,
+                            isSelected = sortType == type,
+                            index = index,
+                            onSelectedIndexChange = {
+                                sortType = type
+                                menu = false
+                            },
+                        )
+                    }
+                    DropdownImpl(
+                        text = reverseLabel,
+                        optionSize = optionCount,
+                        isSelected = reversed,
+                        index = MiuixSortType.entries.size,
+                        onSelectedIndexChange = { reversed = !reversed },
+                    )
+                    DropdownImpl(
+                        text = systemLabel,
+                        optionSize = optionCount,
+                        isSelected = showSystem,
+                        index = MiuixSortType.entries.size + 1,
+                        onSelectedIndexChange = { showSystem = !showSystem },
+                    )
+                }
             }
         },
     ) {
@@ -231,37 +263,6 @@ fun MiuixSuperUserScreen(onOpenApp: (AppGroup) -> Unit) {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    if (menu) {
-        OverlayDialog(
-            show = true,
-            title = stringResource(R.string.superuser),
-            onDismissRequest = { menu = false },
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                MiuixSortType.entries.forEach { type ->
-                    TextButton(
-                        text = (if (sortType == type) "✓ " else "") + sortLabels[type.ordinal],
-                        onClick = {
-                            sortType = type
-                            menu = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                TextButton(
-                    text = (if (reversed) "✓ " else "") + reverseLabel,
-                    onClick = { reversed = !reversed },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                TextButton(
-                    text = (if (showSystem) "✓ " else "") + systemLabel,
-                    onClick = { showSystem = !showSystem },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
