@@ -27,3 +27,8 @@
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }
+
+# miuix 0.9.5-rc06 把 material-color-utilities 升到 6.1.0，旧的 com.materialkolor.scheme.DynamicScheme
+# 已挪到 com.materialkolor.dynamiccolor；mochi-compose 0.3.0 的编译产物仍引用旧类。
+# R8 只报缺失类，这里按 missing_rules 忽略。
+-dontwarn com.materialkolor.scheme.**
