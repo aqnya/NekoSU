@@ -139,68 +139,52 @@ fn open_devpts_pty(dir: &str) -> Result<(c_int, c_int)> {
     Ok((master, slave))
 }
 
-/// The allocated pty pair plus whether a fresh devpts was mounted over
-/// /dev/pts for this shell (it is unmounted again when the shell exits).
-struct PtyAlloc {
-    master: c_int,
-    slave: c_int,
-    unmount_pts: bool,
-}
-
 /// Allocate a pty from a fresh devpts mounted directly over /dev/pts.
 ///
 /// Only valid in a private (per-app) mount namespace, where replacing
 /// /dev/pts affects nothing else and the shell keeps the usual /dev/pts/N
 /// paths.
-fn open_pts_pty() -> Result<PtyAlloc> {
-    let mut unmount_pts = false;
+fn open_pts_pty() -> Result<(c_int, c_int)> {
     if !pts_is_ours() {
         // A concurrent su may have won the race and mounted it already.
-        match mount_devpts("/dev/pts") {
-            Ok(()) => unmount_pts = true,
-            Err(e) => {
-                if !pts_is_ours() {
-                    return Err(e);
-                }
+        if let Err(e) = mount_devpts("/dev/pts") {
+            if !pts_is_ours() {
+                return Err(e);
             }
         }
     }
     match open_devpts_pty("/dev/pts") {
-        Ok((master, slave)) => Ok(PtyAlloc {
-            master,
-            slave,
-            unmount_pts,
-        }),
+        Ok(pair) => Ok(pair),
         Err(e) => {
-            if unmount_pts {
-                unmount_pts_overlay();
-            }
+            cleanup_pts_overlay();
             Err(e)
         }
     }
 }
 
-/// Detach the devpts mounted over /dev/pts for a private mount namespace.
-fn unmount_pts_overlay() {
-    let path = CString::new("/dev/pts").expect("static path");
-    // SAFETY: path is a valid NUL-terminated path.
-    let rc = unsafe { libc::umount2(path.as_ptr(), libc::MNT_DETACH) };
-    if rc != 0 {
-        log::warn!("umount /dev/pts: {}", io::Error::last_os_error());
+/// Detach the devpts overlay mounted over /dev/pts in this mount namespace,
+/// including any layers left by earlier invocations.
+fn cleanup_pts_overlay() {
+    for _ in 0..8 {
+        if !pts_is_ours() {
+            return;
+        }
+        let path = CString::new("/dev/pts").expect("static path");
+        // SAFETY: path is a valid NUL-terminated path.
+        let rc = unsafe { libc::umount2(path.as_ptr(), libc::MNT_DETACH) };
+        if rc != 0 {
+            log::warn!("umount /dev/pts: {}", io::Error::last_os_error());
+            return;
+        }
     }
 }
 
 /// Allocate the root shell's pty using the strategy for this mount namespace.
-fn allocate_pty() -> Result<PtyAlloc> {
+fn allocate_pty() -> Result<(c_int, c_int)> {
     if in_global_mount_ns() {
         // In init's global mount namespace, mounting over /dev/pts would
         // replace every process's view of it: use the stock /dev/pts as-is.
-        let (master, slave) = open_global_pty()?;
-        Ok(PtyAlloc {
-            master,
-            slave,
-            unmount_pts: false,
-        })
+        open_global_pty()
     } else {
         open_pts_pty()
     }
@@ -247,19 +231,13 @@ pub fn prepare_pty() -> Result<()> {
         return Ok(());
     }
 
-    let alloc = match allocate_pty() {
-        Ok(alloc) => alloc,
+    let (master, slave) = match allocate_pty() {
+        Ok(pair) => pair,
         Err(e) => {
             log::warn!("private devpts unavailable, falling back to the stock /dev/pts: {e:#}");
-            let (master, slave) = open_global_pty()?;
-            PtyAlloc {
-                master,
-                slave,
-                unmount_pts: false,
-            }
+            open_global_pty()?
         }
     };
-    let (master, slave) = (alloc.master, alloc.slave);
 
     // Make the caller's tty raw before forking.  Prefer the input tty so the
     // relay reads raw bytes; otherwise use the output tty to stop the
@@ -286,9 +264,7 @@ pub fn prepare_pty() -> Result<()> {
             libc::close(master);
             libc::close(slave);
         }
-        if alloc.unmount_pts {
-            unmount_pts_overlay();
-        }
+        cleanup_pts_overlay();
         return Err(anyhow!("fork pty relay: {error}"));
     }
 
@@ -316,7 +292,7 @@ pub fn prepare_pty() -> Result<()> {
     unsafe {
         libc::close(slave);
     }
-    relay(master, tty, child, saved, alloc.unmount_pts)
+    relay(master, tty, child, saved)
 }
 
 struct Tty {
@@ -325,13 +301,7 @@ struct Tty {
     error: bool,
 }
 
-fn relay(
-    master: RawFd,
-    tty: Tty,
-    child: libc::pid_t,
-    saved: Option<(c_int, libc::termios)>,
-    unmount_pts: bool,
-) -> ! {
+fn relay(master: RawFd, tty: Tty, child: libc::pid_t, saved: Option<(c_int, libc::termios)>) -> ! {
     let watch_fd = if tty.output { 1 } else { 2 };
     copy_winsize(watch_fd, master);
     watch_sigwinch(master, watch_fd);
@@ -351,9 +321,7 @@ fn relay(
     if let Some((fd, termios)) = &saved {
         restore_termios(*fd, termios);
     }
-    if unmount_pts {
-        unmount_pts_overlay();
-    }
+    cleanup_pts_overlay();
     exit(status);
 }
 
