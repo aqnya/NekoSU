@@ -39,6 +39,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun MiuixBackButton(onClick: () -> Unit) {
@@ -74,8 +75,13 @@ internal fun MiuixPage(
                 Modifier
                     .fillMaxSize()
                     .padding(horizontal = 12.dp)
+                    // Compose only dispatches its overscroll effect when the list can scroll, so a
+                    // short page (settings, few modules) would have no bounce. Miuix's own
+                    // overScrollVertical is driven by nested scroll instead and works either way.
+                    .overScrollVertical()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = padding,
+            overscrollEffect = null,
             content = content,
         )
     }
