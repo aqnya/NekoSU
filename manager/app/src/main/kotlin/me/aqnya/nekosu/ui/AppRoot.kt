@@ -4,10 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppTheme
@@ -43,7 +43,7 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
         }
     }
 
-    var moduleReloadKey by remember { mutableIntStateOf(0) }
+    val moduleReloadEvents = remember { MutableSharedFlow<Unit>(replay = 1) }
 
     val grantedCount = profiles.values.count { it.allowSu }
     val onOpenGroup: (AppGroup) -> Unit = { navigator.push(AppRoute.AppProfile.route(it.uid.toString())) }
@@ -54,7 +54,7 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
     val onOpenTheme = { navigator.push(AppRoute.Theme.key) }
     val onOpenAbout = { navigator.push(AppRoute.About.key) }
     val onOpenOpenSource = { navigator.push(AppRoute.OpenSource.key) }
-    val onModuleReload: () -> Unit = { moduleReloadKey++ }
+    val onModuleReload: () -> Unit = { moduleReloadEvents.tryEmit(Unit) }
 
     when (appearance.theme) {
         AppTheme.Mochi -> {
@@ -66,7 +66,7 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
                     grantedCount = grantedCount,
                     moduleUpdateCount = moduleUpdates.size,
                     showBadges = appearance.tabBadge,
-                    moduleReloadKey = moduleReloadKey,
+                    moduleReloadEvents = moduleReloadEvents,
                     onOpenGroup = onOpenGroup,
                     onOpenModule = onOpenModule,
                     onOpenRepo = onOpenRepo,
