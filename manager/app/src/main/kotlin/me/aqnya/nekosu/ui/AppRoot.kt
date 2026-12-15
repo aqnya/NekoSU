@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -44,19 +43,11 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
         }
     }
 
-    var openedGroup by remember { mutableStateOf<AppGroup?>(null) }
-    var openedRepoModule by remember { mutableStateOf<RepoModule?>(null) }
     var moduleReloadKey by remember { mutableIntStateOf(0) }
 
     val grantedCount = profiles.values.count { it.allowSu }
-    val onOpenGroup: (AppGroup) -> Unit = {
-        openedGroup = it
-        navigator.push(AppRoute.AppProfile.key)
-    }
-    val onOpenModule: (RepoModule) -> Unit = {
-        openedRepoModule = it
-        navigator.push(AppRoute.ModuleRepoDetail.key)
-    }
+    val onOpenGroup: (AppGroup) -> Unit = { navigator.push(AppRoute.AppProfile.route(it.uid.toString())) }
+    val onOpenModule: (RepoModule) -> Unit = { navigator.push(AppRoute.ModuleRepoDetail.route(it.id)) }
     val onOpenRepo = { navigator.push(AppRoute.ModuleRepo.key) }
     val onOpenInstall = { navigator.push(AppRoute.ModuleInstall.key) }
     val onOpenInstaller = { navigator.push(AppRoute.Install.key) }
@@ -76,8 +67,6 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
                     moduleUpdateCount = moduleUpdates.size,
                     showBadges = appearance.tabBadge,
                     moduleReloadKey = moduleReloadKey,
-                    openedGroup = openedGroup,
-                    openedRepoModule = openedRepoModule,
                     onOpenGroup = onOpenGroup,
                     onOpenModule = onOpenModule,
                     onOpenRepo = onOpenRepo,

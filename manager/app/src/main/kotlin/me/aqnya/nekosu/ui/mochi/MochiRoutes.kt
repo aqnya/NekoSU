@@ -2,17 +2,23 @@ package me.aqnya.nekosu.ui.mochi
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import me.aqnya.nekosu.data.AppGroup
+import me.aqnya.nekosu.data.InstalledAppsRepository
 import me.aqnya.nekosu.data.NekoStatus
+import me.aqnya.nekosu.data.groupApps
+import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.AppRoute
 import me.aqnya.nekosu.ui.common.RootTabKey
@@ -34,8 +40,6 @@ internal fun MochiRouteGraph(
     moduleUpdateCount: Int?,
     showBadges: Boolean,
     moduleReloadKey: Int,
-    openedGroup: AppGroup?,
-    openedRepoModule: RepoModule?,
     onOpenGroup: (AppGroup) -> Unit,
     onOpenModule: (RepoModule) -> Unit,
     onOpenRepo: () -> Unit,
@@ -52,11 +56,16 @@ internal fun MochiRouteGraph(
     }
     when (AppRoute.fromKey(route)) {
         AppRoute.AppProfile -> {
-            val group = openedGroup
-            if (group == null) {
-                LaunchedEffect(Unit) { navigator.popTo(0) }
-            } else {
+            val uid = AppRoute.AppProfile.argument(route)?.toIntOrNull()
+            val apps by InstalledAppsRepository.apps.collectAsState()
+            val group =
+                remember(apps, uid) {
+                    uid?.let { target -> apps?.let { list -> groupApps(list).firstOrNull { it.uid == target } } }
+                }
+            if (group != null) {
                 AppProfileScreen(group = group, onBack = { navigator.pop() })
+            } else if (apps != null) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
             }
         }
 
@@ -68,15 +77,33 @@ internal fun MochiRouteGraph(
         }
 
         AppRoute.ModuleRepoDetail -> {
-            val module = openedRepoModule
-            if (module == null) {
-                LaunchedEffect(Unit) { navigator.popTo(0) }
-            } else {
+            val moduleId = AppRoute.ModuleRepoDetail.argument(route)
+            val context = LocalContext.current
+            val repository = remember(context) { ModuleRepoRepository.get(context) }
+            var module by remember(route) { mutableStateOf(moduleId?.let { repository.cachedModule(it) }) }
+            var lookupDone by remember(route) { mutableStateOf(module != null) }
+            LaunchedEffect(route) {
+                if (module == null) {
+                    module =
+                        try {
+                            repository.catalog().modules.firstOrNull { it.id == moduleId }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            null
+                        }
+                }
+                lookupDone = true
+            }
+            val current = module
+            if (current != null) {
                 ModuleRepoDetailScreen(
-                    module = module,
+                    module = current,
                     onBack = { navigator.pop() },
                     onOpenInstall = onOpenInstall,
                 )
+            } else if (lookupDone) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
             }
         }
 

@@ -269,6 +269,9 @@ class ModuleRepoRepository private constructor(
 
     override suspend fun catalog(): RepoCatalog = withContext(Dispatchers.IO) { client.loadCatalog().catalog }
 
+    /** Looks up an already loaded catalog entry without triggering a network load. */
+    fun cachedModule(id: String): RepoModule? = client.cachedCatalog()?.modules?.firstOrNull { it.id == id }
+
     override suspend fun detail(module: RepoModule): RepoModuleDetail = withContext(Dispatchers.IO) { client.loadDetail(module).detail }
 
     override suspend fun download(
