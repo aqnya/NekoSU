@@ -7,7 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppTheme
@@ -43,7 +43,7 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
         }
     }
 
-    val moduleReloadEvents = remember { MutableSharedFlow<Unit>(replay = 1) }
+    val moduleReloadEvents = remember { Channel<Unit>(Channel.CONFLATED) }
 
     val grantedCount = profiles.values.count { it.allowSu }
     val onOpenGroup: (AppGroup) -> Unit = { navigator.push(AppRoute.AppProfile.route(it.uid.toString())) }
@@ -54,7 +54,7 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
     val onOpenTheme = { navigator.push(AppRoute.Theme.key) }
     val onOpenAbout = { navigator.push(AppRoute.About.key) }
     val onOpenOpenSource = { navigator.push(AppRoute.OpenSource.key) }
-    val onModuleReload: () -> Unit = { moduleReloadEvents.tryEmit(Unit) }
+    val onModuleReload: () -> Unit = { moduleReloadEvents.trySend(Unit) }
 
     when (appearance.theme) {
         AppTheme.Mochi -> {

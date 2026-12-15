@@ -43,7 +43,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.LocalModuleImport
@@ -81,7 +82,7 @@ import ui.feice.mochi.theme.MochiTheme
 fun ModuleScreen(
     onOpenRepo: () -> Unit = {},
     onOpenInstall: () -> Unit = {},
-    reloadEvents: SharedFlow<Unit>? = null,
+    reloadEvents: Channel<Unit>? = null,
     modifier: Modifier = Modifier,
     loader: suspend () -> List<ModuleEntry>? = { ModuleStore.load() },
 ) {
@@ -112,7 +113,7 @@ fun ModuleScreen(
 
     LaunchedEffect(refreshKey) { loadModules() }
     LaunchedEffect(reloadEvents) {
-        reloadEvents?.collect { loadModules() }
+        reloadEvents?.receiveAsFlow()?.collect { loadModules() }
     }
 
     val context = LocalContext.current

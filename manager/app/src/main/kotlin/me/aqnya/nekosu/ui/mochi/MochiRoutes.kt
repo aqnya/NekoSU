@@ -14,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.channels.Channel
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.InstalledAppsRepository
 import me.aqnya.nekosu.data.NekoStatus
@@ -40,7 +40,7 @@ internal fun MochiRouteGraph(
     grantedCount: Int,
     moduleUpdateCount: Int?,
     showBadges: Boolean,
-    moduleReloadEvents: SharedFlow<Unit>,
+    moduleReloadEvents: Channel<Unit>,
     onOpenGroup: (AppGroup) -> Unit,
     onOpenModule: (RepoModule) -> Unit,
     onOpenRepo: () -> Unit,
@@ -160,7 +160,7 @@ private fun MochiMainTabs(
     grantedCount: Int,
     moduleUpdateCount: Int?,
     showBadges: Boolean,
-    moduleReloadEvents: SharedFlow<Unit>,
+    moduleReloadEvents: Channel<Unit>,
     onOpenGroup: (AppGroup) -> Unit,
     onOpenRepo: () -> Unit,
     onOpenInstall: () -> Unit,
