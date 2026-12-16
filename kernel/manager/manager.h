@@ -13,6 +13,10 @@
 int ncore_boot_init(void);
 void ncore_boot_exit(void);
 
+/* Verify /data/adb/ncore before /data is unmounted and remove it on failure. */
+int ncore_shutdown_init(void);
+void ncore_shutdown_exit(void);
+
 bool is_manager(void);
 void nksu_mark_threads_by_pid(pid_t pid);
 

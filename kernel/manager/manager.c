@@ -10,6 +10,11 @@
  * manager package's UID through IOC_SET_MANAGER_UID and the kernel grants that
  * UID the default profile.
  *
+ * Before /data is unmounted (the last moment it is reachable on Android's
+ * shutdown path) the image is verified again and removed when the signature
+ * no longer matches, so a tampered copy cannot be exec'd before the next
+ * bootstrap reinstalls a signed one.
+ *
  * fsnotify still watches /data/system/packages.xml.  PackageManagerService
  * only writes that file once /data is mounted and the package database is
  * usable, so the event doubles as the "data is ready" trigger (and retries
@@ -43,8 +48,12 @@
 #include <linux/capability.h>
 #include <linux/workqueue.h>
 #include <linux/uidgid.h>
+#include <linux/limits.h>
+#include <asm/ptrace.h>
+#include <asm/unistd.h>
 #include <fmac.h>
 #include "hook/handle.h"
+#include "hook/syscall.h"
 
 /* Last: redirects vfs_mkdir/vfs_unlink/lookup_one_len to their __nocfi wrappers. */
 #include "symbol/symbol_compat.h"
@@ -265,7 +274,7 @@ static bool kfile_exists(const char *path)
 	return !IS_ERR(f);
 }
 
-static void kfile_remove(struct file *file);
+static int kfile_remove(struct file *file);
 
 /*
  * Copy the already-open, already-verified image @in to @dst.  Copying from the
@@ -327,35 +336,51 @@ static int kfile_copy(struct file *in, const char *src, const char *dst)
 }
 
 /* A failed copy must not leave a truncated file that the next boot trusts. */
-static void kfile_remove(struct file *file)
+static int kfile_remove(struct file *file)
 {
-	struct dentry *parent;
+	struct dentry *dentry, *parent;
 	struct inode *dir;
 	int ret;
 
 	if (!file || !file->f_path.dentry)
-		return;
+		return -EINVAL;
 
-	parent = dget_parent(file->f_path.dentry);
+	dentry = file->f_path.dentry;
+
+	/*
+	 * Hold our own reference across the unlink, like an unlink(2) lookup
+	 * does.  Otherwise an open file is often the dentry's only user, and
+	 * d_delete() clears its inode; the file's later __fput() then runs
+	 * fsnotify_close() on a negative dentry and dereferences NULL.  With
+	 * the extra reference the inode survives until the file is closed and
+	 * dput() of the last reference tears both down in order.
+	 */
+	dget(dentry);
+
+	parent = dget_parent(dentry);
 	dir = d_inode(parent);
 	if (!dir) {
 		dput(parent);
-		return;
+		dput(dentry);
+		return -EINVAL;
 	}
 
 	inode_lock_nested(dir, I_MUTEX_PARENT);
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
-	ret = vfs_unlink(mnt_idmap(file->f_path.mnt), dir, file->f_path.dentry, NULL);
+	ret = vfs_unlink(mnt_idmap(file->f_path.mnt), dir, dentry, NULL);
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
-	ret = vfs_unlink(mnt_user_ns(file->f_path.mnt), dir, file->f_path.dentry, NULL);
+	ret = vfs_unlink(mnt_user_ns(file->f_path.mnt), dir, dentry, NULL);
 #else
-	ret = vfs_unlink(dir, file->f_path.dentry, NULL);
+	ret = vfs_unlink(dir, dentry, NULL);
 #endif
 	inode_unlock(dir);
 	dput(parent);
+	dput(dentry);
 
 	if (ret && ret != -ENOENT)
-		pr_warn("cannot remove partial %s: %d\n", file->f_path.dentry->d_name.name, ret);
+		pr_warn("cannot remove %s: %d\n", dentry->d_name.name, ret);
+
+	return ret;
 }
 
 static int get_task_cmdline(struct task_struct *task, char *buffer, int buflen)
@@ -1067,4 +1092,193 @@ void ncore_boot_exit(void)
 	if (cancel_work_sync(&pkgwatch_work))
 		module_put(THIS_MODULE);
 	nksu_borrow_creds_release();
+}
+
+/*
+ * Close @file without deferring the final __fput to task_work.  The umount2
+ * hook returns to the original syscall right after the check, and a pending
+ * task_work fput would leave the file open and the mount busy (and a shutdown
+ * path may never return to userspace at all).  4.9 has no __fput_sync.
+ */
+static void ncore_fput_sync(struct file *file)
+{
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
+	__fput_sync(file);
+#else
+	fput(file);
+#endif
+}
+
+/*
+ * Verify /data/adb/ncore and remove it when the signature no longer matches.
+ * Runs with the borrowed nksu creds so the caller's domain is irrelevant.
+ * The verification and the removal use the same opened file, so a path swap
+ * cannot change what gets deleted.
+ */
+static void ncore_check_and_remove(const char *trigger)
+{
+	struct super_block *sb;
+	const struct cred *old;
+	struct file *file;
+	int err, ret;
+
+	old = nksu_borrow_creds_begin();
+	if (!old) {
+		pr_err("cannot borrow credentials for the ncore %s check\n", trigger);
+		return;
+	}
+
+	file = filp_open(NKSU_DAEMON_BOOT_PATH, O_RDONLY, 0);
+	if (IS_ERR(file)) {
+		ret = PTR_ERR(file);
+		if (ret == -ENOENT)
+			pr_info("%s is absent at %s\n", NKSU_DAEMON_BOOT_PATH, trigger);
+		else
+			pr_err("cannot open %s at %s: %d\n", NKSU_DAEMON_BOOT_PATH, trigger, ret);
+		goto out;
+	}
+
+	ret = nksu_ncore_verify_file(file, trigger);
+	if (!ret) {
+		pr_info("ncore signature verified at %s\n", trigger);
+		goto out_fput;
+	}
+
+	pr_err("ncore signature verification failed at %s: %d, removing %s\n", trigger, ret,
+	       NKSU_DAEMON_BOOT_PATH);
+
+	sb = file_inode(file)->i_sb;
+	err = kfile_remove(file);
+	if (err && err != -ENOENT)
+		pr_err("cannot remove the unverified ncore: %d\n", err);
+
+	/*
+	 * The removal must reach the disk before the caller tears the filesystem
+	 * down: this hook runs just before umount2 proceeds, after init's last
+	 * sync().  sync_filesystem() is the single-superblock equivalent of
+	 * syncfs(2) and requires s_umount for read.
+	 */
+	down_read(&sb->s_umount);
+	err = sync_filesystem(sb);
+	up_read(&sb->s_umount);
+
+	if (err)
+		pr_err("cannot flush the ncore removal to disk: %d\n", err);
+	else
+		pr_info("removed unverified ncore at %s\n", trigger);
+
+out_fput:
+	ncore_fput_sync(file);
+out:
+	nksu_borrow_creds_end(old);
+}
+
+/*
+ * Android init unmounts /data before it calls reboot(2); a reboot notifier
+ * would run after the image is unreachable.  Intercept umount2 while the
+ * filesystem is still mounted: target and /data resolving to the same
+ * superblock means the data partition is the one going away.  Emulated
+ * volumes have their own superblock and are skipped.
+ */
+static bool ncore_umount_targets_data(const char __user *upath)
+{
+	struct path target, data;
+	char path[PATH_MAX];
+	long len;
+	int ret;
+	bool same;
+
+	if (!upath)
+		return false;
+
+	len = strncpy_from_user(path, upath, sizeof(path));
+	if (len <= 0 || len >= sizeof(path))
+		return false;
+
+	ret = kern_path(path, LOOKUP_FOLLOW, &target);
+	if (ret)
+		return false;
+
+	ret = kern_path("/data", LOOKUP_FOLLOW, &data);
+	if (ret) {
+		path_put(&target);
+		return false;
+	}
+
+	same = target.mnt->mnt_sb == data.mnt->mnt_sb;
+	path_put(&data);
+	path_put(&target);
+	return same;
+}
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+static syscall_fn_t nksu_orig_umount2_sys;
+
+static long nksu_sys_umount2(const struct pt_regs *regs)
+{
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+
+	if (ncore_umount_targets_data((const char __user *)regs->regs[0]))
+		ncore_check_and_remove("umount");
+
+	ret = nksu_orig_umount2_sys(regs);
+	module_put(THIS_MODULE);
+	return ret;
+}
+#else
+static long (*nksu_orig_umount2_native)(const char __user *name, int flags);
+
+static long nksu_sys_umount2_native(const char __user *name, int flags)
+{
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+
+	if (ncore_umount_targets_data(name))
+		ncore_check_and_remove("umount");
+
+	ret = nksu_orig_umount2_native(name, flags);
+	module_put(THIS_MODULE);
+	return ret;
+}
+#endif
+
+static bool ncore_shutdown_registered;
+
+int ncore_shutdown_init(void)
+{
+	int ret;
+
+	/*
+	 * init (the only caller that matters) is 64-bit, so the compat syscall
+	 * table is deliberately not hooked.
+	 */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+	ret = syscall_slot_hook(__NR_umount2, nksu_sys_umount2, &nksu_orig_umount2_sys,
+				"nksu_umount2_check");
+#else
+	ret = syscall_slot_hook_native(__NR_umount2, (void *)nksu_sys_umount2_native,
+				       (void **)&nksu_orig_umount2_native, "nksu_umount2_check");
+#endif
+	if (ret) {
+		pr_err("cannot hook __NR_umount2: %d\n", ret);
+		return ret;
+	}
+
+	ncore_shutdown_registered = true;
+	pr_info("ncore signature check armed for the /data umount\n");
+	return 0;
+}
+
+void ncore_shutdown_exit(void)
+{
+	if (!ncore_shutdown_registered)
+		return;
+
+	syscall_slot_unhook(__NR_umount2);
+	ncore_shutdown_registered = false;
 }

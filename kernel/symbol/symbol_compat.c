@@ -97,6 +97,10 @@ typeof(fsnotify_put_mark) *nksu_fsnotify_put_mark;
 typeof(fsnotify_put_group) *nksu_fsnotify_put_group;
 typeof(fsnotify_destroy_mark) *nksu_fsnotify_destroy_mark;
 typeof(fsnotify_add_mark) *nksu_fsnotify_add_mark;
+typeof(sync_filesystem) *nksu_sync_filesystem;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
+typeof(__fput_sync) *nksu___fput_sync;
+#endif
 
 typeof(kernel_thread) *nksu_kernel_thread;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
@@ -222,6 +226,10 @@ int nksu_symbol_compat_init(void)
 	NKSU_RESOLVE(nksu_fsnotify_put_group, "fsnotify_put_group");
 	NKSU_RESOLVE(nksu_fsnotify_destroy_mark, "fsnotify_destroy_mark");
 	NKSU_RESOLVE(nksu_fsnotify_add_mark, "fsnotify_add_mark");
+	NKSU_RESOLVE(nksu_sync_filesystem, "sync_filesystem");
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
+	NKSU_RESOLVE(nksu___fput_sync, "__fput_sync");
+#endif
 	NKSU_RESOLVE(nksu_selinux_state, "selinux_state");
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0)
 	NKSU_RESOLVE(nksu_selinux_blob_sizes, "selinux_blob_sizes");
@@ -343,6 +351,10 @@ void nksu_symbol_compat_exit(void)
 	nksu_fsnotify_put_group = NULL;
 	nksu_fsnotify_destroy_mark = NULL;
 	nksu_fsnotify_add_mark = NULL;
+	nksu_sync_filesystem = NULL;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
+	nksu___fput_sync = NULL;
+#endif
 	nksu_selinux_state = NULL;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0)
 	nksu_selinux_blob_sizes = NULL;

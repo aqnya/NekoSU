@@ -91,6 +91,10 @@
 #define fsnotify_put_group nksu_fsnotify_put_group_fn
 #define fsnotify_destroy_mark nksu_fsnotify_destroy_mark_fn
 #define fsnotify_add_mark nksu_fsnotify_add_mark_fn
+#define sync_filesystem nksu_sync_filesystem_fn
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
+#define __fput_sync nksu___fput_sync_fn
+#endif
 #define kernel_thread nksu_kernel_thread
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 #define kernel_execve nksu_kernel_execve

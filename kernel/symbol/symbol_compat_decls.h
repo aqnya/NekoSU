@@ -431,6 +431,22 @@ NKSU_SYMBOL_VOID_FN(fsnotify_put_mark, (struct fsnotify_mark * mark), (mark))
 NKSU_SYMBOL_VOID_FN(fsnotify_put_group, (struct fsnotify_group * group), (group))
 NKSU_SYMBOL_VOID_FN(fsnotify_destroy_mark,
 		    (struct fsnotify_mark * mark, struct fsnotify_group *group), (mark, group))
+/*
+ * The umount check in manager/manager.c removes /data/adb/ncore just before
+ * /data goes away.  The removal is only durable once its filesystem is
+ * flushed, and ksys_sync() is not exported, so the check flushes the one
+ * superblock that changed.
+ */
+NKSU_SYMBOL_FN(int, sync_filesystem, (struct super_block * sb), (sb))
+/*
+ * The umount hook must not leave the verified file open when it returns to
+ * the original umount2: the deferred fput task_work would keep the mount busy
+ * (and on a shutdown path the task work may never run at all).  4.9 has no
+ * __fput_sync and falls back to fput; every GKI KMI has it.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
+NKSU_SYMBOL_VOID_FN(__fput_sync, (struct file * file), (file))
+#endif
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
 NKSU_SYMBOL_FN(int, fsnotify_add_mark,
 	       (struct fsnotify_mark * mark, void *obj, unsigned int obj_type, int add_flags),
