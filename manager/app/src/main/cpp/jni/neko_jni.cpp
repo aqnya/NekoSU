@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <android/log.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <jni.h>
@@ -23,11 +22,7 @@
 #include "uapi/ioctl.h"
 #include "nksu_store.h"
 #include "boot.h"
-
-#define TAG "NekoSU/Native"
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
-#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+#include "logging.hpp"
 
 namespace
 {

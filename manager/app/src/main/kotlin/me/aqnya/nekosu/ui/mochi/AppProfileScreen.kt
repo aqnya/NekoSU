@@ -1,5 +1,6 @@
 package me.aqnya.nekosu.ui.mochi
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -173,7 +174,10 @@ fun AppProfileScreen(
                         stringResource(R.string.profile_reset),
                         leading = { Tile("refresh", TileColors.Red) },
                         destructive = true,
-                        onClick = { update(default.copy(allowSu = true)) },
+                        onClick = {
+                            update(default.copy(allowSu = true))
+                            Toast.makeText(context, R.string.profile_reset, Toast.LENGTH_SHORT).show()
+                        },
                         leadingStyle = MochiListLeadingStyle.Tile,
                     )
                 }
