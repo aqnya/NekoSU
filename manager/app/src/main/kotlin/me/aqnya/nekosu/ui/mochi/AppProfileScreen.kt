@@ -35,15 +35,24 @@ import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.mochi.AppIcon
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
+import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiDialogScrollContent
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.MochiSheetScaffold
+import ui.feice.mochi.basic.MochiSheetState
 import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.mochiSheetBackdrop
+import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListPickerRow
@@ -63,6 +72,7 @@ fun AppProfileScreen(
     val store by SuProfileStore.profiles.collectAsState()
     val default = SuProfile.default(group.primary.packageName, group.uid)
     val profile = store[group.uid] ?: default
+    val capabilitySheet = rememberMochiSheetState()
 
     val groupDescriptions = HashMap<Int, String>(SuGroups.size)
     for (suGroup in SuGroups) groupDescriptions[suGroup.gid] = stringResource(suGroup.descRes)
@@ -72,7 +82,7 @@ fun AppProfileScreen(
     MochiLazyCompactTitleScaffold(
         title = group.title,
         subtitle = if (group.shared) stringResource(R.string.group_shared_uid, group.uid) else group.primary.packageName,
-        modifier = modifier,
+        modifier = modifier.mochiSheetBackdrop(capabilitySheet),
         navigationIcon = { MochiBackButton(onClick = onBack) },
     ) {
         item(key = "header") { ProfileHeader(group) }
@@ -153,16 +163,17 @@ fun AppProfileScreen(
 
             item(key = "caps") {
                 MochiListSection(header = stringResource(R.string.profile_capabilities)) {
-                    CapabilitySelectRow(
-                        title = stringResource(R.string.profile_capabilities_row),
-                        summary =
+                    MochiListRow(
+                        stringResource(R.string.profile_capabilities_row),
+                        subtitle =
                             if (profile.capabilities.isEmpty()) {
                                 stringResource(R.string.profile_none)
                             } else {
                                 profile.capabilities.sorted().joinToString(", ")
                             },
-                        selected = profile.capabilities,
-                    ) { picked -> update(profile.copy(capabilities = picked)) }
+                        chevron = true,
+                        onClick = { capabilitySheet.show() },
+                    )
                 }
             }
         }
@@ -184,6 +195,12 @@ fun AppProfileScreen(
             }
         }
     }
+
+    CapabilitySheet(
+        state = capabilitySheet,
+        selected = profile.capabilities,
+        onConfirm = { picked -> update(profile.copy(capabilities = picked)) },
+    )
 }
 
 @Composable
@@ -351,13 +368,11 @@ private fun <T> MultiSelectRow(
 }
 
 @Composable
-private fun CapabilitySelectRow(
-    title: String,
-    summary: String,
+private fun CapabilitySheet(
+    state: MochiSheetState,
     selected: Set<String>,
     onConfirm: (Set<String>) -> Unit,
 ) {
-    var open by remember { mutableStateOf(false) }
     var draft by remember(selected) { mutableStateOf(selected) }
     var query by remember { mutableStateOf("") }
     val hideKeyboard = rememberHideKeyboard()
@@ -365,54 +380,63 @@ private fun CapabilitySelectRow(
     for (capability in SuCapabilities) {
         capabilityDescriptions[capability.name] = stringResource(capability.descRes)
     }
-    MochiListRow(title, subtitle = summary, chevron = true, onClick = { open = true })
-    MochiDialog(
-        visible = open,
-        onDismissRequest = {
-            open = false
+    val closeLabel = stringResource(R.string.profile_capabilities_close)
+    val confirmLabel = stringResource(R.string.profile_capabilities_confirm)
+
+    MochiSheet(
+        state = state,
+        onDismiss = {
             draft = selected
             query = ""
         },
-        title = title,
-        actions =
-            persistentListOf(
-                MochiDialogAction(stringResource(android.R.string.cancel), MochiDialogActionRole.Cancel) {
-                    open = false
-                    draft = selected
-                    query = ""
-                },
-                MochiDialogAction(stringResource(android.R.string.ok), MochiDialogActionRole.Primary) {
-                    onConfirm(draft)
-                    open = false
-                    query = ""
-                },
-            ),
     ) {
-        MochiTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = stringResource(R.string.profile_capabilities_search),
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        MochiSheetScaffold(
+            header = {
+                MochiSheetHeader(
+                    title = stringResource(R.string.profile_capabilities_row),
+                    navigationIcon = {
+                        MochiBarIconButton(onClick = { state.hide() }) {
+                            MochiIonicon("close", contentDescription = closeLabel, size = 22.dp)
+                        }
+                    },
+                    actions = {
+                        MochiBarIconButton(
+                            onClick = {
+                                onConfirm(draft)
+                                state.hide()
+                            },
+                            colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled),
+                        ) {
+                            MochiIonicon("checkmark", contentDescription = confirmLabel, size = 22.dp)
+                        }
+                    },
+                )
+            },
         ) {
-            MochiButton(style = MochiButtonStyle.Tonal, onClick = { draft = SuProfile.DEFAULT_CAPABILITIES }) {
-                Text(stringResource(R.string.capabilities_default), style = MochiTheme.textStyles.footnote)
+            MochiTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = stringResource(R.string.profile_capabilities_search),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MochiButton(style = MochiButtonStyle.Tonal, onClick = { draft = SuProfile.DEFAULT_CAPABILITIES }) {
+                    Text(stringResource(R.string.capabilities_default), style = MochiTheme.textStyles.footnote)
+                }
+                MochiButton(style = MochiButtonStyle.Tonal, onClick = { draft = SuCapabilities.map { it.name }.toSet() }) {
+                    Text(stringResource(R.string.select_all), style = MochiTheme.textStyles.footnote)
+                }
+                MochiButton(style = MochiButtonStyle.Tonal, onClick = { draft = emptySet() }) {
+                    Text(stringResource(R.string.clear_all), style = MochiTheme.textStyles.footnote)
+                }
             }
-            MochiButton(style = MochiButtonStyle.Tonal, onClick = { draft = SuCapabilities.map { it.name }.toSet() }) {
-                Text(stringResource(R.string.select_all), style = MochiTheme.textStyles.footnote)
-            }
-            MochiButton(style = MochiButtonStyle.Tonal, onClick = { draft = emptySet() }) {
-                Text(stringResource(R.string.clear_all), style = MochiTheme.textStyles.footnote)
-            }
-        }
-        MochiDialogScrollContent(maxHeight = 420.dp) {
             val q = query.trim()
             val matches =
                 if (q.isEmpty()) {
