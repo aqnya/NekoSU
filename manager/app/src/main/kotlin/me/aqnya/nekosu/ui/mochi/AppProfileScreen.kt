@@ -44,6 +44,7 @@ import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
 import ui.feice.mochi.basic.MochiDialogScrollContent
 import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.MochiSheetDetent
 import ui.feice.mochi.basic.MochiSheetHeader
 import ui.feice.mochi.basic.MochiSheetScaffold
 import ui.feice.mochi.basic.MochiSheetState
@@ -72,7 +73,7 @@ fun AppProfileScreen(
     val store by SuProfileStore.profiles.collectAsState()
     val default = SuProfile.default(group.primary.packageName, group.uid)
     val profile = store[group.uid] ?: default
-    val capabilitySheet = rememberMochiSheetState()
+    val capabilitySheet = rememberMochiSheetState(initial = MochiSheetDetent.Large)
 
     val groupDescriptions = HashMap<Int, String>(SuGroups.size)
     for (suGroup in SuGroups) groupDescriptions[suGroup.gid] = stringResource(suGroup.descRes)
