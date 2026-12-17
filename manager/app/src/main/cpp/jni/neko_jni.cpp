@@ -110,23 +110,6 @@ int ioc(uint32_t flag, void *data, size_t size)
 	return ret;
 }
 
-void put_u32(uint8_t *buf, size_t off, uint32_t value)
-{
-	std::memcpy(buf + off, &value, sizeof(value));
-}
-
-void put_u64(uint8_t *buf, size_t off, uint64_t value)
-{
-	std::memcpy(buf + off, &value, sizeof(value));
-}
-
-uint64_t get_u64(const uint8_t *buf, size_t off)
-{
-	uint64_t value = 0;
-	std::memcpy(&value, buf + off, sizeof(value));
-	return value;
-}
-
 std::string cstr_to_string(const uint8_t *data, size_t size)
 {
 	const size_t end = [&] {
