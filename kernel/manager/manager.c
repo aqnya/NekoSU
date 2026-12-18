@@ -1183,7 +1183,7 @@ out:
 static bool ncore_umount_targets_data(const char __user *upath)
 {
 	struct path target, data;
-	char path[PATH_MAX];
+	char *path;
 	long len;
 	int ret;
 	bool same;
@@ -1191,11 +1191,19 @@ static bool ncore_umount_targets_data(const char __user *upath)
 	if (!upath)
 		return false;
 
-	len = strncpy_from_user(path, upath, sizeof(path));
-	if (len <= 0 || len >= sizeof(path))
+	/* PATH_MAX on the heap: the caller is a syscall wrapper with a 2K frame. */
+	path = kmalloc(PATH_MAX, GFP_KERNEL);
+	if (!path)
 		return false;
 
+	len = strncpy_from_user(path, upath, PATH_MAX);
+	if (len <= 0 || len >= PATH_MAX) {
+		kfree(path);
+		return false;
+	}
+
 	ret = kern_path(path, LOOKUP_FOLLOW, &target);
+	kfree(path);
 	if (ret)
 		return false;
 
