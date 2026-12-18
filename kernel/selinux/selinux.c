@@ -9,7 +9,7 @@
 
 #include "klog.h"
 #include "guards.h"
-#include "btf/btf_parser.h"
+#include "lib/btf/btf_parser.h"
 
 #include "security.h"
 #include "ss/symtab.h"
@@ -35,7 +35,7 @@
 #include <linux/magic.h>
 
 #include <fmac.h>
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 static struct task_struct *nksu_init_thread;
 static DECLARE_WAIT_QUEUE_HEAD(nksu_selinux_wq);

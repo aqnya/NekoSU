@@ -3,13 +3,14 @@
 nksu-y += core.o
 nksu-y += boot/component.o boot/hook_init.o boot/init_rc.o boot/safe_mode.o
 nksu-y += hook/handle.o hook/syscall.o hook/get_arg.o hook/patch.o hook/lsm_hook.o
-nksu-y += manager/manager.o manager/ioctl.o manager/feature.o manager/daemon.o manager/umount.o
-nksu-y += signing/signature.o 
+nksu-y += manager/manager.o manager/ioctl.o manager/feature.o
+nksu-y += mount/umount.o
+nksu-y += ncore/bootstrap.o ncore/signature.o ncore/daemon.o
 nksu-y += privilege/privilege.o privilege/profile.o privilege/ns.o
-nksu-y += spawn/spawn.o
-nksu-y += symbol/symbol.o symbol/symbol_compat.o
+nksu-y += lib/spawn/spawn.o
+nksu-y += lib/symbol/symbol.o lib/symbol/symbol_compat.o
 nksu-y += selinux/rule.o selinux/rule_file.o selinux/selinux.o selinux/policy.o selinux/hide.o selinux/engine.o
-nksu-y += btf/btf_parser.o btf/layout_resolve.o
+nksu-y += lib/btf/btf_parser.o lib/btf/layout_resolve.o
 
 obj-$(CONFIG_NKSU) += nksu.o
 
@@ -40,9 +41,9 @@ ifeq ($(CONFIG_LTO_CLANG),y)
     CFLAGS_hook/handle.o := -flto=thin -O3
     CFLAGS_hook/patch.o := -flto=thin -O3
     CFLAGS_hook/lsm_hook.o := -flto=thin -O3
-    CFLAGS_spawn/spawn.o := -flto=thin
-    CFLAGS_symbol/symbol.o := -flto=thin
-    CFLAGS_symbol/symbol_compat.o := -flto=thin
+    CFLAGS_lib/spawn/spawn.o := -flto=thin
+    CFLAGS_lib/symbol/symbol.o := -flto=thin
+    CFLAGS_lib/symbol/symbol_compat.o := -flto=thin
 endif
 
 ccflags-y += -I$(srctree)/security/selinux

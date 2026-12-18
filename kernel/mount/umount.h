@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef NKSU_MANAGER_UMOUNT_H
-#define NKSU_MANAGER_UMOUNT_H
+#ifndef NKSU_MOUNT_UMOUNT_H
+#define NKSU_MOUNT_UMOUNT_H
 
 #include <linux/types.h>
 
@@ -18,4 +18,4 @@ int nksu_umount_add(const char *path, int flags);
 void nksu_umount_wipe(void);
 void nksu_umount_schedule(void);
 
-#endif /* NKSU_MANAGER_UMOUNT_H */
+#endif /* NKSU_MOUNT_UMOUNT_H */

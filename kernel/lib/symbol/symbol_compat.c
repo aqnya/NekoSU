@@ -11,8 +11,8 @@
 #include "klog.h"
 #include <linux/errno.h>
 #include <fmac.h>
-#include "symbol/symbol.h"
-#include "symbol/symbol_compat_decls.h"
+#include "lib/symbol/symbol.h"
+#include "lib/symbol/symbol_compat_decls.h"
 
 /* definitions */
 typeof(alloc_uid) *nksu_alloc_uid;

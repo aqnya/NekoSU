@@ -53,7 +53,7 @@
 #include "selinux/hide.h"
 #include "selinux/policy.h"
 #include "selinux/selinux.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 
 /*
  * symbol_compat.h redirects `selinux_state` to a resolved pointer, and the
@@ -82,7 +82,7 @@ static struct selinux_ss fake_ss;
 #endif
 
 /* Last: redirects unexported symbols (selinux_state, ...) through pointers. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 /* Feature name in the registry, and the key in the persistent enabled set. */
 #define NKSU_HIDE_FEATURE_NAME "selinux_hide"

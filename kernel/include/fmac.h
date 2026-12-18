@@ -24,10 +24,13 @@
 #include "hook/handle.h"
 #include "manager/ioctl.h"
 #include "manager/manager.h"
+#include "ncore/bootstrap.h"
+#include "ncore/daemon.h"
+#include "ncore/signature.h"
 #include "hook/hook.h"
 #include "privilege/ns.h"
-#include "symbol/symbol.h"
-#include "spawn/spawn.h"
+#include "lib/symbol/symbol.h"
+#include "lib/spawn/spawn.h"
 
 #include "privilege/profile.h"
 

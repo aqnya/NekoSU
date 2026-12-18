@@ -32,8 +32,8 @@
 #include <linux/completion.h>
 
 #include <fmac.h>
-#include "signing/signature.h"
-#include "symbol/symbol_compat.h"
+#include "ncore/signature.h"
+#include "lib/symbol/symbol_compat.h"
 
 /*
  * kernel_thread() gained a @name argument in 6.4:

@@ -8,9 +8,9 @@
 #include <fmac.h>
 #include "hook/patch.h"
 #include "hook/syscall.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 /* Last: redirects unexported symbols through resolved pointers. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 syscall_fn_t *syscall_table;
 

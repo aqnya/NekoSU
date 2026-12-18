@@ -9,7 +9,7 @@
 #include <linux/dcache.h>
 #include <fmac.h>
 
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 static int sync_fs_root(struct task_struct *target)
 {

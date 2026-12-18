@@ -31,15 +31,16 @@
 
 #include "hook/hook.h"
 #include "manager/manager.h"
+#include "ncore/bootstrap.h"
 #include "privilege/privilege.h"
 #include "selinux/selinux.h"
 #include "manager/ioctl.h"
 #include <fmac.h>
 #include "klog.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 
 /* Last: redirects task_work_add and other unexported symbols. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 long handle_prctl_hooks(struct pt_regs *regs)
 {

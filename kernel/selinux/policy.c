@@ -36,7 +36,7 @@
 #include "ss/ebitmap.h"
 #include "ss/hashtab.h"
 
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 /* the pre-hook policy, restored on unload */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)

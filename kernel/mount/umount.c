@@ -34,15 +34,15 @@
 #include <linux/uaccess.h>
 #include <asm/ptrace.h>
 
-#include "btf/btf_parser.h"
+#include "lib/btf/btf_parser.h"
 #include "hook/tools.h"
 #include "klog.h"
 #include "manager/feature.h"
-#include "manager/umount.h"
+#include "mount/umount.h"
 #include "nksu_task.h"
 #include "selinux/selinux.h"
-#include "symbol/symbol.h"
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol.h"
+#include "lib/symbol/symbol_compat.h"
 
 struct nksu_umount_entry {
 	struct list_head list;

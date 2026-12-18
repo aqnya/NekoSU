@@ -54,7 +54,7 @@
 #include "selinux/selinux.h"
 
 /* Last: redirects filp_open/kernel_read to the resolved symbol pointers. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 #define NKSU_RC_INIT_PATH "/system/etc/init/hw/init.rc"
 #define NKSU_RC_INIT_PATH_LEGACY "/system/etc/init.rc"

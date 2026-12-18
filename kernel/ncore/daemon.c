@@ -30,8 +30,9 @@
 #include "klog.h"
 #include "hook/handle.h"
 #include "manager/ioctl.h"
+#include "ncore/daemon.h"
 #include "nksu_task.h"
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 static struct tracepoint *tp_sched_exec;
 static struct tracepoint *tp_sched_fork;

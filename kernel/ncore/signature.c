@@ -34,7 +34,7 @@
 #include "signature.h"
 
 /* Last: redirects filp_open/kernel_read to the resolved-symbol pointers. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 #define NKSU_NCORE_SIG_SIZE 512
 #define NKSU_SHA256_SIZE 32

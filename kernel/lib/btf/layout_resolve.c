@@ -3,7 +3,7 @@
 #include <linux/types.h>
 #include <linux/kernel.h>
 #include <linux/errno.h>
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 #include "btf_parser.h"
 
 static struct btf **nksu_btf_vmlinux_sym;

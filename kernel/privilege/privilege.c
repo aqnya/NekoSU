@@ -14,7 +14,7 @@
 
 #include <fmac.h>
 
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 int privilege_validate(const struct privilege_desc *desc)
 {

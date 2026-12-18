@@ -23,7 +23,7 @@
 #include "selinux/selinux.h"
 
 /* Last: redirects filp_open/kernel_read/kernel_write to resolved pointers. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 #define NKSU_MAX_FEATURES 16
 

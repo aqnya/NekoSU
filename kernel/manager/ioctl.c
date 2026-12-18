@@ -15,14 +15,14 @@
 
 #include "fmac.h"
 #include "manager/feature.h"
-#include "manager/umount.h"
+#include "mount/umount.h"
 #include "manager/ioctl.h"
 #include "nksu.h"
 #include "nksu_task.h"
 #include "boot/safe_mode.h"
 #include "privilege/profile.h"
 #include "hook/handle.h"
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 #include "manager.h"
 
 static long ioc_sel_add_rule(const void __user *data, unsigned int size)

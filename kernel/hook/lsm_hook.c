@@ -32,7 +32,7 @@
 
 #include "hook/lsm_hook.h"
 #include "hook/patch.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 
 static DEFINE_MUTEX(nksu_lsm_hook_lock);
 

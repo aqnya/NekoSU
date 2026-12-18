@@ -42,7 +42,7 @@
 #include "xfrm.h"
 #include "security.h"
 
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 /* some older kernels don't have this helper */
 #ifndef hashtab_for_each

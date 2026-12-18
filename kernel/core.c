@@ -8,7 +8,7 @@
 #include "nksu.h"
 #include "boot/component.h"
 #include "boot/init.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("Aqnya");

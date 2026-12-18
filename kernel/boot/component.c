@@ -21,11 +21,13 @@
 #include "hook/hook.h"
 #include "manager/ioctl.h"
 #include "manager/manager.h"
-#include "manager/umount.h"
+#include "ncore/bootstrap.h"
+#include "ncore/daemon.h"
+#include "mount/umount.h"
 #include "privilege/profile.h"
 #include "selinux/hide.h"
 #include "selinux/selinux.h"
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 #include "klog.h"
 
 static const struct nksu_component nksu_components[] = {

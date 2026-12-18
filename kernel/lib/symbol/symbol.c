@@ -33,7 +33,7 @@
 
 #include "klog.h"
 #include "guards.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 
 typedef unsigned long (*kallsyms_lookup_name_t)(const char *name);
 

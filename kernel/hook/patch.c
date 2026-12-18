@@ -28,9 +28,9 @@
 #include <asm/memory.h>
 
 #include "hook/patch.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 /* Last: redirects __set_fixmap / copy_to_kernel_nofault to resolved pointers. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 static struct mm_struct *nksu_patch_init_mm;
 

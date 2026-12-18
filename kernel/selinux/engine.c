@@ -24,10 +24,10 @@
 #include "objsec.h"
 
 #include "selinux/engine.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 /* Last: redirects unexported symbols (symtab_search, avtab_*, ...) through
  * pointers, exactly as hide.c does. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
 

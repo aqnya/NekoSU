@@ -19,7 +19,7 @@
 #include "hook/hook.h"
 #include "hook/tools.h"
 #include "selinux/selinux.h"
-#include "symbol/symbol.h"
+#include "lib/symbol/symbol.h"
 #include "nksu.h"
 #include "boot/init_rc.h"
 #include "component.h"
@@ -28,7 +28,7 @@
 #include "klog.h"
 
 /* Last: redirects filp_open/kernel_read/kernel_write and friends. */
-#include "symbol/symbol_compat.h"
+#include "lib/symbol/symbol_compat.h"
 
 /*
  * How the first-stage exec watcher observes init/zygote.
@@ -396,7 +396,7 @@ static void watch_exec(struct pt_regs *regs, unsigned int argv_argno)
  * It follows init through execve/execveat with a kprobe on the exec entry --
  * no sys_call_table rewrite, so nothing depends on a kernel's table layout --
  * and is removed by unload_temp_syscall() at the zygote stage.  The control-fd
- * prctl grant lives in manager/daemon.c and is armed earlier, at second_stage.
+ * prctl grant lives in ncore/daemon.c and is armed earlier, at second_stage.
  */
 #if IS_ENABLED(CONFIG_KPROBES)
 
