@@ -66,10 +66,12 @@ long handle_prctl_hooks(struct pt_regs *regs)
  * stat/access) live in one private shmem page, created once at boot.
  *
  * They are mapped into the caller only for the syscall that needs them:
- * execve/execveat of /system/bin/su and faccessat/newfstatat of su.  A
- * persistent mapping in every zygote and app process would itself show up in
- * /proc/<pid>/maps and reveal the module, so the page is mapped right before
- * the original syscall runs and unmapped on failure; a successful exec
+ * execve/execveat of /system/bin/su and faccessat/faccessat2/newfstatat/statx
+ * of su.  The stat-like syscalls are all hooked together so a timing
+ * comparison between e.g. fstatat and statx sees the same wrapper overhead.
+ * A persistent mapping in every zygote and app process would itself show up
+ * in /proc/<pid>/maps and reveal the module, so the page is mapped right
+ * before the original syscall runs and unmapped on failure; a successful exec
  * replaces the mm and drops it anyway.
  *
  * The inode is created by shmem_kernel_file_setup(), which marks it S_PRIVATE
@@ -302,6 +304,36 @@ static long nksu_sys_newfstatat(const struct pt_regs *regs)
 	module_put(THIS_MODULE);
 	return ret;
 }
+
+#ifdef __NR_statx
+static syscall_fn_t nksu_orig_statx_sys;
+
+static long nksu_sys_statx(const struct pt_regs *regs)
+{
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+	ret = nksu_sys_path_at(regs, nksu_orig_statx_sys);
+	module_put(THIS_MODULE);
+	return ret;
+}
+#endif
+
+#ifdef __NR_faccessat2
+static syscall_fn_t nksu_orig_faccessat2_sys;
+
+static long nksu_sys_faccessat2(const struct pt_regs *regs)
+{
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+	ret = nksu_sys_path_at(regs, nksu_orig_faccessat2_sys);
+	module_put(THIS_MODULE);
+	return ret;
+}
+#endif
 #else
 static long (*nksu_orig_execve_native)(const char __user *filename,
 				       const char __user *const __user *argv,
@@ -412,6 +444,12 @@ static void nksu_path_unhook_all(void)
 	syscall_slot_unhook(__NR_execveat);
 	syscall_slot_unhook(__NR_faccessat);
 	syscall_slot_unhook(__NR_newfstatat);
+#ifdef __NR_statx
+	syscall_slot_unhook(__NR_statx);
+#endif
+#ifdef __NR_faccessat2
+	syscall_slot_unhook(__NR_faccessat2);
+#endif
 }
 
 int __nocfi nksu_path_init(void)
@@ -482,6 +520,18 @@ int __nocfi nksu_path_init(void)
 				&nksu_orig_newfstatat_sys, "nksu_newfstatat");
 	if (ret)
 		goto err_path;
+#ifdef __NR_statx
+	ret = syscall_slot_hook(__NR_statx, nksu_sys_statx, &nksu_orig_statx_sys,
+				"nksu_statx");
+	if (ret)
+		goto err_path;
+#endif
+#ifdef __NR_faccessat2
+	ret = syscall_slot_hook(__NR_faccessat2, nksu_sys_faccessat2,
+				&nksu_orig_faccessat2_sys, "nksu_faccessat2");
+	if (ret)
+		goto err_path;
+#endif
 #else
 	ret = syscall_slot_hook_native(__NR_execve, (void *)nksu_sys_execve_native,
 				       (void **)&nksu_orig_execve_native, "nksu_execve");
