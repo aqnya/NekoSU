@@ -882,14 +882,21 @@ void ncore_boot_exit(void)
 /*
  * Close @file without deferring the final __fput to task_work.  The umount2
  * hook returns to the original syscall right after the check, and a pending
- * task_work fput would leave the file open and the mount busy (and a shutdown
- * path may never return to userspace at all).  4.9 has no __fput_sync.
+ * task_work fput would leave the file open and the mount busy.  Only 6.6+
+ * allows __fput_sync() from a non-kthread caller; see the fallback below.
  */
 static void ncore_fput_sync(struct file *file)
 {
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
 	__fput_sync(file);
 #else
+	/*
+	 * Up to 6.5 __fput_sync() asserts that the caller is a kernel thread,
+	 * and this runs in the umount2(2) caller.  fput() defers the close to
+	 * task_work, so the first umount2 attempt sees the mount busy and
+	 * returns -EBUSY; the image is already unlinked and flushed and init
+	 * retries the unmount.
+	 */
 	fput(file);
 #endif
 }
@@ -961,9 +968,9 @@ out:
 /*
  * Android init unmounts /data before it calls reboot(2); a reboot notifier
  * would run after the image is unreachable.  Intercept umount2 while the
- * filesystem is still mounted: target and /data resolving to the same
- * superblock means the data partition is the one going away.  Emulated
- * volumes have their own superblock and are skipped.
+ * filesystem is still mounted.  Only the /data mount itself qualifies: the
+ * target must resolve to the same mount and its root dentry, so an unmount of
+ * a path below it (or of an emulated volume / bind mount) is left alone.
  */
 static bool ncore_umount_targets_data(const char __user *upath)
 {
@@ -998,7 +1005,7 @@ static bool ncore_umount_targets_data(const char __user *upath)
 		return false;
 	}
 
-	same = target.mnt->mnt_sb == data.mnt->mnt_sb;
+	same = target.mnt == data.mnt && target.dentry == data.dentry;
 	path_put(&data);
 	path_put(&target);
 	return same;
