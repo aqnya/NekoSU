@@ -60,8 +60,6 @@ static long ioc_set_profile(const void __user *data, unsigned int size)
 
 	ret = nksu_profile_set((uid_t)profile.uid, (uid_t)profile.root_uid,
 			       u64_to_cap(profile.caps), profile.domain, (int)profile.ns);
-	if (!ret)
-		nksu_path_sync_all();
 	return ret;
 }
 

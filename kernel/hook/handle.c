@@ -15,21 +15,17 @@
 #include <linux/shmem_fs.h>
 #include <linux/slab.h>
 #include <linux/string.h>
-#include <linux/task_work.h>
 #include <linux/trace_events.h>
 #include <linux/tracepoint.h>
 #include <linux/uaccess.h>
 #include <linux/version.h>
+#include <linux/stat.h>
 #include <asm/barrier.h>
 #include <asm/ptrace.h>
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0)
-#include <linux/xarray.h>
-#else
-#include <linux/radix-tree.h>
-#endif
+#include <asm/unistd.h>
 
 #include "hook/hook.h"
+#include "hook/syscall.h"
 #include "manager/manager.h"
 #include "ncore/bootstrap.h"
 #include "privilege/privilege.h"
@@ -39,7 +35,7 @@
 #include "klog.h"
 #include "lib/symbol/symbol.h"
 
-/* Last: redirects task_work_add and other unexported symbols. */
+/* Last: redirects unexported symbols through resolved pointers. */
 #include "lib/symbol/symbol_compat.h"
 
 long handle_prctl_hooks(struct pt_regs *regs)
@@ -66,30 +62,29 @@ long handle_prctl_hooks(struct pt_regs *regs)
 }
 
 /*
- * The sys_enter tracepoint runs in atomic context.  It must not write into the
- * caller's address space (the stack may contain live data and copy_to_user()
- * may fault), and it must not allocate or sleep.  The redirect strings are
- * therefore staged once in a module-created shmem page and mapped read-only
- * into each process that can reach the hook.  sys_enter only locates that
- * mapping.
+ * The su redirect path strings (the ncore image for exec, /system/bin/sh for
+ * stat/access) live in one private shmem page, created once at boot.
  *
- * A private shmem inode is used instead of a module-owned VMA so existing user
- * mappings keep the inode alive without pinning the module across unload.  The
- * inode is created by shmem_kernel_file_setup(), which marks it S_PRIVATE so
- * SELinux does not perform inode-level FILE__MAP checks against the target
- * process's domain.
+ * They are mapped into the caller only for the syscall that needs them:
+ * execve/execveat of /system/bin/su and faccessat/newfstatat of su.  A
+ * persistent mapping in every zygote and app process would itself show up in
+ * /proc/<pid>/maps and reveal the module, so the page is mapped right before
+ * the original syscall runs and unmapped on failure; a successful exec
+ * replaces the mm and drops it anyway.
  *
- * The mapping is created from sched_process_exec/sched_process_fork task_work
- * and from profile updates, where sleeping and allocating are allowed.  Fork
- * and exec establish it before the task first runs in userspace; a profile
- * update maps already-running tasks on their next return to userspace.  No
- * vvar/vdso layout is assumed.
+ * The inode is created by shmem_kernel_file_setup(), which marks it S_PRIVATE
+ * so SELinux does not perform inode-level FILE__MAP checks against the target
+ * process's domain.  FMODE_WRITE is cleared before the first mapping, so the
+ * mapping is shared and read-only and the process cannot replace the target
+ * path (a writable or private mapping would allow a racing thread to redirect
+ * the privileged exec to an arbitrary binary).
  */
 #define NKSU_PATH_EXEC_OFF 0UL
 #define NKSU_PATH_SH_OFF 64UL
 
 static struct file *nksu_path_file;
 static bool nksu_path_ready;
+static bool nksu_path_hooks_ready;
 static typeof(shmem_kernel_file_setup) *nksu_shmem_kernel_file_setup;
 
 static struct tracepoint *nksu_find_tracepoint(const char *name);
@@ -119,286 +114,305 @@ static struct tracepoint *nksu_find_tracepoint(const char *name)
 }
 
 /*
- * The task_work stage already knows the address returned by vm_mmap().  Keep
- * it keyed by the thread-group leader so the syscall hook can resume directly
- * without walking the VMA list or taking mmap_lock.  Entries disappear with
- * the task group, so the cache does not pin the mm or outlive the process.
- *
- * 4.9 uses this cache too (see below) only on kernels with xarray; older trees
- * fall back to scanning the VMA list when the path actually matches su, which
- * is rare.  A custom cache was intentionally avoided there: its rcu_head /
- * kfree_rcu lifetime interacted badly with 4.9's NOCB callback queueing.
+ * Map the staged page read-only into the current process.  The inode is
+ * S_PRIVATE, so SELinux skips the inode permission checks, but file_has_perm()
+ * still rejects an FD__USE transition from the target process's SID to the
+ * SID that created the file; map under the file's own cred.
  */
-struct nksu_path_cache {
-	struct rcu_head rcu;
-	unsigned long addr;
-};
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0)
-static DEFINE_XARRAY(nksu_path_addrs);
-#endif
-
-static void nksu_path_cache_store(unsigned long addr)
-{
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0)
-	struct nksu_path_cache *cache;
-	struct nksu_path_cache *old;
-
-	if (!addr)
-		return;
-	cache = kzalloc(sizeof(*cache), GFP_KERNEL);
-	if (!cache)
-		return;
-	cache->addr = addr;
-	old = xa_store(&nksu_path_addrs, (unsigned long)current->group_leader, cache, GFP_KERNEL);
-	if (xa_err(old)) {
-		kfree(cache);
-		return;
-	}
-	if (old)
-		kfree_rcu(old, rcu);
-#else
-	(void)addr;
-#endif
-}
-
-static unsigned long nksu_path_cached_addr(void)
-{
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0)
-	struct nksu_path_cache *cache;
-	unsigned long addr = 0;
-
-	rcu_read_lock();
-	cache = xa_load(&nksu_path_addrs, (unsigned long)current->group_leader);
-	if (cache)
-		addr = cache->addr;
-	rcu_read_unlock();
-	return addr;
-#else
-	return 0;
-#endif
-}
-
-static void nksu_path_task_exit(void *data, struct task_struct *task)
-{
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0)
-	struct nksu_path_cache *cache;
-
-	if (!task->signal || atomic_read(&task->signal->live) > 1)
-		return;
-	cache = xa_erase(&nksu_path_addrs, (unsigned long)task->group_leader);
-	if (cache)
-		kfree_rcu(cache, rcu);
-#else
-	(void)data;
-	(void)task;
-#endif
-}
-
-struct nksu_path_work {
-	struct callback_head cb;
-};
-
-/*
- * The user mapping is found by its shmem file pointer, not by a magic value or
- * a fixed address.  A process can move or unmap it, so search the current VMA
- * list; this only happens after the path has matched su.
- * The tracepoint path may only trylock; task_work may block.
- */
-static bool nksu_path_vma_match(struct vm_area_struct *vma, struct file *file)
-{
-	if (vma->vm_file != file)
-		return false;
-	if (vma->vm_end - vma->vm_start != PAGE_SIZE || vma->vm_pgoff)
-		return false;
-	if (!(vma->vm_flags & VM_READ) || (vma->vm_flags & (VM_WRITE | VM_MAYWRITE)))
-		return false;
-	return true;
-}
-
-/* 6.1 replaced the VMA linked list with the maple tree. */
-static unsigned long nksu_path_scan(struct mm_struct *mm, struct file *file)
-{
-	struct vm_area_struct *vma;
-	unsigned long addr = 0;
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
-	{
-		VMA_ITERATOR(vmi, mm, 0);
-
-		for_each_vma(vmi, vma)
-		{
-			if (nksu_path_vma_match(vma, file)) {
-				addr = vma->vm_start;
-				break;
-			}
-		}
-	}
-#else
-	for (vma = mm->mmap; vma; vma = vma->vm_next) {
-		if (nksu_path_vma_match(vma, file)) {
-			addr = vma->vm_start;
-			break;
-		}
-	}
-#endif
-
-	return addr;
-}
-
-static unsigned long nksu_path_user_addr(struct mm_struct *mm, bool trylock)
-{
-	struct file *file;
-	unsigned long addr;
-
-	if (unlikely(!mm || !smp_load_acquire(&nksu_path_ready)))
-		return 0;
-	file = READ_ONCE(nksu_path_file);
-	if (unlikely(!file))
-		return 0;
-
-	if (trylock) {
-		if (!mmap_read_trylock(mm))
-			return 0;
-	} else {
-		mmap_read_lock(mm);
-	}
-
-	addr = nksu_path_scan(mm, file);
-	mmap_read_unlock(mm);
-	return addr;
-}
-
-static int nksu_path_map_current(void)
+static int nksu_path_map_temp(unsigned long *addr_out)
 {
 	const struct cred *old;
 	struct file *file;
 	unsigned long addr;
-	int ret = 0;
 
+	*addr_out = 0;
 	if (unlikely(!smp_load_acquire(&nksu_path_ready)))
 		return -ESHUTDOWN;
 	if (unlikely(!current->mm || (current->flags & PF_EXITING)))
 		return -ESRCH;
-	addr = nksu_path_user_addr(current->mm, false);
-	if (addr) {
-		nksu_path_cache_store(addr);
-		return 0;
-	}
-
 	file = READ_ONCE(nksu_path_file);
 	if (unlikely(!file))
 		return -ESHUTDOWN;
-
-	/*
-	 * MAP_SHARED plus a file without FMODE_WRITE makes mmap_region clear
-	 * both VM_SHARED and VM_MAYWRITE.  The mapping stays read-only and
-	 * cannot be turned writable with mprotect(); MAP_PRIVATE would still
-	 * allow a private COW copy and let the process replace the path.
-	 *
-	 * The inode is S_PRIVATE, so SELinux skips the inode permission checks,
-	 * but file_has_perm() still rejects an FD__USE transition from the target
-	 * process's SID to the SID that created the file.  Map under the file's
-	 * own cred for the duration of vm_mmap() and restore the target cred
-	 * before returning to userspace.  This does not depend on resolving the
-	 * nksu domain, so it is safe during early task_work.
-	 */
 	if (unlikely(!file->f_cred))
 		return -EINVAL;
+
 	old = override_creds(file->f_cred);
 	addr = vm_mmap(file, 0, PAGE_SIZE, PROT_READ, MAP_SHARED, 0);
 	revert_creds(old);
 	if (IS_ERR_VALUE(addr))
-		ret = (int)addr;
-	else
-		nksu_path_cache_store(addr);
+		return (int)addr;
+	*addr_out = addr;
+	return 0;
+}
 
+static void nksu_path_unmap_temp(unsigned long addr)
+{
+	if (addr)
+		vm_munmap(addr, PAGE_SIZE);
+}
+
+/*
+ * If @upath is /system/bin/su and the caller has a managed profile, map the
+ * redirect page and return the user address of the replacement string.
+ * Returns 1 when *new_uaddr is set, 0 to run the original syscall unchanged,
+ * and a negative errno when an exec of su must fail closed because the page
+ * could not be mapped.
+ */
+static int nksu_path_redirect(const char __user *upath, size_t target_off, bool require_target,
+			      unsigned long *new_uaddr, unsigned long *map_addr)
+{
+	char buf[SU_PATH_LEN];
+	unsigned long base;
+	ssize_t len;
+	int ret;
+
+	*new_uaddr = 0;
+	*map_addr = 0;
+
+	if (unlikely(!nksu_profile_has_uid(__kuid_val(task_uid(current)))))
+		return 0;
+	if (unlikely(!upath || !current->mm))
+		return 0;
+
+	len = strncpy_from_user(buf, upath, sizeof(buf));
+	if (unlikely(len != SU_PATH_LEN - 1) || !path_is_su(buf))
+		return 0;
+
+	/*
+	 * Without a daemon target there is nothing to exec, so run the real su
+	 * instead of escalating into a failed exec.
+	 */
+	if (require_target && !is_daemon_ready())
+		return 0;
+	if (unlikely(target_off >= PAGE_SIZE))
+		return 0;
+
+	ret = nksu_path_map_temp(&base);
+	if (ret) {
+		if (require_target) {
+			pr_err_ratelimited("refusing su exec without redirect mapping (pid %d): %d\n",
+					   current->pid, ret);
+			return -EFAULT;
+		}
+		pr_warn_ratelimited("cannot map su redirect page for stat (pid %d): %d\n",
+				    current->pid, ret);
+		return 0;
+	}
+	*map_addr = base;
+	*new_uaddr = base + target_off;
+	return 1;
+}
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+static syscall_fn_t nksu_orig_execve_sys;
+static syscall_fn_t nksu_orig_execveat_sys;
+static syscall_fn_t nksu_orig_faccessat_sys;
+static syscall_fn_t nksu_orig_newfstatat_sys;
+
+static long nksu_sys_execve(const struct pt_regs *regs)
+{
+	struct pt_regs *r = (struct pt_regs *)regs;
+	unsigned long new_uaddr, map_addr;
+	long ret;
+	int prep;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+
+	prep = nksu_path_redirect((const char __user *)r->regs[0], NKSU_PATH_EXEC_OFF, true,
+				  &new_uaddr, &map_addr);
+	if (prep < 0) {
+		module_put(THIS_MODULE);
+		return prep;
+	}
+	if (prep > 0) {
+		r->regs[0] = new_uaddr;
+		privilege_escalate_from_profile(NULL);
+	}
+
+	ret = nksu_orig_execve_sys(regs);
+	if (ret)
+		nksu_path_unmap_temp(map_addr);
+	module_put(THIS_MODULE);
 	return ret;
 }
 
-static void nksu_path_work_fn(struct callback_head *cb)
+static long nksu_sys_execveat(const struct pt_regs *regs)
 {
-	struct nksu_path_work *work = container_of(cb, struct nksu_path_work, cb);
-	int ret;
+	struct pt_regs *r = (struct pt_regs *)regs;
+	unsigned long new_uaddr, map_addr;
+	long ret;
+	int prep;
 
-	ret = nksu_path_map_current();
-	if (ret && ret != -ESRCH)
-		pr_err_ratelimited("cannot map su redirect page for pid %d: %d\n", current->pid,
-				   ret);
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
 
-	kfree(work);
+	prep = nksu_path_redirect((const char __user *)r->regs[1], NKSU_PATH_EXEC_OFF, true,
+				  &new_uaddr, &map_addr);
+	if (prep < 0) {
+		module_put(THIS_MODULE);
+		return prep;
+	}
+	if (prep > 0) {
+		r->regs[1] = new_uaddr;
+		privilege_escalate_from_profile(NULL);
+	}
+
+	ret = nksu_orig_execveat_sys(regs);
+	if (ret)
+		nksu_path_unmap_temp(map_addr);
 	module_put(THIS_MODULE);
+	return ret;
 }
 
-static void nksu_path_queue(struct task_struct *task)
+static long nksu_sys_path_at(const struct pt_regs *regs, syscall_fn_t orig)
 {
-	struct nksu_path_work *work;
-	int ret;
+	struct pt_regs *r = (struct pt_regs *)regs;
+	unsigned long new_uaddr, map_addr;
+	long ret;
 
-	if (!smp_load_acquire(&nksu_path_ready) || (task->flags & PF_KTHREAD) || !task->mm)
-		return;
+	ret = nksu_path_redirect((const char __user *)r->regs[1], NKSU_PATH_SH_OFF, false,
+				 &new_uaddr, &map_addr);
+	if (ret > 0)
+		r->regs[1] = new_uaddr;
 
-	if (!try_module_get(THIS_MODULE)) {
-		pr_warn_ratelimited("cannot pin module for path task_work\n");
-		return;
-	}
+	ret = orig(regs);
+	nksu_path_unmap_temp(map_addr);
+	return ret;
+}
 
-	work = kzalloc(sizeof(*work), GFP_ATOMIC);
-	if (!work) {
+static long nksu_sys_faccessat(const struct pt_regs *regs)
+{
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+	ret = nksu_sys_path_at(regs, nksu_orig_faccessat_sys);
+	module_put(THIS_MODULE);
+	return ret;
+}
+
+static long nksu_sys_newfstatat(const struct pt_regs *regs)
+{
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+	ret = nksu_sys_path_at(regs, nksu_orig_newfstatat_sys);
+	module_put(THIS_MODULE);
+	return ret;
+}
+#else
+static long (*nksu_orig_execve_native)(const char __user *filename,
+				       const char __user *const __user *argv,
+				       const char __user *const __user *envp);
+static long (*nksu_orig_execveat_native)(int dfd, const char __user *filename,
+					 const char __user *const __user *argv,
+					 const char __user *const __user *envp, int flags);
+static long (*nksu_orig_faccessat_native)(int dfd, const char __user *filename, int mode);
+static long (*nksu_orig_newfstatat_native)(int dfd, const char __user *filename,
+					   struct stat __user *statbuf, int flag);
+
+static long nksu_sys_execve_native(const char __user *filename,
+				   const char __user *const __user *argv,
+				   const char __user *const __user *envp)
+{
+	unsigned long new_uaddr, map_addr;
+	long ret;
+	int prep;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+
+	prep = nksu_path_redirect(filename, NKSU_PATH_EXEC_OFF, true, &new_uaddr, &map_addr);
+	if (prep < 0) {
 		module_put(THIS_MODULE);
-		pr_warn_ratelimited("cannot allocate path task_work\n");
-		return;
+		return prep;
+	}
+	if (prep > 0) {
+		filename = (const char __user *)new_uaddr;
+		privilege_escalate_from_profile(NULL);
 	}
 
-	init_task_work(&work->cb, nksu_path_work_fn);
-	ret = task_work_add(task, &work->cb, TWA_RESUME);
-	if (ret) {
-		pr_warn_ratelimited("cannot queue path task_work for pid %d: %d\n", task->pid, ret);
-		kfree(work);
+	ret = nksu_orig_execve_native(filename, argv, envp);
+	if (ret)
+		nksu_path_unmap_temp(map_addr);
+	module_put(THIS_MODULE);
+	return ret;
+}
+
+static long nksu_sys_execveat_native(int dfd, const char __user *filename,
+				     const char __user *const __user *argv,
+				     const char __user *const __user *envp, int flags)
+{
+	unsigned long new_uaddr, map_addr;
+	long ret;
+	int prep;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+
+	prep = nksu_path_redirect(filename, NKSU_PATH_EXEC_OFF, true, &new_uaddr, &map_addr);
+	if (prep < 0) {
 		module_put(THIS_MODULE);
+		return prep;
 	}
-}
-
-void nksu_path_install_task(struct task_struct *task)
-{
-	if (task)
-		nksu_path_queue(task);
-}
-
-void nksu_path_sync_all(void)
-{
-	struct task_struct *task;
-
-	rcu_read_lock();
-	for_each_process(task) {
-		if (task->flags & PF_KTHREAD)
-			continue;
-		if (nksu_profile_has_uid(__kuid_val(task_uid(task))) ||
-		    test_tsk_thread_flag(task, TIF_SYSCALL_TRACEPOINT))
-			nksu_path_queue(task);
+	if (prep > 0) {
+		filename = (const char __user *)new_uaddr;
+		privilege_escalate_from_profile(NULL);
 	}
-	rcu_read_unlock();
+
+	ret = nksu_orig_execveat_native(dfd, filename, argv, envp, flags);
+	if (ret)
+		nksu_path_unmap_temp(map_addr);
+	module_put(THIS_MODULE);
+	return ret;
 }
 
-static void nksu_path_exec(void *data, struct task_struct *task, pid_t old_pid,
-			   struct linux_binprm *bprm)
+static long nksu_sys_faccessat_native(int dfd, const char __user *filename, int mode)
 {
-	if (nksu_profile_has_uid(__kuid_val(task_uid(task))) ||
-	    test_tsk_thread_flag(task, TIF_SYSCALL_TRACEPOINT))
-		nksu_path_queue(task);
+	unsigned long new_uaddr, map_addr;
+	long ret;
+
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+	ret = nksu_path_redirect(filename, NKSU_PATH_SH_OFF, false, &new_uaddr, &map_addr);
+	if (ret > 0)
+		filename = (const char __user *)new_uaddr;
+	ret = nksu_orig_faccessat_native(dfd, filename, mode);
+	nksu_path_unmap_temp(map_addr);
+	module_put(THIS_MODULE);
+	return ret;
 }
 
-static void nksu_path_fork(void *data, struct task_struct *parent, struct task_struct *child)
+static long nksu_sys_newfstatat_native(int dfd, const char __user *filename,
+				       struct stat __user *statbuf, int flag)
 {
-	if (nksu_profile_has_uid(__kuid_val(task_uid(child))) ||
-	    test_tsk_thread_flag(parent, TIF_SYSCALL_TRACEPOINT) ||
-	    test_tsk_thread_flag(child, TIF_SYSCALL_TRACEPOINT))
-		nksu_path_queue(child);
-}
+	unsigned long new_uaddr, map_addr;
+	long ret;
 
-static struct tracepoint *tp_path_exec;
-static struct tracepoint *tp_path_fork;
-static struct tracepoint *tp_path_exit;
+	if (!try_module_get(THIS_MODULE))
+		return -ENOSYS;
+	ret = nksu_path_redirect(filename, NKSU_PATH_SH_OFF, false, &new_uaddr, &map_addr);
+	if (ret > 0)
+		filename = (const char __user *)new_uaddr;
+	ret = nksu_orig_newfstatat_native(dfd, filename, statbuf, flag);
+	nksu_path_unmap_temp(map_addr);
+	module_put(THIS_MODULE);
+	return ret;
+}
+#endif
+
+static void nksu_path_unhook_all(void)
+{
+	if (!nksu_path_hooks_ready)
+		return;
+	nksu_path_hooks_ready = false;
+	syscall_slot_unhook(__NR_execve);
+	syscall_slot_unhook(__NR_execveat);
+	syscall_slot_unhook(__NR_faccessat);
+	syscall_slot_unhook(__NR_newfstatat);
+}
 
 int __nocfi nksu_path_init(void)
 {
@@ -426,7 +440,7 @@ int __nocfi nksu_path_init(void)
 	memcpy(page + NKSU_PATH_EXEC_OFF, REDIRECT_TARGET, REDIRECT_TARGET_LEN);
 	memcpy(page + NKSU_PATH_SH_OFF, SH_PATH, SH_PATH_LEN);
 
-	file = nksu_shmem_kernel_file_setup("[nksu_path]", PAGE_SIZE, 0);
+	file = nksu_shmem_kernel_file_setup("memfd:sh", PAGE_SIZE, 0);
 	if (IS_ERR(file)) {
 		ret = PTR_ERR(file);
 		kfree(page);
@@ -443,53 +457,57 @@ int __nocfi nksu_path_init(void)
 
 	/*
 	 * Drop write access before the first mapping.  mmap_region consults
-	 * f_mode when it builds the VMA flags, so this is what keeps the
-	 * page shared, read-only and immune to mprotect(PROT_WRITE).
+	 * f_mode when it builds the VMA flags, so this keeps the page shared,
+	 * read-only and immune to mprotect(PROT_WRITE).
 	 */
 	file->f_mode &= ~FMODE_WRITE;
 	WRITE_ONCE(nksu_path_file, file);
-
-	tp_path_exec = nksu_find_tracepoint("sched_process_exec");
-	tp_path_fork = nksu_find_tracepoint("sched_process_fork");
-	tp_path_exit = nksu_find_tracepoint("sched_process_exit");
-	if (!tp_path_exec || !tp_path_fork || !tp_path_exit) {
-		pr_err("scheduler tracepoints not found\n");
-		ret = -ENOENT;
-		goto err_page;
-	}
-
-	ret = tracepoint_probe_register(tp_path_exec, nksu_path_exec, NULL);
-	if (ret) {
-		pr_err("register path exec probe failed: %d\n", ret);
-		goto err_page;
-	}
-
-	ret = tracepoint_probe_register(tp_path_fork, nksu_path_fork, NULL);
-	if (ret) {
-		pr_err("register path fork probe failed: %d\n", ret);
-		tracepoint_probe_unregister(tp_path_exec, nksu_path_exec, NULL);
-		goto err_page;
-	}
-
-	ret = tracepoint_probe_register(tp_path_exit, nksu_path_task_exit, NULL);
-	if (ret) {
-		pr_err("register path exit probe failed: %d\n", ret);
-		tracepoint_probe_unregister(tp_path_fork, nksu_path_fork, NULL);
-		tracepoint_probe_unregister(tp_path_exec, nksu_path_exec, NULL);
-		goto err_page;
-	}
-
 	smp_store_release(&nksu_path_ready, true);
 
-	pr_info("staged su redirect paths in a private shmem page\n");
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+	ret = syscall_slot_hook(__NR_execve, nksu_sys_execve, &nksu_orig_execve_sys,
+				"nksu_execve");
+	if (ret)
+		goto err_path;
+	nksu_path_hooks_ready = true;
+	ret = syscall_slot_hook(__NR_execveat, nksu_sys_execveat, &nksu_orig_execveat_sys,
+				"nksu_execveat");
+	if (ret)
+		goto err_path;
+	ret = syscall_slot_hook(__NR_faccessat, nksu_sys_faccessat, &nksu_orig_faccessat_sys,
+				"nksu_faccessat");
+	if (ret)
+		goto err_path;
+	ret = syscall_slot_hook(__NR_newfstatat, nksu_sys_newfstatat,
+				&nksu_orig_newfstatat_sys, "nksu_newfstatat");
+	if (ret)
+		goto err_path;
+#else
+	ret = syscall_slot_hook_native(__NR_execve, (void *)nksu_sys_execve_native,
+				       (void **)&nksu_orig_execve_native, "nksu_execve");
+	if (ret)
+		goto err_path;
+	nksu_path_hooks_ready = true;
+	ret = syscall_slot_hook_native(__NR_execveat, (void *)nksu_sys_execveat_native,
+				       (void **)&nksu_orig_execveat_native, "nksu_execveat");
+	if (ret)
+		goto err_path;
+	ret = syscall_slot_hook_native(__NR_faccessat, (void *)nksu_sys_faccessat_native,
+				       (void **)&nksu_orig_faccessat_native, "nksu_faccessat");
+	if (ret)
+		goto err_path;
+	ret = syscall_slot_hook_native(__NR_newfstatat, (void *)nksu_sys_newfstatat_native,
+				       (void **)&nksu_orig_newfstatat_native, "nksu_newfstatat");
+	if (ret)
+		goto err_path;
+#endif
+
+	pr_info("staged su redirect paths (mapped on demand)\n");
 	return 0;
 
-err_page:
+err_path:
+	nksu_path_unhook_all();
 	smp_store_release(&nksu_path_ready, false);
-	tracepoint_synchronize_unregister();
-	tp_path_exec = NULL;
-	tp_path_fork = NULL;
-	tp_path_exit = NULL;
 	WRITE_ONCE(nksu_path_file, NULL);
 	fput(file);
 	return ret;
@@ -497,166 +515,15 @@ err_page:
 
 void nksu_path_exit(void)
 {
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0)
-	struct nksu_path_cache *cache;
-#endif
 	struct file *file;
+
 	smp_store_release(&nksu_path_ready, false);
-
-	if (tp_path_exec)
-		tracepoint_probe_unregister(tp_path_exec, nksu_path_exec, NULL);
-	if (tp_path_fork)
-		tracepoint_probe_unregister(tp_path_fork, nksu_path_fork, NULL);
-	if (tp_path_exit)
-		tracepoint_probe_unregister(tp_path_exit, nksu_path_task_exit, NULL);
-	tp_path_exec = NULL;
-	tp_path_fork = NULL;
-	tp_path_exit = NULL;
-	tracepoint_synchronize_unregister();
-	synchronize_rcu();
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 20, 0)
-	{
-		unsigned long index = 0;
-
-		while ((cache = xa_find(&nksu_path_addrs, &index, ~0UL, XA_PRESENT))) {
-			xa_erase(&nksu_path_addrs, index);
-			kfree(cache);
-			index++;
-		}
-		xa_destroy(&nksu_path_addrs);
-	}
-#endif
+	nksu_path_unhook_all();
 
 	file = READ_ONCE(nksu_path_file);
 	WRITE_ONCE(nksu_path_file, NULL);
 	if (file)
 		fput(file);
-}
-
-static unsigned long try_redirect_path(struct pt_regs *regs, unsigned int arg_index,
-				       size_t target_off, bool require_target, bool *map_missing)
-{
-	char buf[SU_PATH_LEN];
-	const char __user *upath;
-	unsigned long base;
-	ssize_t ulen;
-
-	*map_missing = false;
-	if (unlikely(!current->mm))
-		return 0;
-
-#if defined(__aarch64__)
-	if (unlikely(arg_index > 5))
-		return 0;
-#else
-	if (unlikely(arg_index > 7))
-		return 0;
-#endif
-
-	if (unlikely(target_off >= PAGE_SIZE))
-		return 0;
-
-	upath = (const char __user *)regs->regs[arg_index];
-	if (unlikely(!upath))
-		return 0;
-
-	/*
-     * Only an exact match matters, so copy at most SU_PATH_LEN bytes: the
-     * overwhelmingly common case is a completely different path (every
-     * stat/access/exec a managed UID performs), and it must not pay for a
-     * full-sized copy.  A longer path is truncated to SU_PATH_LEN and fails
-     * the length check below; -EFAULT also fails it.
-     * strncpy_from_user() returns the length without the trailing NUL, while
-     * SU_PATH_LEN is sizeof(SU_PATH) (NUL included).
-     */
-	ulen = strncpy_from_user(buf, upath, sizeof(buf));
-	if (unlikely(ulen != SU_PATH_LEN - 1) || !path_is_su(buf))
-		return 0;
-
-	/*
-     * KernelSU gates the su→daemon redirect on the daemon existing; without a target
-     * there is nothing to exec, so run the real su instead of escalating into
-     * a failed exec.  This must not sleep (the tracepoint path runs with
-     * preemption disabled), so use the flag the ncore bootstrap publishes.
-     */
-	if (require_target && !is_daemon_ready())
-		return 0;
-
-	if (unlikely(!smp_load_acquire(&nksu_path_ready))) {
-		*map_missing = true;
-		pr_err_ratelimited("su redirect paths are not staged\n");
-		return 0;
-	}
-
-	base = nksu_path_cached_addr();
-	if (unlikely(!base))
-		base = nksu_path_user_addr(current->mm, true);
-	if (unlikely(!base)) {
-		*map_missing = true;
-		pr_warn_ratelimited("pid %d has no su redirect mapping\n", current->pid);
-		return 0;
-	}
-
-	return base + target_off;
-}
-
-/*
- * The hook runs from a tracepoint, so there is no way to return an errno from
- * the handler itself.  Point the syscall at an unmapped address instead: the
- * real syscall then fails with -EFAULT.  This is deliberate -- if an exec of
- * su matched but its redirect page is missing, running the original su would
- * silently bypass NekoSU's policy and hide the internal failure.
- */
-static void fail_redirect(struct pt_regs *regs, unsigned int arg_index)
-{
-	pr_err_ratelimited("refusing su exec without redirect mapping (pid %d)\n", current->pid);
-	regs->regs[arg_index] = ~0UL;
-}
-
-long hook_path_at(struct pt_regs *regs)
-{
-	bool map_missing;
-	unsigned long new_uaddr = try_redirect_path(regs, 1, NKSU_PATH_SH_OFF, false, &map_missing);
-
-	if (new_uaddr > 0) {
-		regs->regs[1] = new_uaddr;
-	}
-	return 0;
-}
-
-long hook__NR_execve(struct pt_regs *regs)
-{
-	bool map_missing;
-	unsigned long new_uaddr =
-		try_redirect_path(regs, 0, NKSU_PATH_EXEC_OFF, true, &map_missing);
-
-	if (unlikely(map_missing)) {
-		fail_redirect(regs, 0);
-		return 0;
-	}
-	if (new_uaddr > 0) {
-		regs->regs[0] = new_uaddr;
-		privilege_escalate_from_profile(NULL);
-	}
-	return 0;
-}
-
-long hook__NR_execveat(struct pt_regs *regs)
-{
-	bool map_missing;
-	unsigned long new_uaddr =
-		try_redirect_path(regs, 1, NKSU_PATH_EXEC_OFF, true, &map_missing);
-
-	if (unlikely(map_missing)) {
-		fail_redirect(regs, 1);
-		return 0;
-	}
-	if (new_uaddr > 0) {
-		regs->regs[1] = new_uaddr;
-		privilege_escalate_from_profile(NULL);
-	}
-	return 0;
 }
 
 /*
@@ -703,13 +570,9 @@ long hook__NR_setresuid(struct pt_regs *regs)
  * Single source of truth for the syscalls we intercept.  The tracepoint
  * dispatcher (probe_sys_enter) expands it into a switch.
  */
-#define NKSU_SYSCALL_HANDLERS(X)              \
-	X(__NR_prctl, handle_prctl_hooks)     \
-	X(__NR_execve, hook__NR_execve)       \
-	X(__NR_execveat, hook__NR_execveat)   \
-	X(__NR_setresuid, hook__NR_setresuid) \
-	X(__NR_faccessat, hook_path_at)       \
-	X(__NR_newfstatat, hook_path_at)
+#define NKSU_SYSCALL_HANDLERS(X)          \
+	X(__NR_prctl, handle_prctl_hooks) \
+	X(__NR_setresuid, hook__NR_setresuid)
 
 static struct tracepoint *tp_sys_enter;
 static struct tracepoint *tp_sched_fork;

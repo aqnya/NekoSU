@@ -109,12 +109,10 @@ int ioc_set_manager_uid(const void __user *data, size_t size)
 
 	/*
 	 * The manager process and the zygote/app pool need the tracepoint mark
-	 * before they can reach the prctl/profile hooks; sync the redirect
-	 * mappings for processes that were already running.
+	 * before they can reach the prctl/profile hooks.
 	 */
 	if (mark_zygote())
 		pr_warn("cannot mark the manager/zygote processes\n");
-	nksu_path_sync_all();
 
 	pr_info("manager UID %u verified and authorized\n", uid);
 	return 0;
