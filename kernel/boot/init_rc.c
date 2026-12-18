@@ -345,11 +345,11 @@ static long nksu_sys_fstat(const struct pt_regs *regs)
 	return ret;
 }
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+#ifndef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 /*
- * 4.9 stores plain sys_* functions in sys_call_table, so the read/fstat
- * proxies are installed with their native C signatures instead of the
- * pt_regs-based dispatcher used on newer kernels.
+ * Architectures without syscall wrappers store plain sys_* functions in
+ * sys_call_table, so the read/fstat proxies are installed with their native C
+ * signatures instead of the pt_regs-based dispatcher.
  */
 static long (*nksu_orig_read_native)(unsigned int fd, char __user *buf, size_t count);
 static long (*nksu_orig_fstat_native)(unsigned int fd, struct stat __user *statbuf);
@@ -393,7 +393,7 @@ int nksu_init_rc_init(void)
 {
 	int ret;
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+#ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 	ret = syscall_slot_hook(__NR_read, nksu_sys_read, &nksu_orig_read_sys, "nksu_rc_read");
 	if (ret) {
 		pr_err("cannot hook __NR_read: %d\n", ret);

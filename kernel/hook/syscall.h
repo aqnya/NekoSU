@@ -24,10 +24,11 @@ int syscall_table_resolve(void);
 
 int syscall_slot_hook(int nr, syscall_fn_t fn, syscall_fn_t *previous, const char *tag);
 
-#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0)
+#ifndef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 /*
- * Pre-4.17 kernels store the raw sys_* functions in sys_call_table.  Hook one
- * slot with its native signature instead of the pt_regs dispatcher.
+ * Architectures without syscall wrappers store the raw sys_* functions in
+ * sys_call_table.  Hook one slot with its native signature instead of the
+ * pt_regs dispatcher.
  */
 int syscall_slot_hook_native(int nr, void *fn, void **previous, const char *tag);
 #endif

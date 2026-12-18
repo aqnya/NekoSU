@@ -205,7 +205,7 @@ static int nksu_path_redirect(const char __user *upath, size_t target_off, bool 
 	return 1;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+#ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 static syscall_fn_t nksu_orig_execve_sys;
 static syscall_fn_t nksu_orig_execveat_sys;
 static syscall_fn_t nksu_orig_faccessat_sys;
@@ -502,7 +502,7 @@ int __nocfi nksu_path_init(void)
 	WRITE_ONCE(nksu_path_file, file);
 	smp_store_release(&nksu_path_ready, true);
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+#ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 	ret = syscall_slot_hook(__NR_execve, nksu_sys_execve, &nksu_orig_execve_sys,
 				"nksu_execve");
 	if (ret)

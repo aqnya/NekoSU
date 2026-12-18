@@ -1011,7 +1011,7 @@ static bool ncore_umount_targets_data(const char __user *upath)
 	return same;
 }
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+#ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 static syscall_fn_t nksu_orig_umount2_sys;
 
 static long nksu_sys_umount2(const struct pt_regs *regs)
@@ -1057,7 +1057,7 @@ int ncore_shutdown_init(void)
 	 * init (the only caller that matters) is 64-bit, so the compat syscall
 	 * table is deliberately not hooked.
 	 */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0)
+#ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 	ret = syscall_slot_hook(__NR_umount2, nksu_sys_umount2, &nksu_orig_umount2_sys,
 				"nksu_umount2_check");
 #else
