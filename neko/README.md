@@ -34,10 +34,11 @@ NekoSU's userspace runtime.
   is built on: AOSP headers via bindgen, block extraction with compression
   detection, a newc `cpio` reader/writer and the vendor_boot repacker.
 
-`ncore`, `boot`, `jni` and `store` are cross-compiled by the standalone
-[neko.yml](../.github/workflows/neko.yml) workflow (`cargo build --target
-aarch64-linux-android`). Its `neko-arm64` artifact contains
-`libncore.so` (signed), `libboot.so`, `libjni.so` and `libstore.so`;
+`ncore`, `boot`, `jni` and `store` are built through the root Bazel workspace by
+the standalone [neko.yml](../.github/workflows/neko.yml) workflow
+(`bazel build //neko:libncore //neko:libboot //neko:libstore`). Its `neko-arm64`
+artifact contains `libncore.so` (signed), `libboot.so`, `libjni.so` and
+`libstore.so`;
 `build.yml` stages them into `manager/app/src/main/jniLibs/arm64-v8a`.
 The standalone C++ su executable (`libsu.so`) is built by the app's CMake step
 under `manager/app/src/main/cpp/su`. The kernel's boot-time ncore
@@ -48,13 +49,14 @@ mode 0755; the manager's bootstrap installer runs the same `install` command.
 The kernel redirects `/system/bin/su` there directly. `libjni.so` carries a `DT_NEEDED`
 entry for `libboot.so`, so the two must be staged together. The manager's
 `libneko.so`, the init wrapper (`libinit.so`) and `libsu.so` are built by the
-app's CMake step and link the staged `libstore.so`. The Android linker, `CC`/`AR` and
-bindgen sysroot must be configured in the neko workflow environment; it exports
-them from the NDK.
+app's Bazel CMake-equivalent C++ targets and link the staged `libstore.so`.
+Rust userspace libraries are produced by the Bazel targets
+`//neko:libncore`, `//neko:libboot` and `//neko:libstore`.
 
-Local manager builds need the four Rust `.so` files in
-`manager/app/src/main/jniLibs/arm64-v8a`; download the artifact from a neko.yml
-run first. `libsu.so` is built by the app's CMake step. Gradle no longer builds an AAR or invokes cargo.
+Local manager builds need the Rust `.so` files in
+`manager/app/src/main/jniLibs/arm64-v8a`; build them with
+`ANDROID_NDK_HOME=... bazel build //neko:libncore //neko:libboot //neko:libstore`
+or download the artifact from a neko.yml run.
 
 ### Store C ABI
 

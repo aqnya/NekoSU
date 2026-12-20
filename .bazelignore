@@ -3,6 +3,5 @@
 # Out-of-tree Rust and local build outputs outside the Bazel graph.  Kernel
 # sources are part of the workspace through //kernel:nksu.
 neko/target
-neko/third_party
 manager/app/build
 .git

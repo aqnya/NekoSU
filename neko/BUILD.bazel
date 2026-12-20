@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+load(":rust_build.bzl", "neko_rust_bundle")
+
+neko_rust_bundle(
+    name = "rust_bundle",
+    srcs = glob(
+        [
+            "Cargo.toml",
+            "Cargo.lock",
+            "**/*.rs",
+            "**/*.toml",
+            "**/*.sh",
+            "**/*.h",
+            "**/*.json",
+            "**/*.txt",
+            "ncore/assets/**",
+            "ncore/bin/**",
+            "boot/include/**",
+            "store/include/**",
+        ],
+        exclude = [
+            "target/**",
+        ],
+    ) + ["//:uapi_kernel_headers"],
+    visibility = ["//visibility:public"],
+)
+
+genrule(
+    name = "libncore",
+    srcs = [":rust_bundle"],
+    outs = ["libncore.so"],
+    cmd = "cp $(location :rust_bundle)/libncore.so $@",
+    visibility = ["//visibility:public"],
+)
+
+genrule(
+    name = "libstore",
+    srcs = [":rust_bundle"],
+    outs = ["libstore.so"],
+    cmd = "cp $(location :rust_bundle)/libstore.so $@",
+    visibility = ["//visibility:public"],
+)
+
+genrule(
+    name = "libboot",
+    srcs = [":rust_bundle"],
+    outs = ["libboot.so"],
+    cmd = "cp $(location :rust_bundle)/libboot.so $@",
+    visibility = ["//visibility:public"],
+)

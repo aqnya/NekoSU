@@ -2,6 +2,19 @@
 use std::process::Command;
 
 fn get_git_version() -> Result<(u32, String), std::io::Error> {
+    if let (Ok(count), Ok(name)) = (
+        std::env::var("NKSU_GIT_COMMIT_COUNT"),
+        std::env::var("NKSU_GIT_DESCRIBE"),
+    ) {
+        let count = count.trim();
+        let name = name.trim();
+        if !count.is_empty() && !name.is_empty() {
+            if let Ok(count) = count.parse::<u32>() {
+                return Ok((30000 + count, name.to_string()));
+            }
+        }
+    }
+
     let output = Command::new("git")
         .args(["rev-list", "--count", "HEAD"])
         .output()?;

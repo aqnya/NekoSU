@@ -45,6 +45,8 @@ jobs:
   build-neko:
     runs-on: ubuntu-latest
     env:
+      BAZEL_VERSION: 9.3.3
+      BAZEL_SHA256: 24f30faa845410547a4fdeaa8d083e2eb9e95438b996ca76a0102ff8ef171334
       NDK_VERSION: ${{ inputs.ndk_version || 'r29' }}
       ANDROID_NDK_API_LEVEL: ${{ inputs.api_level || '28' }}
       ANDROID_NDK_HOME: ${{ github.workspace }}/android-ndk
@@ -83,6 +85,10 @@ jobs:
         rustup toolchain install stable --profile minimal
         rustup default stable
         rustup target add aarch64-linux-android
+        {
+          echo "RUSTUP_HOME=$HOME/.rustup"
+          echo "CARGO_HOME=$HOME/.cargo"
+        } >> "$GITHUB_ENV"
 
     # bootparse (neko/jni) and uapi (ncore/store) generate bindings with
     # bindgen at build time.
@@ -100,18 +106,7 @@ jobs:
         prebuilt="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
         target=aarch64-linux-android
         api="$ANDROID_NDK_API_LEVEL"
-        bin="$prebuilt/bin"
-        sysroot="$prebuilt/sysroot"
-        test -x "$bin/${target}${api}-clang"
-        {
-          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$bin/${target}${api}-clang"
-          echo "CC_aarch64_linux_android=$bin/${target}${api}-clang"
-          echo "CXX_aarch64_linux_android=$bin/${target}${api}-clang++"
-          echo "AR_aarch64_linux_android=$bin/llvm-ar"
-          echo "RANLIB_aarch64_linux_android=$bin/llvm-ranlib"
-          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_AR=$bin/llvm-ar"
-          echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=${target}${api} --sysroot=$sysroot -I$sysroot/usr/include/$target"
-        } >> "$GITHUB_ENV"
+        test -x "$prebuilt/bin/${target}${api}-clang"
 
     - name: Decode signing material
       env:
@@ -165,28 +160,27 @@ jobs:
         echo "NKSU_MANAGER_CERTHASH=$hash" >> "$GITHUB_ENV"
         echo "manager cert hash: $hash"
 
+    - name: Install Bazel
+      run: |
+        set -euo pipefail
+        test "$(cat .bazelversion)" = "$BAZEL_VERSION"
+        mkdir -p "$RUNNER_TEMP/bazel"
+        curl -fSL --retry 3 -o "$RUNNER_TEMP/bazel/bazel" \
+          "https://releases.bazel.build/${BAZEL_VERSION}/release/bazel-${BAZEL_VERSION}-linux-x86_64"
+        echo "${BAZEL_SHA256}  $RUNNER_TEMP/bazel/bazel" | sha256sum -c -
+        chmod +x "$RUNNER_TEMP/bazel/bazel"
+        echo "$RUNNER_TEMP/bazel" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/bazel/bazel" --version
+
     - name: Cache Rust build artifacts
       uses: Swatinem/rust-cache@v2
       with:
         workspaces: neko -> target
 
-    - name: Build
-      working-directory: neko
+    - name: Build with Bazel
       run: |
-        set +e
-        cargo build --release --target aarch64-linux-android \
-          --target-dir target 2>&1 | tee /tmp/cargo-build.log
-        status=${PIPESTATUS[0]}
-        set -e
-        if [ "$status" -ne 0 ]; then
-          grep -E '^(error|warning: unused)' /tmp/cargo-build.log | head -40 \
-            | while IFS= read -r line; do
-                echo "::error title=Cargo::$line"
-                echo "$line"
-              done
-          tail -40 /tmp/cargo-build.log
-        fi
-        exit "$status"
+        set -euo pipefail
+        bazel build //neko:libncore //neko:libstore //neko:libboot
 
     - name: Stage artifacts
       env:
@@ -194,9 +188,9 @@ jobs:
       run: |
         set -euo pipefail
         mkdir -p out
-        cp neko/target/aarch64-linux-android/release/ncore out/libncore.so
-        cp neko/target/aarch64-linux-android/release/libstore.so out/libstore.so
-        cp neko/target/aarch64-linux-android/release/libboot.so out/libboot.so
+        cp bazel-bin/neko/libncore.so out/libncore.so
+        cp bazel-bin/neko/libstore.so out/libstore.so
+        cp bazel-bin/neko/libboot.so out/libboot.so
         chmod 755 out/libncore.so
 
         if [ -f signing/signing_key.pem ] && [ -n "${SIGNING_PASSWORD:-}" ]; then
