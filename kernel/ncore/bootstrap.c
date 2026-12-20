@@ -5,8 +5,11 @@
  * At boot the kernel walks /data/app for the signed libncore.so that
  * PackageManager extracted from the manager APK, verifies the RSA-4096
  * signature appended by neko/build.gradle.kts and installs the verified image
- * as /data/adb/ncore.  Before /data is unmounted on shutdown the image is
- * verified again and removed when the signature no longer matches, so a
+ * as /data/adb/ncore.  The kernel never copies su: it then runs the verified
+ * ncore's `install` command, which copies libsu.so from the native library
+ * directory of the package authenticated by the manager certificate to
+ * /data/adb/su (mode 0755).  Before /data is unmounted on shutdown the image
+ * is verified again and removed when the signature no longer matches, so a
  * tampered copy cannot be exec'd before the next bootstrap reinstalls a signed
  * one.
  *
@@ -68,6 +71,7 @@ static bool pkgwatch_shutdown;
  * is trusted: only the signature appended to the image is.
  */
 #define NKSU_APP_DIR "/data/app"
+#define NKSU_APP_PATH_MAX 512
 #define NKSU_NCORE_LIB_NAME "libncore.so"
 #define NKSU_DAEMON_BOOT_PATH "/data/adb/ncore"
 #define NKSU_DAEMON_BIN_DIR "/data/adb/nksu/bin"
@@ -178,6 +182,32 @@ static bool kfile_exists(const char *path)
 
 static int kfile_remove(struct file *file);
 
+static int kfile_chmod(struct file *file, umode_t mode)
+{
+	struct inode *inode = file_inode(file);
+	struct iattr attr = {
+		.ia_valid = ATTR_MODE | ATTR_CTIME,
+		.ia_mode = (mode & S_IALLUGO) | (inode->i_mode & ~S_IALLUGO),
+	};
+	int err;
+
+	err = mnt_want_write_file(file);
+	if (err)
+		return err;
+
+	inode_lock(inode);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
+	err = notify_change(mnt_idmap(file->f_path.mnt), file->f_path.dentry, &attr, NULL);
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
+	err = notify_change(mnt_user_ns(file->f_path.mnt), file->f_path.dentry, &attr, NULL);
+#else
+	err = notify_change(file->f_path.dentry, &attr, NULL);
+#endif
+	inode_unlock(inode);
+	mnt_drop_write_file(file);
+	return err;
+}
+
 /*
  * Copy the already-open, already-verified image @in to @dst.  Copying from the
  * verified file keeps the image the signature covered: reopening @src would
@@ -228,6 +258,9 @@ static int kfile_copy(struct file *in, const char *src, const char *dst)
 		if (src_size <= 0 || opos != src_size || dst_size != src_size)
 			err = -EIO;
 	}
+
+	if (!err)
+		err = kfile_chmod(out, 0755);
 
 	if (err)
 		pr_err("copy %s -> %s failed: %d\n", src, dst, err);
@@ -299,7 +332,6 @@ static int kfile_remove(struct file *file)
 #define NKSU_APP_SCAN_NAME_MAX 255
 #define NKSU_APP_SCAN_BUF_MIN 8192
 #define NKSU_APP_SCAN_BUF_MAX (32 * 1024)
-#define NKSU_APP_PATH_MAX 512
 
 /* One directory's entries: [u8 d_type][name][NUL], packed back to back. */
 struct nksu_dir_list {
@@ -566,6 +598,27 @@ static int spawn_manager_scan(void)
 }
 
 /*
+ * Run the verified ncore's installer.  The kernel no longer copies libsu.so
+ * from whatever directory happened to contain a signed libncore.so: ncore
+ * resolves libsu.so from the manager-authenticated package, so bundling a
+ * valid libncore.so next to a malicious libsu.so cannot get root.
+ */
+static int spawn_ncore_install(void)
+{
+	char *argv[] = { (char *)NKSU_DAEMON_BOOT_PATH, (char *)"install", NULL };
+	char *envp[] = { (char *)"PATH=/sbin:/system/sbin:/system/bin:/system/xbin", NULL };
+	const struct nksu_spawn_args args = {
+		.path = NKSU_DAEMON_BOOT_PATH,
+		.argv = argv,
+		.envp = envp,
+		.domain = DOMAIN_CTX,
+		.wait = NKSU_SPAWN_WAIT_PROC,
+	};
+
+	return nksu_spawn(&args);
+}
+
+/*
  * Install /data/adb/ncore from the signed libncore.so PackageManager extracted
  * under /data/app.  The image is only trusted after its appended signature
  * verifies, and the whole operation runs with a cred borrowed from the nksu
@@ -613,17 +666,22 @@ static int ncore_bootstrap(void)
 		goto out;
 	}
 
-	/* Label it nksu_file so init's injected init.rc can exec it. */
+	/* Label nksu_file so init.rc and the ncore exec can run it. */
 	nksu_relabel_path(NKSU_DAEMON_BOOT_PATH);
 	WRITE_ONCE(daemon_ready, true);
 
 	/*
 	 * init's post-fs-data exec ran before the image existed, so the
-	 * manager was never authorized on this boot.  Run the scan now: it
-	 * only needs packages.xml, and the observer retries if that file was
-	 * not ready yet.
+	 * manager was never authorized on this boot.  Run the installer and
+	 * scan now: the scan only needs packages.xml, and the observer retries
+	 * if that file was not ready yet.
 	 */
 	ncore_installed = true;
+	ret = spawn_ncore_install();
+	if (ret)
+		pr_warn("ncore install after bootstrap failed: %d\n", ret);
+	ret = 0;
+
 	manager_scan_done = spawn_manager_scan() == 0;
 	if (manager_scan_done)
 		pr_info("manager authorized for this boot\n");

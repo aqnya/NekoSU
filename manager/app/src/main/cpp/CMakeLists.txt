@@ -5,3 +5,4 @@ project(nekosu CXX)
 
 add_subdirectory(init)
 add_subdirectory(jni)
+add_subdirectory(su)

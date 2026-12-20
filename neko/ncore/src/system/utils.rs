@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use crate::{assets, defs, selinux::restorecon};
+use crate::{assets, defs, manager, selinux::restorecon};
 use anyhow::{Context, Error, Result, bail};
 use rustix::process::setpgid;
 use rustix::{
@@ -203,6 +203,58 @@ fn link_ncore_to_bin() -> Result<()> {
     Ok(())
 }
 
+/*
+ * Resolve libsu.so from the native library directory of the package whose
+ * signing certificate matches the pinned manager hash.  Kernel bootstrap and
+ * manager-triggered installs both run this code; the source is never taken
+ * from whatever directory happened to contain a signed libncore.so.
+ */
+fn manager_su_source() -> Result<PathBuf> {
+    let cert_hash = manager::cli::resolve_cert_hash(String::new())
+        .context("cannot resolve manager certificate hash")?;
+    let cert_hash = manager::parse_cert_hash(&cert_hash)?;
+    let packages_xml = Path::new(manager::PACKAGES_XML_PATH);
+    let pkg = manager::verify_package_signature(packages_xml, &cert_hash)
+        .with_context(|| format!("cannot verify manager package in {}", packages_xml.display()))?;
+    if pkg.native_lib_path.is_empty() {
+        bail!("manager package {} has no native library path", pkg.name);
+    }
+
+    let source = PathBuf::from(&pkg.native_lib_path).join("libsu.so");
+    if !source.is_file() {
+        bail!("standalone C++ su payload is missing: {}", source.display());
+    }
+    Ok(source)
+}
+
+fn install_su_binary() -> Result<()> {
+    let source = manager_su_source()?;
+    let target = Path::new(defs::SU_PATH);
+    ensure_dir_exists(target.parent().ok_or_else(|| anyhow::anyhow!("su path has no parent"))?)?;
+
+    let temporary = target.with_extension("tmp");
+    if let Err(error) = std::fs::copy(&source, &temporary) {
+        let _ = remove_file(&temporary);
+        return Err(Error::from(error))
+            .with_context(|| format!("copy {} to {}", source.display(), temporary.display()));
+    }
+    if let Err(error) = std::fs::set_permissions(&temporary, Permissions::from_mode(0o755)) {
+        let _ = remove_file(&temporary);
+        return Err(error).with_context(|| format!("chmod {}", temporary.display()));
+    }
+    if let Err(error) = std::fs::rename(&temporary, target) {
+        let _ = remove_file(&temporary);
+        return Err(error).with_context(|| format!("install {}", target.display()));
+    }
+    if let Err(error) = restorecon::lsetfilecon(defs::SU_PATH, restorecon::KSU_CON)
+        .with_context(|| format!("label {}", target.display()))
+    {
+        let _ = remove_file(target);
+        return Err(error);
+    }
+    Ok(())
+}
+
 pub fn install() -> Result<()> {
     ensure_dir_exists(defs::ADB_DIR)?;
     let _ = std::fs::remove_file(defs::DAEMON_PATH);
@@ -213,8 +265,9 @@ pub fn install() -> Result<()> {
         defs::DAEMON_PATH,
     )?;
     restorecon::lsetfilecon(defs::DAEMON_PATH, restorecon::KSU_CON)?;
-    // install binary assets
+    // Install runtime assets and the standalone C++ su payload from the verified manager package.
     assets::ensure_binaries(false).with_context(|| "Failed to extract assets")?;
+    install_su_binary()?;
 
     link_ncore_to_bin()?;
 
