@@ -20,6 +20,7 @@ cc_binary(
     linkopts = [
         "-llog",
         "-Wl,--exclude-libs,ALL",
+        "-Wl,-s",
     ],
     linkshared = True,
     visibility = ["//visibility:public"],
@@ -45,6 +46,10 @@ cc_binary(
         "-fno-rtti",
     ],
     includes = ["init/include"],
+    linkopts = [
+        "-static",
+        "-Wl,-s",
+    ],
     visibility = ["//visibility:public"],
 )
 
@@ -62,6 +67,9 @@ cc_binary(
         "-Werror",
         "-fPIE",
     ],
-    linkopts = ["-llog"],
+    linkopts = [
+        "-llog",
+        "-Wl,-s",
+    ],
     visibility = ["//visibility:public"],
 )
