@@ -1,6 +1,20 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load(":rust_build.bzl", "neko_rust_bundle")
+
+cc_library(
+    name = "neko_headers",
+    hdrs = [
+        "boot/include/boot.h",
+        "store/include/nksu_store.h",
+    ],
+    includes = [
+        "boot/include",
+        "store/include",
+    ],
+    visibility = ["//visibility:public"],
+)
 
 neko_rust_bundle(
     name = "rust_bundle",

@@ -54,15 +54,4 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-cc_library(
-    name = "neko_headers",
-    hdrs = [
-        "neko/boot/include/boot.h",
-        "neko/store/include/nksu_store.h",
-    ],
-    includes = [
-        "neko/boot/include",
-        "neko/store/include",
-    ],
-    visibility = ["//visibility:public"],
-)
+
