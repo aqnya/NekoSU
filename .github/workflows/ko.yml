@@ -36,6 +36,8 @@ jobs:
           - android15-6.6
           - android16-6.12
     env:
+      BAZEL_VERSION: 9.3.3
+      BAZEL_SHA256: 24f30faa845410547a4fdeaa8d083e2eb9e95438b996ca76a0102ff8ef171334
       DDK_RELEASE: "20260828"
       NKSU_DEBUG: ${{ inputs.debug }}
       KMI: ${{ matrix.kmi }}
@@ -50,7 +52,7 @@ jobs:
       # Everything the build reads: kernel/UAPI sources and this workflow.
       run: echo "hash=${SOURCE_HASH}" >> "${GITHUB_OUTPUT}"
       env:
-        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml') }}
+        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'manager/tools/**') }}
 
     # The whole matrix rebuilds only when kernel/UAPI sources or this workflow
     # change.  Each KMI caches its own module so app-only commits still skip
@@ -73,6 +75,18 @@ jobs:
         restore-keys: |
           ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-
 
+    - name: Install Bazel
+      if: steps.ko-cache.outputs.cache-hit != 'true'
+      run: |
+        set -euo pipefail
+        test "$(cat .bazelversion)" = "$BAZEL_VERSION"
+        mkdir -p "$RUNNER_TEMP/bazel"
+        curl -fSL --retry 3 -o "$RUNNER_TEMP/bazel/bazel" \
+          "https://releases.bazel.build/${BAZEL_VERSION}/release/bazel-${BAZEL_VERSION}-linux-x86_64"
+        echo "${BAZEL_SHA256}  $RUNNER_TEMP/bazel/bazel" | sha256sum -c -
+        chmod +x "$RUNNER_TEMP/bazel/bazel"
+        "$RUNNER_TEMP/bazel/bazel" --version
+
     - name: Build nksu.ko in Docker
       if: steps.ko-cache.outputs.cache-hit != 'true'
       run: |
@@ -92,9 +106,13 @@ jobs:
           --platform linux/amd64 \
           --volume "${GITHUB_WORKSPACE}:/work" \
           --volume "${GITHUB_WORKSPACE}/.ccache:/ccache" \
+          --volume "${RUNNER_TEMP}/bazel:/opt/bazel:ro" \
           --workdir /work \
           --env "KMI=${KMI}" \
           --env "NKSU_DEBUG_FLAG=${debug_flag}" \
+          --env "CC=ccache clang" \
+          --env "HOSTCC=ccache clang" \
+          --env "HOSTCXX=ccache clang++" \
           --env "CCACHE_DIR=/ccache" \
           --env "CCACHE_MAXSIZE=512M" \
           --env "CCACHE_BASEDIR=/work" \
@@ -104,16 +122,12 @@ jobs:
           bash -c '
             set -euo pipefail
             git config --global --add safe.directory "*"
+            export PATH="/opt/bazel:$PATH"
 
-            make -C kernel \
-              CONFIG_NKSU=m \
-              CONFIG_NKSU_DEBUG="${NKSU_DEBUG_FLAG}" \
-              CC="ccache clang" \
-              HOSTCC="ccache clang" \
-              HOSTCXX="ccache clang++"
+            bazel --output_user_root=/tmp/bazel build //kernel:nksu
 
-            llvm-strip -d kernel/nksu.ko
-            cp kernel/nksu.ko "/work/out/${KMI}_nksu.ko"
+            llvm-strip -d bazel-bin/kernel/nksu.ko
+            cp bazel-bin/kernel/nksu.ko "/work/out/${KMI}_nksu.ko"
 
             ccache -s || true
             # The cache is uploaded by a later, non-root step.

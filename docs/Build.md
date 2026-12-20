@@ -2,18 +2,49 @@
 
 ### Manager
 
+The manager is built with Bazel (Bzlmod). The Bazel workspace root is the
+repository root, and the manager targets live under `//manager/app`.
+
 ```sh
-cd manager
-./gradlew assembleRelease
+bazel build //manager/app:nekosu
 ```
 
-The wrapper must run from `manager/`; it is the Gradle root.
+The production target enables R8 and resource shrinking; CI builds it in the
+optimized configuration:
+
+```sh
+bazel build -c opt //manager/app:nekosu_release
+```
+
+The APKs are written to `bazel-bin/manager/app/` (`nekosu.apk`,
+`nekosu_release.apk`, and the corresponding `_unsigned.apk` outputs). Bazel
+debug-signs the `.apk` files with `signing/debug.keystore`; CI signs the
+unsigned release APK with the release keystore when it is available.
+
+Version metadata comes from `.bazelrc`'s workspace status command
+(`manager/tools/workspace_status.sh`), matching the previous Gradle contract:
+
+| Environment variable | Meaning |
+| --- | --- |
+| `VERSION_CHANNEL` | `canary` (default), `beta`, or `release` |
+| `VERSION_NAME` | Optional explicit `versionName` (used for release tags) |
+| `MANAGER_ID` | Optional application ID override (default `me.aqnya.nekosu`) |
+
+The manifest template is stamped by `//manager/app:generated_manifest` with
+the resulting `versionCode`, `versionName` and application ID. The Kotlin
+namespace (`me.aqnya.nekosu` for `R` and source imports) stays fixed so the
+manager can still be authenticated by signing certificate and shared UID.
 
 The Rust userspace binaries (`libncore.so`, `libboot.so`, `libjni.so`,
 `libstore.so`) are built by the standalone [neko.yml](../.github/workflows/neko.yml)
 workflow for `aarch64-linux-android` / `arm64-v8a`. CI stages those `.so`
-artifacts into `manager/app/src/main/jniLibs/arm64-v8a` before Gradle runs.
-The standalone C++ su executable (`libsu.so`) is built by the app's CMake step.
+artifacts into `manager/app/src/main/jniLibs/arm64-v8a` before Bazel runs.
+Bazel builds the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`) and
+the standalone `su` executable (`libsu.so`) with the Android NDK toolchain via
+`rules_android_ndk`, then packages all native libraries from `jniLibs` and the
+C++ targets. `libneko.so` links against the staged `libstore.so` and
+`libboot.so` and records them as `DT_NEEDED`, so both must be present.
+
 The kernel's boot-time ncore bootstrap only installs the verified
 `libncore.so` as `/data/adb/ncore`, then runs `ncore install` to copy
 `libsu.so` from the native library directory of the package authenticated by
@@ -22,26 +53,30 @@ bootstrap installer runs the same ncore `install` command; the kernel
 redirects `/system/bin/su` directly there.
 
 For a local build, download the `neko-arm64` artifact from a neko.yml run (or
-run that workflow manually). Place all four `.so` files in
-`manager/app/src/main/jniLibs/arm64-v8a`. Then:
+run that workflow manually). Place `libncore.so`, `libboot.so` and `libstore.so`
+in `manager/app/src/main/jniLibs/arm64-v8a`. Then run Bazel from the repository
+root as shown above. The build requires:
 
-```sh
-cd manager
-./gradlew assembleRelease
-```
+- Bazel 9.3.3 (pinned in `.bazelversion`),
+- Android SDK with platform 37 installed (`ANDROID_HOME`),
+- Android NDK r29 (`ANDROID_NDK_HOME`).
 
-Gradle no longer builds an AAR or invokes cargo; the app's CMake step builds
-`libneko.so`, `libinit.so` and `libsu.so` and links the staged `libstore.so`.
-`libjni.so`
-records a `DT_NEEDED` entry for `libboot.so`, so both must be staged together
-in `jniLibs/arm64-v8a`. The Android linker, NDK and CMake must be available as
-usual.
+CI also stages the kernel modules into `manager/app/src/main/assets/ko/`; when
+present they are packaged into `assets/ko/` for the init_boot installer.
 
 ### Kernel module
 
+The LKM is built through the same Bazel workspace. `//kernel:nksu` is a thin
+wrapper around Linux Kbuild because each KMI needs its matching kernel headers,
+modpost and vermagic; Bazel still provides the unified build entry point.
+
 ```sh
-make -C kernel
+KDIR=/path/to/prepared/kernel/tree bazel build //kernel:nksu
 ```
 
-`KDIR` must point at a prepared kernel tree. CI builds the full KMI matrix with
-prebuilt DDK images; see [.github/workflows/ko.yml](../.github/workflows/ko.yml).
+The module is written to `bazel-bin/kernel/nksu.ko`. Set `NKSU_DEBUG_FLAG=n`
+to build without debug mode. `KDIR` and the compiler environment (`CC`,
+`HOSTCC`, `HOSTCXX`) are forwarded to Kbuild through `.bazelrc`.
+
+CI builds the full KMI matrix with prebuilt DDK images and the same Bazel
+target; see [.github/workflows/ko.yml](../.github/workflows/ko.yml).

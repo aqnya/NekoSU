@@ -1111,10 +1111,6 @@ int ncore_shutdown_init(void)
 {
 	int ret;
 
-	/*
-	 * init (the only caller that matters) is 64-bit, so the compat syscall
-	 * table is deliberately not hooked.
-	 */
 #ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 	ret = syscall_slot_hook(__NR_umount2, nksu_sys_umount2, &nksu_orig_umount2_sys,
 				"nksu_umount2_check");

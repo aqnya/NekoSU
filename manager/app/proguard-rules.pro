@@ -12,6 +12,10 @@
 -dontwarn org.jetbrains.annotations.**
 -dontwarn javax.annotation.**
 
+# mochi-compose 的 R 类会同时出现在最终资源 jar 和作为 neverlink 依赖传入的
+# AAR 资源 jar 中，R8 会报告重复类；实际类已由最终资源 jar 提供。
+-dontwarn ui.feice.mochi.R**
+
 -keep class me.aqnya.nekosu.neko.NekoNative { *; }
 
 # init_boot 安装器走 libjni.so（neko/jni），符号名固定为

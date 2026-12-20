@@ -44,8 +44,8 @@ The lowest requests Android 12+ (`minSdk 31`) and `arm64-v8a` abi support.
 
 NekoSU's userspace runtime is ported from [KernelSU](https://github.com/tiann/KernelSU)
 (GPL-3.0-or-later). Boot image parsing uses the pinned `bootparse` dependency.
-Third-party components under `neko/third_party/` and the generated Gradle
-wrapper keep their original licenses.
+Third-party components under `neko/third_party/` and
+`manager/app/src/main/cpp/third_party/` keep their original licenses.
 
 ## License
 

@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+cc_binary(
+    name = "neko",
+    srcs = [
+        "jni/logging.hpp",
+        "jni/neko_jni.cpp",
+    ],
+    copts = [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Wno-unused-parameter",
+        "-fvisibility=hidden",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
+    linkopts = [
+        "-llog",
+        "-Wl,--exclude-libs,ALL",
+    ],
+    linkshared = True,
+    visibility = ["//visibility:public"],
+    deps = [
+        "//:neko_headers",
+        "//:uapi_headers",
+        "//manager/app:libboot_prebuilt",
+        "//manager/app:libstore_prebuilt",
+        "//manager/app/src/main/cpp/third_party:nativehelper",
+    ],
+)
+
+cc_binary(
+    name = "libinit.so",
+    srcs = glob([
+        "init/include/*.h",
+        "init/include/*.hpp",
+        "init/src/*.cpp",
+    ]),
+    copts = [
+        "-std=c++17",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
+    includes = ["init/include"],
+    visibility = ["//visibility:public"],
+)
+
+cc_binary(
+    name = "libsu.so",
+    srcs = [
+        "su/src/main.cpp",
+        "su/src/pty.cpp",
+        "su/src/pty.h",
+    ],
+    copts = [
+        "-std=c++17",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fPIE",
+    ],
+    linkopts = ["-llog"],
+    visibility = ["//visibility:public"],
+)

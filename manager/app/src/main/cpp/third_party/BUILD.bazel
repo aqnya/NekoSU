@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+cc_library(
+    name = "nativehelper",
+    hdrs = glob(["nativehelper/*.h"]),
+    includes = ["."],
+    visibility = ["//visibility:public"],
+)

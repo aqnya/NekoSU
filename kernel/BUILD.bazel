@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+load(":kernel_module.bzl", "nksu_kernel_module")
+
+nksu_kernel_module(
+    name = "nksu",
+    srcs = glob(
+        [
+            "**/*.c",
+            "**/*.h",
+            "Kbuild",
+            "Kconfig",
+            "Makefile",
+        ],
+        exclude = [
+            "BUILD.bazel",
+            "*.bzl",
+        ],
+    ) + ["//:uapi_kernel_headers"],
+    visibility = ["//visibility:public"],
+)

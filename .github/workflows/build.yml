@@ -26,6 +26,10 @@ on:
       - ".github/workflows/build.yml"
       - ".github/workflows/ko.yml"
       - ".github/workflows/neko.yml"
+      - ".bazelrc"
+      - ".bazelversion"
+      - "MODULE.bazel"
+      - "BUILD.bazel"
       - "manager/**"
       - "signing/**"
       - "kernel/**"
@@ -37,6 +41,10 @@ on:
       - ".github/workflows/build.yml"
       - ".github/workflows/ko.yml"
       - ".github/workflows/neko.yml"
+      - ".bazelrc"
+      - ".bazelversion"
+      - "MODULE.bazel"
+      - "BUILD.bazel"
       - "manager/**"
       - "signing/**"
       - "kernel/**"
@@ -126,7 +134,7 @@ jobs:
         PY
 
   # Rust userspace artifacts are built in their own workflow; build.yml stages
-  # the downloaded .so files into the app's jniLibs before Gradle runs.
+  # the downloaded .so files into the app's jniLibs before Bazel runs.
   neko:
     uses: ./.github/workflows/neko.yml
     secrets: inherit
@@ -135,6 +143,8 @@ jobs:
     needs: [ko, neko]
     runs-on: ubuntu-latest
     env:
+      BAZEL_VERSION: 9.3.3
+      BAZEL_SHA256: 24f30faa845410547a4fdeaa8d083e2eb9e95438b996ca76a0102ff8ef171334
       NDK_VERSION: r29
       ANDROID_NDK_API_LEVEL: "28"
       ANDROID_NDK_HOME: ${{ github.workspace }}/android-ndk
@@ -182,6 +192,7 @@ jobs:
         cp neko-prebuilt/*.so "$jni"/
         test -f "$jni/libncore.so"
         test -f "$jni/libstore.so"
+        test -f "$jni/libboot.so"
         ls -lh "$jni"
 
     - name: Set up JDK 25
@@ -189,10 +200,67 @@ jobs:
       with:
         java-version: '25'
         distribution: 'temurin'
-      # The Gradle User Home cache belongs to setup-gradle below.  Caching it
-      # here as well uploaded the same directories under a second key.
-    - name: Set up Gradle
-      uses: gradle/actions/setup-gradle@v6
+
+    - name: Install Bazel
+      run: |
+        set -euo pipefail
+        test "$(cat .bazelversion)" = "$BAZEL_VERSION"
+        mkdir -p "$RUNNER_TEMP/bazel"
+        curl -fSL --retry 3 -o "$RUNNER_TEMP/bazel/bazel" \
+          "https://releases.bazel.build/${BAZEL_VERSION}/release/bazel-${BAZEL_VERSION}-linux-x86_64"
+        echo "${BAZEL_SHA256}  $RUNNER_TEMP/bazel/bazel" | sha256sum -c -
+        chmod +x "$RUNNER_TEMP/bazel/bazel"
+        echo "$RUNNER_TEMP/bazel" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/bazel/bazel" --version
+
+    - name: Ensure Android SDK packages
+      run: |
+        set -euo pipefail
+        sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+        if [ -z "$sdk" ]; then
+          echo "::error::ANDROID_HOME or ANDROID_SDK_ROOT is not set" >&2
+          exit 1
+        fi
+        echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+
+        need_build_tools=true
+        if [ -d "$sdk/build-tools/37.0.0" ]; then
+          need_build_tools=false
+        fi
+        need_platform=true
+        if ls -d "$sdk/platforms"/android-37* >/dev/null 2>&1; then
+          need_platform=false
+        fi
+        if [ "$need_build_tools" = true ] || [ "$need_platform" = true ]; then
+          sdkmanager="$(find "$sdk/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1 || true)"
+          if [ -z "$sdkmanager" ]; then
+            echo "::error::sdkmanager not found under $sdk/cmdline-tools" >&2
+            exit 1
+          fi
+          yes | "$sdkmanager" --licenses >/dev/null 2>&1 || true
+          if [ "$need_build_tools" = true ]; then
+            "$sdkmanager" "build-tools;37.0.0"
+          fi
+          if [ "$need_platform" = true ]; then
+            for package in platforms\;android-37.1 platforms\;android-37 platforms\;android-37.2; do
+              if "$sdkmanager" "$package"; then
+                break
+              fi
+            done
+          fi
+        fi
+        if ! ls -d "$sdk/platforms"/android-37* >/dev/null 2>&1; then
+          echo "::error::Android platform 37 is not installed in $sdk/platforms" >&2
+          exit 1
+        fi
+        ls -1 "$sdk/platforms" "$sdk/build-tools"
+
+    - name: Cache Bazel
+      uses: actions/cache@v6
+      with:
+        path: ~/.cache/bazel
+        key: bazel-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ hashFiles('.bazelversion', 'MODULE.bazel', '.bazelrc', 'manager/**/BUILD.bazel', 'manager/tools/**') }}
 
     - name: Cache Android NDK
       id: ndk-cache
@@ -318,38 +386,81 @@ jobs:
 
     - name: Build manager APK
       env:
-        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        SIGNING_PASSWORD: ${{secrets.SIGNING_PASSWORD}}
         VERSION_CHANNEL: ${{ steps.version.outputs.channel }}
         VERSION_NAME: ${{ steps.version.outputs.version_name }}
-      # manager/ is the Gradle root, so the wrapper runs from there.
-      working-directory: manager
       run: |
         set -euo pipefail
-        args=(-PversionChannel="$VERSION_CHANNEL")
-        if [ -n "$VERSION_NAME" ]; then
-          args+=("-PversionNameOverride=$VERSION_NAME")
-        fi
-        if [ "$VERSION_CHANNEL" != "canary" ]; then
-          args+=("-PrequireReleaseSigning=true")
-        fi
+        sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+        args=(
+          "-c" "opt"
+          "--repo_env=ANDROID_HOME=$sdk"
+          "--repo_env=ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          "//manager/app:nekosu_release"
+        )
         set +e
-        ./gradlew :app:assembleRelease --no-daemon "${args[@]}" 2>&1 | tee /tmp/gradle-build.log
+        bazel build "${args[@]}" 2>&1 | tee /tmp/bazel-build.log
         status=${PIPESTATUS[0]}
         set -e
         if [ "$status" -ne 0 ]; then
-          # Surface compiler/CMake errors as check-run annotations; the raw log
+          # Surface compiler/R8 errors as check-run annotations; the raw log
           # is not downloadable without repository admin rights.
-          grep -E '^e: |^C/C\+\+: .*(Error|error)|^> Task .* FAILED|^FAILURE:' /tmp/gradle-build.log \
+          grep -E '^(ERROR|WARNING): |error:' /tmp/bazel-build.log \
             | head -60 \
             | while IFS= read -r line; do
-                echo "::error title=Gradle::$line"
+                echo "::error title=Bazel::$line"
                 echo "$line"
               done
         fi
         exit "$status"
+
+    - name: Sign release APK
+      env:
+        VERSION_CHANNEL: ${{ steps.version.outputs.channel }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: |
+        set -euo pipefail
+        out="manager/app/build/outputs/apk/release"
+        mkdir -p "$out"
+        rm -f "$out"/*.apk
+
+        unsigned="bazel-bin/manager/app/nekosu_release_unsigned.apk"
+        test -f "$unsigned"
+
+        has_release_signing=false
+        if [ -f signing/release.keystore ] \
+          && [ -n "${KEYSTORE_PASSWORD:-}" ] \
+          && [ -n "${KEY_ALIAS:-}" ] \
+          && [ -n "${KEY_PASSWORD:-}" ]; then
+          has_release_signing=true
+        fi
+        if [ "$VERSION_CHANNEL" != "canary" ] && [ "$has_release_signing" != true ]; then
+          echo "::error::release signing material is required for the $VERSION_CHANNEL channel"
+          exit 1
+        fi
+
+        sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+        apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n1)"
+        zipalign="$(dirname "$apksigner")/zipalign"
+        aligned="$RUNNER_TEMP/nekosu-release-aligned.apk"
+        "$zipalign" -f -p 4 "$unsigned" "$aligned"
+
+        if [ "$has_release_signing" = true ]; then
+          "$apksigner" sign \
+            --ks signing/release.keystore \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out "$out/nekosu-release.apk" \
+            "$aligned"
+          "$apksigner" verify "$out/nekosu-release.apk"
+          echo "signed $out/nekosu-release.apk"
+        else
+          cp "$aligned" "$out/nekosu-release-unsigned.apk"
+          echo "release keystore unavailable; copied unsigned APK"
+        fi
+        ls -lh "$out"
 
     - name: Upload Release Artifact
       uses: actions/upload-artifact@v7
