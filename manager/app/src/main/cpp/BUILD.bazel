@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load(":init_link.bzl", "static_android_binary")
 
 cc_binary(
     name = "neko",
@@ -33,7 +34,7 @@ cc_binary(
     ],
 )
 
-cc_binary(
+static_android_binary(
     name = "libinit.so",
     srcs = glob([
         "init/include/*.h",
