@@ -22,7 +22,6 @@ logcat.log
 
 # Rust host check artifacts
 neko/target/
-Cargo.lock
 
 # Out-of-tree kernel module build artifacts
 kernel/*.o
