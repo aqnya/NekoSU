@@ -69,7 +69,6 @@ cc_binary(
         "-fPIE",
     ],
     linkopts = [
-        "-llog",
         "-Wl,-s",
     ],
     visibility = ["//visibility:public"],
