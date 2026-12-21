@@ -182,7 +182,7 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-serialization-core:1.7.3",
         "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3",
         "org.jetbrains.skiko:skiko:0.9.37.4",
-        "org.jspecify:jspecify:1.0.0",
+        "org.jspecify:jspecify:1.0.1",
     ],
     known_contributing_modules = ["protobuf"],
     repositories = [
