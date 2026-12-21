@@ -25,6 +25,13 @@ jobs:
   build-ko:
     name: ${{ matrix.kmi }}
     runs-on: ubuntu-latest
+    container:
+      # DDK images are built and published from git@github.com:nksu-crew/ddk.git.
+      image: ghcr.io/nksu-crew/ddk:${{ matrix.kmi }}-20261221
+      options: --privileged
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +48,16 @@ jobs:
       BAZEL_SHA256: 24f30faa845410547a4fdeaa8d083e2eb9e95438b996ca76a0102ff8ef171334
       DDK_RELEASE: "20261221"
       NKSU_DEBUG: ${{ inputs.debug }}
+      NKSU_DEBUG_FLAG: ${{ inputs.debug && 'y' || 'n' }}
       KMI: ${{ matrix.kmi }}
+      CC: "ccache clang"
+      HOSTCC: "ccache clang"
+      HOSTCXX: "ccache clang++"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: "512M"
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_UMASK: "022"
     outputs:
       source_hash: ${{ steps.sources.outputs.hash }}
 
@@ -81,66 +97,28 @@ jobs:
       run: |
         set -euo pipefail
         test "$(cat .bazelversion)" = "$BAZEL_VERSION"
-        mkdir -p "$RUNNER_TEMP/bazel"
-        curl -fSL --retry 3 -o "$RUNNER_TEMP/bazel/bazel" \
+        curl -fSL --retry 3 -o /usr/local/bin/bazel \
           "https://releases.bazel.build/${BAZEL_VERSION}/release/bazel-${BAZEL_VERSION}-linux-x86_64"
-        echo "${BAZEL_SHA256}  $RUNNER_TEMP/bazel/bazel" | sha256sum -c -
-        chmod +x "$RUNNER_TEMP/bazel/bazel"
-        "$RUNNER_TEMP/bazel/bazel" --version
+        echo "${BAZEL_SHA256}  /usr/local/bin/bazel" | sha256sum -c -
+        chmod +x /usr/local/bin/bazel
+        bazel --version
 
-    - name: Login to GitHub Container Registry
-      if: steps.ko-cache.outputs.cache-hit != 'true'
-      run: |
-        set -euo pipefail
-        echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-
-    - name: Build nksu.ko in Docker
+    - name: Build ${{ matrix.kmi }} module
       if: steps.ko-cache.outputs.cache-hit != 'true'
       run: |
         set -euo pipefail
 
         mkdir -p out .ccache
+        git config --global --add safe.directory "*"
 
-        debug_flag="n"
-        if [ "$NKSU_DEBUG" = "true" ]; then
-          debug_flag="y"
-        fi
+        bazel --output_user_root=/tmp/bazel build //kernel:nksu
 
-        # DDK images are built and published from git@github.com:nksu-crew/ddk.git.
-        image="ghcr.io/nksu-crew/ddk:${KMI}-${DDK_RELEASE}"
-        echo "image: $image"
+        llvm-strip -d bazel-bin/kernel/nksu.ko
+        cp bazel-bin/kernel/nksu.ko "out/${KMI}_nksu.ko"
 
-        docker run --rm \
-          --platform linux/amd64 \
-          --volume "${GITHUB_WORKSPACE}:/work" \
-          --volume "${GITHUB_WORKSPACE}/.ccache:/ccache" \
-          --volume "${RUNNER_TEMP}/bazel:/opt/bazel:ro" \
-          --workdir /work \
-          --env "KMI=${KMI}" \
-          --env "NKSU_DEBUG_FLAG=${debug_flag}" \
-          --env "CC=ccache clang" \
-          --env "HOSTCC=ccache clang" \
-          --env "HOSTCXX=ccache clang++" \
-          --env "CCACHE_DIR=/ccache" \
-          --env "CCACHE_MAXSIZE=512M" \
-          --env "CCACHE_BASEDIR=/work" \
-          --env "CCACHE_NOHASHDIR=true" \
-          --env "CCACHE_UMASK=022" \
-          "$image" \
-          bash -c '
-            set -euo pipefail
-            git config --global --add safe.directory "*"
-            export PATH="/opt/bazel:$PATH"
-
-            bazel --output_user_root=/tmp/bazel build //kernel:nksu
-
-            llvm-strip -d bazel-bin/kernel/nksu.ko
-            cp bazel-bin/kernel/nksu.ko "/work/out/${KMI}_nksu.ko"
-
-            ccache -s || true
-            # The cache is uploaded by a later, non-root step.
-            chmod -R a+rX /ccache
-          '
+        ccache -s || true
+        # The cache is uploaded by a later, non-root step.
+        chmod -R a+rX .ccache
 
         ls -lh "out/${KMI}_nksu.ko"
 
