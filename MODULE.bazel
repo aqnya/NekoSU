@@ -165,12 +165,15 @@ maven.install(
         "org.jetbrains.compose.runtime:runtime:1.10.1",
         "org.jetbrains.compose.runtime:runtime-saveable:1.10.1",
         "org.jetbrains.compose.ui:ui:1.10.1",
+        "org.jetbrains.compose.ui:ui-backhandler:1.10.1",
         "org.jetbrains.compose.ui:ui-geometry:1.10.1",
         "org.jetbrains.compose.ui:ui-graphics:1.10.1",
         "org.jetbrains.compose.ui:ui-text:1.10.1",
+        "org.jetbrains.compose.ui:ui-uikit:1.10.1",
         "org.jetbrains.compose.ui:ui-unit:1.10.1",
         "org.jetbrains.compose.ui:ui-util:1.10.1",
         "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0",
+        "org.jetbrains.kotlinx:atomicfu:0.28.0",
         "org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2",
         "org.jetbrains.kotlinx:kotlinx-collections-immutable-jvm:0.5.2",
         "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0",
@@ -178,6 +181,7 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0",
         "org.jetbrains.kotlinx:kotlinx-serialization-core:1.7.3",
         "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.7.3",
+        "org.jetbrains.skiko:skiko:0.9.37.4",
         "org.jspecify:jspecify:1.0.0",
     ],
     known_contributing_modules = ["protobuf"],
@@ -188,6 +192,53 @@ maven.install(
     use_starlark_android_rules = True,
     version_conflict_policy = "pinned",
 )
+
+# Kotlin Multiplatform metadata artifacts contain source-set directories with
+# .knm files but no JVM classes.  Keep them on the compile/dependency graph, but
+# mark them neverlink so those metadata directories are not packaged as APK
+# resources (and the real -android/-jvm artifacts supply the runtime classes).
+[
+    maven.amend_artifact(
+        coordinates = coordinates,
+        neverlink = "true",
+    )
+    for coordinates in [
+        "androidx.annotation:annotation",
+        "androidx.collection:collection",
+        "androidx.compose.runtime:runtime-annotation",
+        "androidx.lifecycle:lifecycle-common",
+        "androidx.window:window-core",
+        "com.materialkolor:material-color-utilities",
+        "dev.drewhamilton.poko:poko-annotations",
+        "io.github.feice11:mochi-compose",
+        "io.github.feice11:mochi-icons",
+        "io.github.kyant0:shapes",
+        "org.jetbrains.androidx.lifecycle:lifecycle-common",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate",
+        "org.jetbrains.androidx.savedstate:savedstate",
+        "org.jetbrains.androidx.savedstate:savedstate-compose",
+        "org.jetbrains.compose.annotation-internal:annotation",
+        "org.jetbrains.compose.collection-internal:collection",
+        "org.jetbrains.compose.runtime:runtime",
+        "org.jetbrains.compose.runtime:runtime-saveable",
+        "org.jetbrains.compose.ui:ui",
+        "org.jetbrains.compose.ui:ui-backhandler",
+        "org.jetbrains.compose.ui:ui-geometry",
+        "org.jetbrains.compose.ui:ui-graphics",
+        "org.jetbrains.compose.ui:ui-text",
+        "org.jetbrains.compose.ui:ui-uikit",
+        "org.jetbrains.compose.ui:ui-unit",
+        "org.jetbrains.compose.ui:ui-util",
+        "org.jetbrains.kotlinx:atomicfu",
+        "org.jetbrains.kotlinx:kotlinx-collections-immutable",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+        "org.jetbrains.kotlinx:kotlinx-serialization-core",
+        "org.jetbrains.skiko:skiko",
+    ]
+]
 
 # rules_android 0.8.3 pins R8 9.3.16, whose bundled kotlin-metadata-jvm only
 # understands Kotlin metadata up to 2.4.0.  Kotlin 2.5.0 emits metadata 2.5.0,
