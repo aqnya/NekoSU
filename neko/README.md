@@ -16,29 +16,29 @@ NekoSU's userspace runtime.
   (`nksu_boot_patch_init_boot` / `nksu_boot_free_string`) declared by
   `boot/include/boot.h` and called from the C++ JNI bridge. Building it as a
   shared object lets the patcher evolve independently of the JNI layer.
-- `store/` — the unified feature store backed by `/data/adb/nksu/profile`. It is
-  an rlib for `ncore` and is also built as `libstore.so`, a standalone C ABI
-  library declared in `store/include/nksu_store.h`. The live UID profile table
-  is owned by the kernel: it writes a snapshot to
-  `/data/adb/nksu/profile.snapshot` on every mutation and restores it once
-  `/data` is ready at boot, so userspace only replays feature toggles. The C
-  ABI exchanges the `nksu_profile_entry` and `nksu_feature_entry` structs; the
-  protobuf encoding remains internal to the Rust path. `neko.yml` builds the
-  cdylib; Bazel links the staged `libstore.so` into `libneko.so`;
-  `store/build.rs` supplies the SONAME so the device linker finds it at
-  runtime.
+- `store/` — the legacy profile/feature store C ABI backed by
+  `/data/adb/nksu/profile`, built as `libstore.so` and declared in
+  `store/include/nksu_store.h`. The live UID profile and feature tables are
+  owned by the kernel: it writes a snapshot to
+  `/data/adb/nksu/profile.snapshot` and `/data/adb/nksu/feature` on every
+  mutation and restores them once `/data` is ready at boot, so userspace no
+  longer replays either table. The C ABI exchanges the `nksu_profile_entry`
+  and `nksu_feature_entry` structs; the protobuf encoding remains internal to
+  the Rust path. `neko.yml` builds the cdylib; Bazel links the staged
+  `libstore.so` into `libneko.so`; `store/build.rs` supplies the SONAME so the
+  device linker finds it at runtime.
 - `bootparse` (Git dependency) — the boot/vendor_boot image library the patcher
   is built on: AOSP headers via bindgen, block extraction with compression
   detection, a newc `cpio` reader/writer and the vendor_boot repacker.
 
 The manager's C++ JNI bridge lives in `manager/app/src/main/cpp/jni/` and is
 built as `libneko.so` by the Bazel target `//manager/app/src/main/cpp:libneko.so`.
-It owns the control-channel ioctl calls, profile/feature persistence through
-`libstore.so`, root file reads and the call into `libboot.so` for init_boot
-patching. Its sources are grouped by responsibility:
+It owns the control-channel ioctl calls, root file reads and the call into
+`libboot.so` for init_boot patching; profile/feature persistence lives in the
+kernel. Its sources are grouped by responsibility:
 
-- `include/` — public headers (`control.hpp`, `store.hpp`, `root_file.hpp`,
-  `boot.hpp`, `jni_util.hpp`, `process.hpp`, `logging.hpp`)
+- `include/` — public headers (`control.hpp`, `root_file.hpp`, `boot.hpp`,
+  `jni_util.hpp`, `process.hpp`, `logging.hpp`)
 - `src/` — implementations and the JNI entry points in `neko_jni.cpp`
 
 `ncore`, `boot` and `store` are built through the root Bazel workspace by

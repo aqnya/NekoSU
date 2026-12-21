@@ -34,4 +34,8 @@ int nksu_feature_set(u32 id, u32 value);
  * number of bytes (NUL-terminated) or a negative errno. */
 int nksu_feature_render(char *buf, size_t size);
 
+/* Read the feature snapshot and apply every entry; values for features not
+ * registered yet are deferred until their registration. */
+int nksu_feature_store_load(void);
+
 #endif /* NKSU_MANAGER_FEATURE_H */

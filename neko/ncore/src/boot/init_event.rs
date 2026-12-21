@@ -5,7 +5,6 @@ use crate::{assets, defs, selinux::restorecon, system::utils};
 use anyhow::{Context, Result};
 use log::{info, warn};
 use std::{path::Path, time::Instant};
-use store;
 
 pub fn on_post_fs_data() -> Result<()> {
     // Let the kernel verify this ncore image and authorize the manager
@@ -149,9 +148,6 @@ pub fn on_boot_completed() {
     crate::preinit::on_boot_completed();
 
     run_stage("boot-completed", ScriptWait::NoWait);
-    if let Err(e) = store::load() {
-        warn!("load store failed: {e}");
-    }
     antibrick::on_boot_completed();
     if let Err(e) = kzcall::report_boot_complete() {
         warn!("report boot complete failed: {e}");

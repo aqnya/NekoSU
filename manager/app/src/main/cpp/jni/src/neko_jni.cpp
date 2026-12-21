@@ -17,13 +17,11 @@
 #include "jni_util.hpp"
 #include "logging.hpp"
 #include "root_file.hpp"
-#include "store.hpp"
 
 using nekosu::jni::cstr_to_string;
 using nekosu::jni::ioc;
 using nekosu::jni::new_string;
 using nekosu::jni::patch_init_boot;
-using nekosu::jni::persist_feature;
 using nekosu::jni::read_root_file;
 
 namespace
@@ -129,12 +127,9 @@ JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeFeatureSet(JNI
 	feat.value = static_cast<__u32>(value);
 
 	const int ret = ioc(IOC_FEATURE_SET, &feat, sizeof(feat));
-	if (ret < 0)
+	if (ret < 0) {
 		LOGE("set feature failed id=%d ret=%d", id, ret);
-
-	if (!persist_feature(id, static_cast<uint64_t>(value))) {
-		LOGE("persist feature failed id=%d", id);
-		return -1;
+		return ret;
 	}
 	return 0;
 }

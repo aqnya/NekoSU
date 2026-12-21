@@ -50,4 +50,3 @@ derive-new = "0.7"
 prop-rs-android = { path = "../third_party/ksu_props/crates/prop-rs-android" }
 uapi = {path = "../uapi"}
 kzcall = {path = "../kzcall"}
-store = { path = "../store" }

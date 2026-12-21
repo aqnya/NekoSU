@@ -1074,7 +1074,6 @@ dependencies = [
  "rustix",
  "serde_json",
  "sha2",
- "store",
  "uapi",
  "which",
  "zip 9.10.0",
