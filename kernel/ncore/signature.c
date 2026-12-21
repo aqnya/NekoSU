@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
- * ncore image signature verification.
+ * ncore/su image signature verification.
  *
- * libncore.so is stripped and then signed by neko/build.gradle.kts:
+ * libncore.so and libsu.so are stripped and then signed by Bazel targets
+ * (//neko:libncore and //manager/app/src/main/cpp:libsu.so):
  *
  *   openssl dgst -sha256 -sign signing_key.pem -out libncore.sig libncore.so
  *   libncore.so || libncore.sig          (512-byte RSA-4096 signature)

@@ -2,6 +2,7 @@
 
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load(":init_link.bzl", "static_android_binary")
+load("//signing:sign.bzl", "nksu_signed_binary")
 
 cc_binary(
     name = "libneko.so",
@@ -56,7 +57,7 @@ static_android_binary(
 )
 
 cc_binary(
-    name = "libsu.so",
+    name = "libsu_unsigned",
     srcs = [
         "su/src/main.cpp",
         "su/src/pty.cpp",
@@ -72,5 +73,11 @@ cc_binary(
     linkopts = [
         "-Wl,-s",
     ],
+)
+
+nksu_signed_binary(
+    name = "libsu.so",
+    src = ":libsu_unsigned",
+    signing_key = "//signing:signing_key",
     visibility = ["//visibility:public"],
 )

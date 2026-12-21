@@ -205,9 +205,9 @@ fn link_ncore_to_bin() -> Result<()> {
 
 /*
  * Resolve libsu.so from the native library directory of the package whose
- * signing certificate matches the pinned manager hash.  Kernel bootstrap and
- * manager-triggered installs both run this code; the source is never taken
- * from whatever directory happened to contain a signed libncore.so.
+ * signing certificate matches the pinned manager hash.  Manager-triggered
+ * installs run this code so app updates refresh su; kernel bootstrap installs
+ * its own verified signed libsu.so copy directly.
  */
 fn manager_su_source() -> Result<PathBuf> {
     let cert_hash = manager::cli::resolve_cert_hash(String::new())

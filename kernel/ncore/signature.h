@@ -6,11 +6,11 @@
 #include <linux/types.h>
 
 /*
- * ncore is built and signed by neko/build.gradle.kts: the last 512 bytes of
- * libncore.so are an RSA-4096/SHA-256 PKCS#1 v1.5 signature over everything
- * before them.  These helpers verify that signature with a public key pinned
- * in the kernel, so only a binary built by the release signing key is ever
- * installed or allowed to grant manager rights.
+ * ncore and su are built and signed by Bazel: the last 512 bytes of
+ * libncore.so / libsu.so are an RSA-4096/SHA-256 PKCS#1 v1.5 signature over
+ * everything before them.  These helpers verify that signature with a public
+ * key pinned in the kernel, so only binaries built by the release signing key
+ * are ever installed or allowed to grant manager rights.
  *
  * The path/file variants fail closed on any read, crypto or signature error.
  * nksu_ncore_verify_caller() verifies the executable of the calling task.

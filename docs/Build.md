@@ -46,12 +46,12 @@ the standalone `su` executable (`libsu.so`) with the Android NDK toolchain via
 C++ targets. `libneko.so` links against the staged `libstore.so` and
 `libboot.so` and records them as `DT_NEEDED`, so both must be present.
 
-The kernel's boot-time ncore bootstrap only installs the verified
-`libncore.so` as `/data/adb/ncore`, then runs `ncore install` to copy
-`libsu.so` from the native library directory of the package authenticated by
-the manager certificate to `/data/adb/su` with mode 0755. The manager's
-bootstrap installer runs the same ncore `install` command; the kernel
-redirects `/system/bin/su` directly there.
+The kernel's boot-time ncore bootstrap walks `/data/app` for the signed
+`libncore.so` and `libsu.so` extracted from the manager APK, verifies both
+signatures and installs them as `/data/adb/ncore` and `/data/adb/su`, then runs
+`ncore install` to finish the runtime setup. The manager's bootstrap installer
+runs the same ncore `install` command for app updates; the kernel redirects
+`/system/bin/su` directly there.
 
 For a local build, build the Rust libraries with Bazel (requires the Android
 NDK `r29`, a Rust toolchain with the `aarch64-linux-android` target and
@@ -63,7 +63,10 @@ ANDROID_NDK_HOME=/path/to/ndk bazel build //neko:libncore //neko:libboot //neko:
 
 Place `libncore.so`, `libboot.so` and `libstore.so` in
 `manager/app/src/main/jniLibs/arm64-v8a`; `libncore.so` must be signed by the
-same key as the kernel's ncore signature. Then run Bazel from the repository
+same key as the kernel's ncore signature. The `//neko:libncore` and
+`//manager/app/src/main/cpp:libsu.so` Bazel targets append the RSA-4096
+signature themselves when `signing/signing_key.pem` and `SIGNING_PASSWORD` are
+available. Then run Bazel from the repository
 root as shown above. The manager build requires:
 
 - Bazel 9.3.3 (pinned in `.bazelversion`),

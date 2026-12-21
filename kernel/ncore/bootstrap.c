@@ -2,13 +2,11 @@
 /*
  * ncore image bootstrap.
  *
- * At boot the kernel walks /data/app for the signed libncore.so that
- * PackageManager extracted from the manager APK, verifies the RSA-4096
- * signature appended by neko/build.gradle.kts and installs the verified image
- * as /data/adb/ncore.  The kernel never copies su: it then runs the verified
- * ncore's `install` command, which copies libsu.so from the native library
- * directory of the package authenticated by the manager certificate to
- * /data/adb/su (mode 0755).
+ * At boot the kernel walks /data/app for the signed libncore.so and libsu.so
+ * that PackageManager extracted from the manager APK, verifies the RSA-4096
+ * signatures appended by the Bazel build and installs the verified images as
+ * /data/adb/ncore and /data/adb/su.  It then runs the verified ncore's
+ * `install` command to extract the runtime assets and link the daemon.
  *
  * fsnotify watches /data/system/packages.xml.  PackageManagerService only
  * writes that file once /data is mounted and the package database is usable,
@@ -112,10 +110,9 @@ static int spawn_manager_scan(void)
 }
 
 /*
- * Run the verified ncore's installer.  The kernel no longer copies libsu.so
- * from whatever directory happened to contain a signed libncore.so: ncore
- * resolves libsu.so from the manager-authenticated package, so bundling a
- * valid libncore.so next to a malicious libsu.so cannot get root.
+ * Run the verified ncore's installer to extract runtime assets, link the
+ * daemon and finish the setup; the kernel bootstrap has already installed the
+ * signed ncore and su images.
  */
 static int spawn_ncore_install(void)
 {
@@ -188,9 +185,10 @@ static int ncore_bootstrap(void)
 		goto out;
 	}
 
-	ret = nksu_app_install_ncore(NKSU_DAEMON_BOOT_PATH);
+	ret = nksu_app_install_ncore(NKSU_DAEMON_BOOT_PATH, NKSU_DAEMON_SU_PATH);
 	if (ret == -ENOENT) {
-		pr_info("no signed %s under %s yet\n", NKSU_NCORE_LIB_NAME, NKSU_APP_DIR);
+		pr_info("no signed %s/%s pair under %s yet\n", NKSU_NCORE_LIB_NAME,
+			NKSU_SU_LIB_NAME, NKSU_APP_DIR);
 		goto out;
 	}
 	if (ret) {
@@ -198,8 +196,9 @@ static int ncore_bootstrap(void)
 		goto out;
 	}
 
-	/* Label nksu_file so init.rc and the ncore exec can run it. */
+	/* Label nksu_file so init.rc and the ncore/su execs can run them. */
 	nksu_relabel_path(NKSU_DAEMON_BOOT_PATH);
+	nksu_relabel_path(NKSU_DAEMON_SU_PATH);
 	WRITE_ONCE(daemon_ready, true);
 
 	/*

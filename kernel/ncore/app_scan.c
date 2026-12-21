@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
  * /data/app walk used by the ncore bootstrap to find PackageManager's
- * extracted libncore.so.  Only the appended signature decides which image is
- * trusted; the path itself is never trusted.
+ * extracted libncore.so and libsu.so.  Only the appended signatures decide
+ * which images are trusted; the path itself is never trusted.
  */
 #include "klog.h"
 #include "guards.h"
@@ -46,12 +46,12 @@
 /*
  * /data/app walk used by the bootstrap.
  *
- * PackageManager extracts libncore.so next to the APK at install time, so it is
- * already present before the manager has ever run.  The layout depends on the
- * Android version (legacy /data/app/<pkg>/lib/<abi>/ and the split
- * /data/app/~~<id>==/<pkg>-<id>==/lib/<abi>/), hence a depth-limited recursive
- * walk that matches the file name wherever it appears.  The signature, not the
- * path, decides which image is trusted.
+ * PackageManager extracts libncore.so and libsu.so next to the APK at install
+ * time, so they are already present before the manager has ever run.  The
+ * layout depends on the Android version (legacy /data/app/<pkg>/lib/<abi>/ and
+ * the split /data/app/~~<id>==/<pkg>-<id>==/lib/<abi>/), hence a depth-limited
+ * recursive walk that matches the file names wherever they appear.  The
+ * signatures, not the path, decide which images are trusted.
  */
 #define NKSU_APP_SCAN_MAX_DEPTH 6
 #define NKSU_APP_SCAN_NAME_MAX 255
@@ -69,6 +69,7 @@ struct nksu_dir_list {
 
 struct nksu_app_scan {
 	char path[NKSU_APP_PATH_MAX];
+	char su_path[NKSU_APP_PATH_MAX];
 	char found[NKSU_APP_PATH_MAX];
 };
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
@@ -169,16 +170,31 @@ static bool kpath_is_dir(const char *path, unsigned int d_type)
 	return true;
 }
 
+static int nksu_app_su_path(struct nksu_app_scan *scan, size_t dir_len)
+{
+	const size_t name_len = sizeof(NKSU_SU_LIB_NAME) - 1;
+
+	if (dir_len + 1 + name_len + 1 > sizeof(scan->su_path))
+		return -ENAMETOOLONG;
+
+	memcpy(scan->su_path, scan->path, dir_len);
+	scan->su_path[dir_len] = '/';
+	memcpy(scan->su_path + dir_len + 1, NKSU_SU_LIB_NAME, name_len + 1);
+	return 0;
+}
+
 /*
- * Install the image at scan->path if it is a signed ncore.
+ * Install the signed libncore.so/libsu.so pair in this directory.
  *
- * Returns 1 when the image was installed, 0 when the candidate is not a signed
- * ncore (skip it and keep looking) and a negative errno when the copy failed
- * after verification.
+ * Returns 1 when both images were installed, 0 when this candidate is not a
+ * complete signed pair (skip it and keep looking) and a negative errno when a
+ * copy failed after verification.
  */
-static int nksu_app_try_install(struct nksu_app_scan *scan, const char *dst)
+static int nksu_app_try_install(struct nksu_app_scan *scan, size_t dir_len, const char *dst,
+				const char *su_dst)
 {
 	struct file *file __free(nksu_filp) = filp_open(scan->path, O_RDONLY, 0);
+	struct file *su_file __free(nksu_filp) = NULL;
 	int ret;
 
 	if (IS_ERR(file))
@@ -188,10 +204,28 @@ static int nksu_app_try_install(struct nksu_app_scan *scan, const char *dst)
 	if (ret)
 		return 0;
 
+	ret = nksu_app_su_path(scan, dir_len);
+	if (ret)
+		return ret;
+
+	su_file = filp_open(scan->su_path, O_RDONLY, 0);
+	if (IS_ERR(su_file)) {
+		pr_warn("%s: cannot open %s: %ld\n", scan->path, scan->su_path,
+			PTR_ERR(su_file));
+		return 0;
+	}
+
+	ret = nksu_ncore_verify_file(su_file, scan->su_path);
+	if (ret) {
+		pr_warn("%s: skipping because %s is not signed by the ncore key\n",
+			scan->path, scan->su_path);
+		return 0;
+	}
+
 	/*
-	 * Only a verified image is worth the directories ncore expects next to
-	 * itself.  Create them before the copy so a failed copy cannot leave the
-	 * binary without its tree.
+	 * Only verified images are worth the directories ncore expects next to
+	 * itself.  Create them before the copies so a failure cannot leave the
+	 * binaries without their tree.
 	 */
 	ret = nksu_kpath_mkdir_p("/data/adb/nksu");
 	if (ret && ret != -EEXIST) {
@@ -204,6 +238,10 @@ static int nksu_app_try_install(struct nksu_app_scan *scan, const char *dst)
 		return ret;
 	}
 
+	/* su first: if ncore fails afterwards no half-installed daemon remains. */
+	ret = nksu_kfile_copy(su_file, scan->su_path, su_dst);
+	if (ret)
+		return ret;
 	ret = nksu_kfile_copy(file, scan->path, dst);
 	if (ret)
 		return ret;
@@ -212,7 +250,8 @@ static int nksu_app_try_install(struct nksu_app_scan *scan, const char *dst)
 	return 1;
 }
 
-static int nksu_app_scan_dir(struct nksu_app_scan *scan, size_t len, int depth, const char *dst)
+static int nksu_app_scan_dir(struct nksu_app_scan *scan, size_t len, int depth, const char *dst,
+			     const char *su_dst)
 {
 	char *names = NULL;
 	size_t names_len = 0;
@@ -245,11 +284,12 @@ static int nksu_app_scan_dir(struct nksu_app_scan *scan, size_t len, int depth, 
 		memcpy(scan->path + len + 1, name, name_len + 1);
 
 		if (!strcmp(name, NKSU_NCORE_LIB_NAME)) {
-			ret = nksu_app_try_install(scan, dst);
+			ret = nksu_app_try_install(scan, len, dst, su_dst);
 			if (ret)
 				goto out;
 		} else if (depth < NKSU_APP_SCAN_MAX_DEPTH && kpath_is_dir(scan->path, d_type)) {
-			ret = nksu_app_scan_dir(scan, len + name_len + 1, depth + 1, dst);
+			ret = nksu_app_scan_dir(scan, len + name_len + 1, depth + 1, dst,
+						su_dst);
 			if (ret)
 				goto out;
 		}
@@ -263,27 +303,31 @@ out:
 }
 
 /*
- * Find a signed libncore.so under /data/app and install it at @dst.
+ * Find a signed libncore.so/libsu.so pair under /data/app and install them at
+ * @ncore_dst and @su_dst.
  *
- * Returns 0 when an image was installed, -ENOENT when nothing verified (the
- * manager has not been installed yet, which is normal on a fresh boot) and a
- * negative errno for a real failure.
+ * Returns 0 when both images were installed, -ENOENT when nothing verified
+ * (the manager has not been installed yet, which is normal on a fresh boot)
+ * and a negative errno for a real failure.
  */
-int nksu_app_install_ncore(const char *dst)
+int nksu_app_install_ncore(const char *ncore_dst, const char *su_dst)
 {
 	struct nksu_app_scan *scan __free(nksu_kfree) = kzalloc(sizeof(*scan), GFP_KERNEL);
 	int ret;
+
+	if (!ncore_dst || !su_dst)
+		return -EINVAL;
 
 	if (!scan)
 		return -ENOMEM;
 
 	strscpy(scan->path, NKSU_APP_DIR, sizeof(scan->path));
-	ret = nksu_app_scan_dir(scan, strlen(scan->path), 0, dst);
+	ret = nksu_app_scan_dir(scan, strlen(scan->path), 0, ncore_dst, su_dst);
 	if (ret < 0)
 		return ret;
 	if (ret == 0)
 		return -ENOENT;
 
-	pr_info("installed ncore from %s\n", scan->found);
+	pr_info("installed ncore from %s and su from %s\n", scan->found, scan->su_path);
 	return 0;
 }

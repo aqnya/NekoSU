@@ -37,6 +37,7 @@ build --action_env=HOME
 build --action_env=ANDROID_NDK_HOME
 build --action_env=ANDROID_NDK_API_LEVEL
 build --action_env=NKSU_MANAGER_CERTHASH
+build --action_env=SIGNING_PASSWORD
 build --action_env=RUSTUP_HOME
 build --action_env=CARGO_HOME
 build --action_env=CARGO_TARGET_DIR

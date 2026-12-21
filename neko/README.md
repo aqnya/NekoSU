@@ -47,12 +47,11 @@ the standalone [neko.yml](../.github/workflows/neko.yml) workflow
 artifact contains `libncore.so` (signed), `libboot.so` and `libstore.so`;
 `build.yml` stages them into `manager/app/src/main/jniLibs/arm64-v8a`.
 The standalone C++ su executable (`libsu.so`) is built under
-`manager/app/src/main/cpp/su`. The kernel's boot-time ncore
-bootstrap only installs the verified `libncore.so` as `/data/adb/ncore`, then
-runs `ncore install` to copy `libsu.so` from the native library directory of
-the package authenticated by the manager certificate to `/data/adb/su` with
-mode 0755; the manager's bootstrap installer runs the same `install` command.
-The kernel redirects `/system/bin/su` there directly. The manager's
+`manager/app/src/main/cpp/su` and signed by its Bazel target. The kernel's
+boot-time ncore bootstrap installs the verified `libncore.so` as
+`/data/adb/ncore` and `libsu.so` as `/data/adb/su`, then runs `ncore install`
+to finish the runtime setup. The manager's bootstrap installer runs the same
+`install` command. The kernel redirects `/system/bin/su` there directly. The manager's
 `libneko.so`, the init wrapper (`libinit.so`) and `libsu.so` are built by the
 app's Bazel C++ targets; `libneko.so` links the staged `libstore.so` and
 `libboot.so`, so all three must be present in `jniLibs`.

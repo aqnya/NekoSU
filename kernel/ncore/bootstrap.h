@@ -7,9 +7,9 @@
 /*
  * Boot-time ncore bootstrap.  Watches /data/system/packages.xml (which only
  * appears once /data is mounted), walks /data/app for the signed libncore.so
- * PackageManager extracted from the manager APK and installs the verified
- * image as /data/adb/ncore, then runs `ncore install` to install
- * /data/adb/su.
+ * and libsu.so PackageManager extracted from the manager APK and installs the
+ * verified images as /data/adb/ncore and /data/adb/su, then runs `ncore
+ * install` to finish the runtime setup.
  */
 int ncore_boot_init(void);
 void ncore_boot_exit(void);

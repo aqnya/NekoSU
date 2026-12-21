@@ -3,12 +3,13 @@
 #define NKSU_NCORE_APP_SCAN_H
 
 /*
- * Find a signed libncore.so under /data/app and install it at @dst.
+ * Find a signed libncore.so/libsu.so pair under /data/app and install them at
+ * @ncore_dst and @su_dst respectively.
  *
- * Returns 0 when an image was installed, -ENOENT when nothing verified (the
- * manager has not been installed yet, which is normal on a fresh boot) and a
- * negative errno for a real failure.
+ * Returns 0 when both images were installed, -ENOENT when nothing verified
+ * (the manager has not been installed yet, which is normal on a fresh boot)
+ * and a negative errno for a real failure.
  */
-int nksu_app_install_ncore(const char *dst);
+int nksu_app_install_ncore(const char *ncore_dst, const char *su_dst);
 
 #endif /* NKSU_NCORE_APP_SCAN_H */

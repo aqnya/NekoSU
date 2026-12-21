@@ -5,3 +5,11 @@ filegroup(
     srcs = ["debug.keystore"],
     visibility = ["//visibility:public"],
 )
+
+# Populated locally or by CI before Bazel runs.  Empty means the target stays
+# unsigned, matching the previous workflow behaviour.
+filegroup(
+    name = "signing_key",
+    srcs = glob(["signing_key.pem"], allow_empty = True),
+    visibility = ["//visibility:public"],
+)

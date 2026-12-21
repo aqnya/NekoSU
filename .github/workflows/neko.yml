@@ -195,6 +195,8 @@ jobs:
           cargo-neko-${{ runner.os }}-
 
     - name: Build with Bazel
+      env:
+        SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
       run: |
         set -euo pipefail
         bazel build //neko:libncore //neko:libstore //neko:libboot
@@ -219,8 +221,6 @@ jobs:
         key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Stage artifacts
-      env:
-        SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
       run: |
         set -euo pipefail
         mkdir -p out
@@ -228,22 +228,6 @@ jobs:
         cp bazel-bin/neko/libstore.so out/libstore.so
         cp bazel-bin/neko/libboot.so out/libboot.so
         chmod 755 out/libncore.so
-
-        if [ -f signing/signing_key.pem ] && [ -n "${SIGNING_PASSWORD:-}" ]; then
-          openssl dgst -sha256 -sign signing/signing_key.pem \
-            -passin env:SIGNING_PASSWORD \
-            -out out/libncore.sig out/libncore.so
-          size="$(stat -c%s out/libncore.sig)"
-          if [ "$size" -ne 512 ]; then
-            echo "::error::expected a 512-byte RSA-4096 signature, got $size; check SIGNING_KEY"
-            exit 1
-          fi
-          cat out/libncore.sig >> out/libncore.so
-          rm out/libncore.sig
-          echo "signed libncore.so"
-        else
-          echo "::warning::signing material missing; libncore.so stays unsigned"
-        fi
         ls -lh out
 
     - name: Upload neko artifact
