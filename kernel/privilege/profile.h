@@ -5,6 +5,10 @@
  * strings live in a separate, packed byte arena referenced by offset+length.
  * Updates clone the snapshot, apply the change, and atomically swap the
  * global pointer; the old snapshot is freed after an RCU grace period.
+ *
+ * The kernel owns the table's persistence: each successful mutation writes a
+ * plain-text snapshot to /data/adb/nksu/profile.snapshot and the boot path
+ * restores it once /data is ready (see privilege/profile_store.c).
  */
 #ifndef __NKSU_PROFILE_H
 #define __NKSU_PROFILE_H

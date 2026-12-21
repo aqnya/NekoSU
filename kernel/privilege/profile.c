@@ -43,6 +43,7 @@
 #endif
 
 #include "privilege/profile.h"
+#include "privilege/profile_store.h"
 #include "privilege/ns.h"
 
 static DEFINE_MUTEX(profile_lock);
@@ -338,6 +339,20 @@ static int blob_update(blob_modify_fn mod, void *ctx)
 	return 0;
 }
 
+/*
+ * Every successful mutation is mirrored to the snapshot file so the table
+ * survives a reboot; persistence runs after profile_lock is released.  The
+ * store suppresses saves until the boot-time snapshot load has run.
+ */
+static int blob_update_and_persist(blob_modify_fn mod, void *ctx)
+{
+	int ret = blob_update(mod, ctx);
+
+	if (ret == 0)
+		nksu_profile_store_save();
+	return ret;
+}
+
 /* ── modify: set all fields ── */
 
 struct set_all_ctx {
@@ -533,7 +548,7 @@ int nksu_profile_set(uid_t uid, uid_t root_uid, kernel_cap_t caps, const char *d
 		.ns = ns,
 	};
 
-	return blob_update(__set_all, &ctx);
+	return blob_update_and_persist(__set_all, &ctx);
 }
 
 /*
@@ -554,14 +569,14 @@ int nksu_profile_clear(uid_t uid)
 {
 	struct clear_ctx ctx = { .uid = uid };
 
-	return blob_update(__clear_entry, &ctx);
+	return blob_update_and_persist(__clear_entry, &ctx);
 }
 
 void nksu_profile_clear_all(void)
 {
 	struct clear_ctx ctx = { .clear_all = true };
 
-	blob_update(__clear_entry, &ctx);
+	blob_update_and_persist(__clear_entry, &ctx);
 }
 
 void nksu_profile_exit(void)

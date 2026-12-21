@@ -24,9 +24,7 @@ using nekosu::jni::ioc;
 using nekosu::jni::new_string;
 using nekosu::jni::patch_init_boot;
 using nekosu::jni::persist_feature;
-using nekosu::jni::persist_profile;
 using nekosu::jni::read_root_file;
-using nekosu::jni::remove_persisted_profile;
 
 namespace
 {
@@ -62,12 +60,9 @@ JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeRemoveProfile(
 
 	uint32_t data = static_cast<uint32_t>(uid);
 	const int ret = ioc(IOC_REMOVE_PROFILE, &data, sizeof(data));
-	if (ret < 0 && ret != -ENOENT)
+	if (ret < 0 && ret != -ENOENT) {
 		LOGE("remove profile failed uid=%d ret=%d", uid, ret);
-
-	if (!remove_persisted_profile(static_cast<uint32_t>(uid))) {
-		LOGE("remove profile persist failed uid=%d", uid);
-		return -1;
+		return ret;
 	}
 	return 0;
 }
@@ -100,13 +95,9 @@ JNIEXPORT jint JNICALL Java_me_aqnya_nekosu_neko_NekoNative_nativeSetProfile(JNI
 	profile.domain[sizeof(profile.domain) - 1] = '\0';
 
 	const int ret = ioc(IOC_SET_PROFILE, &profile, sizeof(profile));
-	if (ret < 0)
+	if (ret < 0) {
 		LOGE("set profile failed uid=%d ret=%d", uid, ret);
-
-	if (!persist_profile(static_cast<uint32_t>(uid), static_cast<uint32_t>(root_uid),
-			     static_cast<uint64_t>(caps), ns, profile.domain)) {
-		LOGE("persist profile failed uid=%d", uid);
-		return -1;
+		return ret;
 	}
 	return 0;
 }

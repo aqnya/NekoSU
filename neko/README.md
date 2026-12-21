@@ -16,14 +16,17 @@ NekoSU's userspace runtime.
   (`nksu_boot_patch_init_boot` / `nksu_boot_free_string`) declared by
   `boot/include/boot.h` and called from the C++ JNI bridge. Building it as a
   shared object lets the patcher evolve independently of the JNI layer.
-- `store/` — the unified profile/feature store backed by
-  `/data/adb/nksu/profile`. It is an rlib for `ncore` and is also built as
-  `libstore.so`, a standalone C ABI library declared in
-  `store/include/nksu_store.h`. The C ABI exchanges the `nksu_profile_entry`
-  and `nksu_feature_entry` structs; the protobuf encoding remains internal to
-  the Rust path. `neko.yml` builds the cdylib; Bazel links the staged
-  `libstore.so` into `libneko.so`; `store/build.rs` supplies the SONAME so the
-  device linker finds it at runtime.
+- `store/` — the unified feature store backed by `/data/adb/nksu/profile`. It is
+  an rlib for `ncore` and is also built as `libstore.so`, a standalone C ABI
+  library declared in `store/include/nksu_store.h`. The live UID profile table
+  is owned by the kernel: it writes a snapshot to
+  `/data/adb/nksu/profile.snapshot` on every mutation and restores it once
+  `/data` is ready at boot, so userspace only replays feature toggles. The C
+  ABI exchanges the `nksu_profile_entry` and `nksu_feature_entry` structs; the
+  protobuf encoding remains internal to the Rust path. `neko.yml` builds the
+  cdylib; Bazel links the staged `libstore.so` into `libneko.so`;
+  `store/build.rs` supplies the SONAME so the device linker finds it at
+  runtime.
 - `bootparse` (Git dependency) — the boot/vendor_boot image library the patcher
   is built on: AOSP headers via bindgen, block extraction with compression
   detection, a newc `cpio` reader/writer and the vendor_boot repacker.
@@ -78,27 +81,22 @@ cc client.c -I store/include -L target/release -lstore
 A minimal client:
 
 ```c
-nksu_profile_entry entry = {
-    .uid = 1000,
-    .root_uid = 0,
-    .caps = 0,
-    .ns = 0,
-    .domain = "u:r:su:s0",
-};
-nksu_store_profile_save(&entry);
+nksu_feature_entry entry = {.id = 1, .value = 1};
+nksu_store_feature_save(&entry);
 
-nksu_profile_entry *profiles = NULL;
+nksu_feature_entry *features = NULL;
 size_t count = 0;
-if (nksu_store_profile_list(&profiles, &count) == NKSU_STORE_OK) {
+if (nksu_store_feature_list(&features, &count) == NKSU_STORE_OK) {
     for (size_t i = 0; i < count; i++) {
-        /* profiles[i].uid, profiles[i].domain, ... */
+        /* features[i].id, features[i].value */
     }
-    nksu_store_free(profiles);
+    nksu_store_free(features);
 }
 ```
 
 Writes require root and update `/data/adb/nksu/profile`; `*_list` results are
-released with `nksu_store_free`.
+released with `nksu_store_free`. Live profiles are persisted by the kernel to
+`/data/adb/nksu/profile.snapshot` and restored before userspace runs.
 
 Most Rust dependencies come from crates.io or are vendored under `third_party/`
 (`prop-rs`/`prop-rs-android`). The patcher's `bootparse` dependency is pinned to

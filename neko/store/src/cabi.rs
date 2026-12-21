@@ -286,7 +286,8 @@ pub extern "C" fn nksu_store_free(data: *mut c_void) {
     unsafe { libc::free(data) };
 }
 
-/// Read the on-disk store and apply every profile and feature to the kernel.
+/// Read the on-disk store and apply every persisted feature to the kernel.
+/// Profiles are restored by the kernel itself when /data is ready.
 #[unsafe(no_mangle)]
 pub extern "C" fn nksu_store_load() -> i32 {
     match crate::load() {

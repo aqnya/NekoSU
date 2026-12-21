@@ -22,6 +22,8 @@
 #include "ncore/file_ops.h"
 #include "ncore/paths.h"
 #include "boot/safe_mode.h"
+#include "privilege/profile.h"
+#include "privilege/profile_store.h"
 #include <linux/module.h>
 #include <linux/fs.h>
 #include <linux/uaccess.h>
@@ -83,6 +85,7 @@ static DEFINE_MUTEX(bootstrap_mutex);
 /* Set when this boot installed the image; drives the manager-scan retry. */
 static bool ncore_installed;
 static bool manager_scan_done;
+static bool profile_snapshot_loaded;
 
 static void pkgwatch_observer_exit(void);
 
@@ -147,6 +150,24 @@ static int ncore_bootstrap(void)
 	if (!old) {
 		pr_err("cannot borrow credentials for the ncore bootstrap\n");
 		return -ENOMEM;
+	}
+
+	/*
+	 * packages.xml appearing is the first reliable "/data is ready" signal,
+	 * the same trigger the ncore bootstrap uses.  Restore the kernel-owned
+	 * profile snapshot once here, before any manager scan can mutate the
+	 * table.  Do not attempt this earlier: /data/adb is not mounted yet.
+	 */
+	if (!READ_ONCE(profile_snapshot_loaded) &&
+	    nksu_kfile_exists(PKGWATCH_DIR "/" PKGWATCH_NAME)) {
+		int load_ret;
+
+		WRITE_ONCE(profile_snapshot_loaded, true);
+		load_ret = nksu_profile_store_load();
+		if (load_ret)
+			pr_warn("profile snapshot load failed: %d\n", load_ret);
+		else
+			pr_info("profile snapshot loaded: %u entries\n", nksu_profile_count());
 	}
 
 	if (nksu_kfile_exists(NKSU_DAEMON_BOOT_PATH)) {

@@ -2,9 +2,12 @@
 /*
  * NekoSU profile/feature store C ABI.
  *
- * libstore persists the profile and feature tables used by NekoSU's userspace
- * runtime in /data/adb/nksu/profile. C callers exchange plain structs; the
- * protobuf encoding used internally by the JNI bridge is not part of this ABI.
+ * libstore persists feature toggles in /data/adb/nksu/profile. Live UID
+ * profiles are owned by the kernel, which keeps a snapshot in
+ * /data/adb/nksu/profile.snapshot and restores it once /data is ready; the
+ * profile helpers below remain for compatibility. C callers exchange plain
+ * structs; the protobuf encoding used internally by the JNI bridge is not part
+ * of this ABI.
  *
  * Functions return NKSU_STORE_OK (0) on success and a negative
  * NKSU_STORE_ERR_* code on failure. After a failure, nksu_store_last_error()
@@ -86,9 +89,11 @@ const char *nksu_store_last_error(void);
 void nksu_store_free(void *data);
 
 /*
- * Read the on-disk store and apply every profile and feature to the kernel.
- * Non-Android builds report NKSU_STORE_ERR_UNSUPPORTED because applying entries
- * needs the NekoSU kernel interface.
+ * Read the on-disk store and apply every persisted feature to the kernel.
+ * The kernel restores its own profile snapshot when /data is ready, so
+ * profiles in the legacy userspace table are not replayed here.
+ * Non-Android builds report NKSU_STORE_ERR_UNSUPPORTED because applying
+ * entries needs the NekoSU kernel interface.
  */
 int32_t nksu_store_load(void);
 

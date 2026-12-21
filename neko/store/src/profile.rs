@@ -1,20 +1,11 @@
+// Legacy local profile-table helpers kept for C ABI compatibility.  The live
+// kernel profile table is persisted as a snapshot by kernel/privilege/profile_store.c
+// and no longer depends on this userspace file.
+
 use proto::{ProfileEntry, ProfileStore};
 use std::io;
 
 use crate::db;
-
-#[cfg(target_os = "android")]
-fn apply(entry: &ProfileEntry) -> io::Result<()> {
-    kzcall::set_profile(entry).map_err(|e| io::Error::other(format!("{e:#}")))
-}
-
-#[cfg(not(target_os = "android"))]
-fn apply(_entry: &ProfileEntry) -> io::Result<()> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "applying a profile requires the NekoSU kernel interface on Android",
-    ))
-}
 
 pub fn save(entry: &ProfileEntry) -> io::Result<()> {
     match db::save_profile(entry)? {
@@ -38,25 +29,7 @@ pub fn del(uid: u32) -> io::Result<()> {
 
 pub fn load() -> io::Result<()> {
     let store = db::read()?;
-    load_entries(&store.profiles)
-}
-
-pub(crate) fn load_entries(entries: &[ProfileEntry]) -> io::Result<()> {
-    let total = entries.len();
-    let mut failed = 0usize;
-
-    for entry in entries {
-        if let Err(e) = apply(entry) {
-            failed += 1;
-            log::error!(
-                "set_profile failed: uid={} domain={:?}: {e:#}",
-                entry.uid,
-                entry.domain,
-            );
-        }
-    }
-
-    db::finish_load("profile", total, failed)
+    crate::feature::load_entries(&store.features)
 }
 
 pub fn read_profile_store() -> io::Result<ProfileStore> {
