@@ -5,8 +5,6 @@ mod fd;
 pub mod ioctl;
 mod utils;
 use anyhow::Result;
-use proto::FeatureEntry;
-use proto::ProfileEntry;
 use uapi::*;
 use utils::{cstr_lossy, put_cstr};
 
@@ -37,26 +35,6 @@ pub fn set_init_pgrp() -> Result<()> {
 pub fn check_kernel_safemode() -> Result<bool> {
     let mut data = [];
     Ok(ioctl::call(fmac_flag_IOC_GET_SAFEMODE, &mut data)? == 1)
-}
-
-pub fn set_profile(profile: &ProfileEntry) -> Result<()> {
-    let mut req = nksu_profile {
-        uid: profile.uid,
-        caps: profile.caps,
-        domain: [0; 64],
-        ns: profile.ns as u32,
-        root_uid: profile.root_uid,
-    };
-
-    let src = profile.domain.as_bytes();
-    let n = core::cmp::min(src.len(), 63);
-    for i in 0..n {
-        req.domain[i] = src[i] as libc::c_char;
-    }
-    req.domain[n] = 0;
-
-    ioctl::call_struct(fmac_flag_IOC_SET_PROFILE, &mut req)?;
-    Ok(())
 }
 
 pub fn remove_profile(uid: u32) -> Result<()> {
@@ -107,15 +85,6 @@ pub fn feature_list() -> Option<String> {
     let mut data = [0u8; NKSU_FEATURE_TEXT_MAX as usize];
     ioctl::call(fmac_flag_IOC_FEATURE_LIST, &mut data).ok()?;
     Some(cstr_lossy(&data))
-}
-
-pub fn feature_set(entry: &FeatureEntry) -> Result<()> {
-    let mut data = nksu_uapi_feature {
-        key: entry.id as u32,
-        value: entry.value as u32,
-    };
-    ioctl::call_struct(fmac_flag_IOC_FEATURE_SET, &mut data)?;
-    Ok(())
 }
 
 pub fn feature_get(id: i32) -> Option<u64> {

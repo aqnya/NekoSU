@@ -4,7 +4,6 @@ members = [
     "ncore",
     "boot",
     "kzcall",
-    "proto",
 ]
 
 default-members = [
