@@ -8,8 +8,6 @@ import android.provider.MediaStore
 import android.system.Os
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.RootShell
 import me.aqnya.nekosu.neko.NekoNative
 import java.io.File
@@ -232,10 +230,7 @@ object InitBootInstaller {
             }
         }
 
-    fun hasRoot(): Boolean {
-        val status = NekoStatusRepository.state.value
-        return status.phase == NekoStatus.Phase.Active
-    }
+    suspend fun hasRoot(): Boolean = RootShell.isRootAvailable()
 
     private suspend fun findViaShell(
         partition: String,

@@ -25,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.NekoStatusRepository
 import me.aqnya.nekosu.data.installer.InitBootInstallSession
 import me.aqnya.nekosu.data.installer.InitBootInstaller
 import me.aqnya.nekosu.ui.mochi.LogScreen
@@ -55,7 +53,6 @@ fun InitBootInstallScreen(
             stringResource(R.string.install_method_auto),
             stringResource(R.string.install_method_manual),
         )
-    val status by NekoStatusRepository.state.collectAsState()
     val context = LocalContext.current
     val session by InitBootInstallSession.state.collectAsState()
 
@@ -67,9 +64,8 @@ fun InitBootInstallScreen(
     var currentKmi by remember { mutableStateOf<String?>(null) }
     var koCandidates by remember { mutableStateOf<List<String>>(emptyList()) }
     var selectedKmiIndex by remember { mutableIntStateOf(0) }
-    var selectedInstallMethodIndex by remember {
-        mutableIntStateOf(if (status.phase == NekoStatus.Phase.Active) 0 else 1)
-    }
+    var hasRoot by remember { mutableStateOf(false) }
+    var selectedInstallMethodIndex by remember { mutableIntStateOf(1) }
     val pickImage =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -86,6 +82,12 @@ fun InitBootInstallScreen(
                 localKoName = displayName(context, uri)
             }
         }
+
+    LaunchedEffect(Unit) {
+        val root = InitBootInstaller.hasRoot()
+        hasRoot = root
+        if (root) selectedInstallMethodIndex = 0
+    }
 
     LaunchedEffect(Unit) {
         val candidates = InitBootInstaller.koCandidates(context)
@@ -131,7 +133,7 @@ fun InitBootInstallScreen(
             } ?: autoKo
         }
     val canPatch =
-        (selectedInstallMethodIndex == 0 || imageUri != null) &&
+        ((selectedInstallMethodIndex == 0 && hasRoot) || (selectedInstallMethodIndex != 0 && imageUri != null)) &&
             (localKoUri != null || koName != null) &&
             !session.running
 
@@ -144,7 +146,7 @@ fun InitBootInstallScreen(
             MochiListSection(
                 header = stringResource(R.string.installer_section_module),
             ) {
-                if (status.phase == NekoStatus.Phase.Active) {
+                if (hasRoot) {
                     MochiListPickerRow(
                         stringResource(R.string.installer_method),
                         options = installMethodNames.toPersistentList(),
