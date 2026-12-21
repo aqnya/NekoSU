@@ -16,10 +16,14 @@ object NcoreBoot {
     private const val KEY_INSTALLED_VERSION = "installed_version"
     private const val NCORE_LIB_NAME = "libncore.so"
     private const val SU_LIB_NAME = "libsu.so"
+    private const val RESETPROP_LIB_NAME = "libresetprop.so"
     private const val SU_INSTALL_PATH = "/data/adb/su"
+    private const val RESETPROP_INSTALL_PATH = "/data/adb/nksu/bin/resetprop"
 
     internal fun bundledNcorePath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
     internal fun bundledSuPath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, SU_LIB_NAME)
+    internal fun bundledResetpropPath(context: Context): File =
+        File(context.applicationInfo.nativeLibraryDir, RESETPROP_LIB_NAME)
 
     internal fun shouldInstall(
         cachedVersion: Long,
@@ -41,6 +45,11 @@ object NcoreBoot {
             Log.w(TAG, "bundled su library missing: ${su.absolutePath}")
             return false
         }
+        val resetprop = bundledResetpropPath(app)
+        if (!resetprop.isFile) {
+            Log.w(TAG, "bundled resetprop library missing: ${resetprop.absolutePath}")
+            return false
+        }
 
         val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val version = appVersionCode(app)
@@ -49,13 +58,19 @@ object NcoreBoot {
             runCatching {
                 RootShell.exec("test -x ${quote(SU_INSTALL_PATH)}").exitCode == 0
             }.getOrDefault(false)
-        if (!shouldInstall(cached, version) && suReady) return true
+        val resetpropReady =
+            runCatching {
+                RootShell.exec("test -x ${quote(RESETPROP_INSTALL_PATH)}").exitCode == 0
+            }.getOrDefault(false)
+        if (!shouldInstall(cached, version) && suReady && resetpropReady) return true
 
         val ok =
             try {
                 val installed = RootShell.exec(installCommand(ncore.absolutePath)).exitCode == 0
                 val copied = RootShell.exec("test -x ${quote(SU_INSTALL_PATH)}").exitCode == 0
-                installed && copied
+                val resetpropCopied =
+                    RootShell.exec("test -x ${quote(RESETPROP_INSTALL_PATH)}").exitCode == 0
+                installed && copied && resetpropCopied
             } catch (e: Exception) {
                 Log.w(TAG, "ncore/su install failed", e)
                 false

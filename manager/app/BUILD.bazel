@@ -55,6 +55,11 @@ cc_import(
     shared_library = "//manager/app/src/main/cpp:libsu.so",
 )
 
+cc_import(
+    name = "libresetprop_import",
+    shared_library = "//manager/app/src/main/cpp:libresetprop.so",
+)
+
 cc_library(
     name = "jni_libs",
     deps = [
@@ -62,6 +67,7 @@ cc_library(
         ":libinit_import",
         ":libneko_import",
         ":libncore_prebuilt",
+        ":libresetprop_import",
         ":libsu_import",
     ],
 )

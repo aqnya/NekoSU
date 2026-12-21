@@ -204,33 +204,47 @@ fn link_ncore_to_bin() -> Result<()> {
 }
 
 /*
- * Resolve libsu.so from the native library directory of the package whose
- * signing certificate matches the pinned manager hash.  Manager-triggered
- * installs run this code so app updates refresh su; kernel bootstrap installs
+ * Resolve the manager's native library directory from the package whose signing
+ * certificate matches the pinned manager hash.  Manager-triggered installs run
+ * this code so app updates refresh the C++ payloads; kernel bootstrap installs
  * its own verified signed libsu.so copy directly.
  */
-fn manager_su_source() -> Result<PathBuf> {
+fn manager_native_lib_dir() -> Result<PathBuf> {
     let cert_hash = manager::cli::resolve_cert_hash(String::new())
         .context("cannot resolve manager certificate hash")?;
     let cert_hash = manager::parse_cert_hash(&cert_hash)?;
     let packages_xml = Path::new(manager::PACKAGES_XML_PATH);
-    let pkg = manager::verify_package_signature(packages_xml, &cert_hash)
-        .with_context(|| format!("cannot verify manager package in {}", packages_xml.display()))?;
+    let pkg = manager::verify_package_signature(packages_xml, &cert_hash).with_context(|| {
+        format!(
+            "cannot verify manager package in {}",
+            packages_xml.display()
+        )
+    })?;
     if pkg.native_lib_path.is_empty() {
         bail!("manager package {} has no native library path", pkg.name);
     }
-
-    let source = PathBuf::from(&pkg.native_lib_path).join("libsu.so");
-    if !source.is_file() {
-        bail!("standalone C++ su payload is missing: {}", source.display());
-    }
-    Ok(source)
+    Ok(PathBuf::from(&pkg.native_lib_path))
 }
 
-fn install_su_binary() -> Result<()> {
-    let source = manager_su_source()?;
-    let target = Path::new(defs::SU_PATH);
-    ensure_dir_exists(target.parent().ok_or_else(|| anyhow::anyhow!("su path has no parent"))?)?;
+fn install_payload(
+    lib_dir: &Path,
+    lib_name: &str,
+    description: &str,
+    target_path: &str,
+) -> Result<()> {
+    let source = lib_dir.join(lib_name);
+    if !source.is_file() {
+        bail!(
+            "standalone C++ {description} payload is missing: {}",
+            source.display()
+        );
+    }
+    let target = Path::new(target_path);
+    ensure_dir_exists(
+        target
+            .parent()
+            .ok_or_else(|| anyhow::anyhow!("{description} path has no parent"))?,
+    )?;
 
     let temporary = target.with_extension("tmp");
     if let Err(error) = std::fs::copy(&source, &temporary) {
@@ -246,7 +260,7 @@ fn install_su_binary() -> Result<()> {
         let _ = remove_file(&temporary);
         return Err(error).with_context(|| format!("install {}", target.display()));
     }
-    if let Err(error) = restorecon::lsetfilecon(defs::SU_PATH, restorecon::KSU_CON)
+    if let Err(error) = restorecon::lsetfilecon(target_path, restorecon::KSU_CON)
         .with_context(|| format!("label {}", target.display()))
     {
         let _ = remove_file(target);
@@ -265,9 +279,16 @@ pub fn install() -> Result<()> {
         defs::DAEMON_PATH,
     )?;
     restorecon::lsetfilecon(defs::DAEMON_PATH, restorecon::KSU_CON)?;
-    // Install runtime assets and the standalone C++ su payload from the verified manager package.
+    // Install runtime assets and the standalone C++ payloads from the verified manager package.
     assets::ensure_binaries(false).with_context(|| "Failed to extract assets")?;
-    install_su_binary()?;
+    let lib_dir = manager_native_lib_dir()?;
+    install_payload(&lib_dir, "libsu.so", "su", defs::SU_PATH)?;
+    install_payload(
+        &lib_dir,
+        "libresetprop.so",
+        "resetprop",
+        defs::RESETPROP_PATH,
+    )?;
 
     link_ncore_to_bin()?;
 

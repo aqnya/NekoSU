@@ -56,6 +56,32 @@ static_android_binary(
 )
 
 cc_binary(
+    name = "resetprop_unsigned",
+    srcs = ["resetprop/src/main.cpp"],
+    copts = [
+        "-std=c++20",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-fPIE",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
+    deps = ["//:uapi_headers"],
+    linkopts = [
+        "-Wl,-s",
+    ],
+)
+
+nksu_signed_binary(
+    name = "libresetprop.so",
+    src = ":resetprop_unsigned",
+    output_name = "libresetprop.so",
+    signing_key = "//signing:signing_key",
+    visibility = ["//visibility:public"],
+)
+
+cc_binary(
     name = "libsu_unsigned",
     srcs = [
         "su/src/main.cpp",

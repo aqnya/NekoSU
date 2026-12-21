@@ -9,7 +9,7 @@ NekoSU's userspace runtime.
   - `manager/` — manager package discovery and ABX/packages.xml scanning
   - `module/` — module lifecycle, scripts, configs, hot install and metamodules
   - `selinux/` — sepolicy parsing/patching and file-context restoration
-  - `system/` — `resetprop` and filesystem/process/property helpers; `su` is built separately from `manager/app/src/main/cpp/su` as a C++ executable
+  - `system/` — `resetprop` (delegates to the C++ executable under `manager/app/src/main/cpp/resetprop`) and filesystem/process/property helpers; `su` is built separately from `manager/app/src/main/cpp/su` as a C++ executable
   - `assets.rs`, `cli.rs`, `defs.rs` — embedded runtime assets, CLI dispatch and constants
 - `boot/` — the `init_boot` patcher, built as its own cdylib
   (`libboot.so`). It owns the `bootparse` dependency and exports a small C ABI
@@ -41,8 +41,10 @@ boot-time ncore bootstrap installs the verified `libncore.so` as
 `/data/adb/ncore` and `libsu.so` as `/data/adb/su`, then runs `ncore install`
 to finish the runtime setup. The manager's bootstrap installer runs the same
 `install` command. The kernel redirects `/system/bin/su` there directly. The manager's
-`libneko.so`, the init wrapper (`libinit.so`) and `libsu.so` are built by the
-app's Bazel C++ targets; `libneko.so` links the staged `libboot.so`.
+`libneko.so`, the init wrapper (`libinit.so`), `libsu.so` and `libresetprop.so`
+are built by the app's Bazel C++ targets; `libneko.so` links the staged
+`libboot.so`. `libresetprop.so` is installed as `/data/adb/nksu/bin/resetprop`
+by `ncore install`.
 Rust userspace libraries are produced by the Bazel targets
 `//neko:libncore` and `//neko:libboot`.
 
@@ -51,6 +53,5 @@ Local manager builds need the Rust `.so` files in
 `ANDROID_NDK_HOME=... bazel build //neko:libncore //neko:libboot`
 or download the artifact from a neko.yml run.
 
-Most Rust dependencies come from crates.io or are vendored under `third_party/`
-(`prop-rs`/`prop-rs-android`). The patcher's `bootparse` dependency is pinned to
-a Git revision in `Cargo.lock`.
+Most Rust dependencies come from crates.io. The patcher's `bootparse`
+dependency is pinned to a Git revision in `Cargo.lock`.

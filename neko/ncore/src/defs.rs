@@ -15,6 +15,7 @@ mod android {
 
     pub const DAEMON_PATH: &str = concatcp!(ADB_DIR, "ncore");
     pub const SU_PATH: &str = concatcp!(ADB_DIR, "su");
+    pub const RESETPROP_PATH: &str = concatcp!(BINARY_DIR, "resetprop");
 
     pub const DAEMON_LINK_PATH: &str = concatcp!(BINARY_DIR, "ncore");
 

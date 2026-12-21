@@ -40,8 +40,9 @@ built by the [neko.yml](../.github/workflows/neko.yml) workflow through the
 Bazel targets `//neko:libncore` and `//neko:libboot` for
 `aarch64-linux-android` / `arm64-v8a`. CI stages those `.so` artifacts into
 `manager/app/src/main/jniLibs/arm64-v8a` before the manager build runs.
-Bazel builds the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`) and
-the standalone `su` executable (`libsu.so`) with the Android NDK toolchain via
+Bazel builds the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`), the
+standalone `su` executable (`libsu.so`) and the standalone `resetprop`
+executable (`libresetprop.so`) with the Android NDK toolchain via
 `rules_android_ndk`, then packages all native libraries from `jniLibs` and the
 C++ targets. `libneko.so` links against the staged `libboot.so` and records it
 as `DT_NEEDED`, so it must be present.
@@ -51,7 +52,9 @@ The kernel's boot-time ncore bootstrap walks `/data/app` for the signed
 signatures and installs them as `/data/adb/ncore` and `/data/adb/su`, then runs
 `ncore install` to finish the runtime setup. The manager's bootstrap installer
 runs the same ncore `install` command for app updates; the kernel redirects
-`/system/bin/su` directly there.
+`/system/bin/su` directly there. `ncore install` also installs the C++
+`libresetprop.so` payload from the manager package as
+`/data/adb/nksu/bin/resetprop`.
 
 For a local build, build the Rust libraries with Bazel (requires the Android
 NDK `r29`, a Rust toolchain with the `aarch64-linux-android` target and

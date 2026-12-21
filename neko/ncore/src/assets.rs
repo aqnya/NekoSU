@@ -9,7 +9,6 @@ mod android {
     use crate::system::utils::ensure_binary;
     use const_format::concatcp;
 
-    pub const RESETPROP_PATH: &str = concatcp!(BINARY_DIR, "resetprop");
     pub const BUSYBOX_PATH: &str = concatcp!(BINARY_DIR, "busybox");
 
     pub fn ensure_binaries(ignore_if_exist: bool) -> anyhow::Result<()> {
@@ -25,11 +24,6 @@ mod android {
                 Asset::get(&file).ok_or_else(|| anyhow::anyhow!("asset not found: {file}"))?;
             ensure_binary(path, &asset.data, ignore_if_exist)?;
         }
-
-        // Create resetprop -> ncore symlink (resetprop is now built into ncore)
-        let resetprop_link = RESETPROP_PATH;
-        let _ = std::fs::remove_file(resetprop_link);
-        std::os::unix::fs::symlink(crate::defs::DAEMON_PATH, resetprop_link)?;
 
         Ok(())
     }
