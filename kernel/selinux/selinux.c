@@ -196,7 +196,8 @@ static DEFINE_MUTEX(domain_cache_lock);
 static bool policy_ready(void)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
-	return selinux_initialized();
+	/* selinux_initialized() is a header inline that references selinux_state. */
+	return smp_load_acquire(&selinux_state.initialized);
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 	return READ_ONCE(selinux_state.policy) != NULL;
 #else

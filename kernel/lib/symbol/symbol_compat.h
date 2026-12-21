@@ -55,6 +55,22 @@
 #define security_context_str_to_sid nksu_security_context_str_to_sid
 #define security_compute_av_user nksu_security_compute_av_user_fn
 #endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+#define mls_compute_context_len nksu_mls_compute_context_len_fn
+#define mls_sid_to_context nksu_mls_sid_to_context_fn
+#define mls_context_to_sid nksu_mls_context_to_sid_fn
+#define policydb_context_isvalid nksu_policydb_context_isvalid_fn
+#define sidtab_context_to_sid nksu_sidtab_context_to_sid_fn
+#define sidtab_search_entry nksu_sidtab_search_entry_fn
+#if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
+#define sidtab_sid2str_get nksu_sidtab_sid2str_get_fn
+#define sidtab_sid2str_put nksu_sidtab_sid2str_put_fn
+#endif
+#define ebitmap_cmp nksu_ebitmap_cmp_fn
+#define ebitmap_contains nksu_ebitmap_contains_fn
+#define services_compute_xperms_drivers nksu_services_compute_xperms_drivers_fn
+#define cond_compute_av nksu_cond_compute_av_fn
+#endif
 #define vfs_mkdir nksu_vfs_mkdir_fn
 #define vfs_unlink nksu_vfs_unlink_fn
 #define notify_change nksu_notify_change_fn
@@ -97,6 +113,7 @@
 #define __fput_sync nksu___fput_sync_fn
 #endif
 #define kernel_thread nksu_kernel_thread
+#define do_exit nksu_do_exit
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 #define kernel_execve nksu_kernel_execve
 #define kernel_wait nksu_kernel_wait

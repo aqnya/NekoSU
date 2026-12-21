@@ -104,6 +104,7 @@ typeof(__fput_sync) *nksu___fput_sync;
 #endif
 
 typeof(kernel_thread) *nksu_kernel_thread;
+typeof(do_exit) *nksu_do_exit;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 typeof(kernel_execve) *nksu_kernel_execve;
 typeof(kernel_wait) *nksu_kernel_wait;
@@ -131,6 +132,23 @@ typeof(btf_name_by_offset) *nksu_btf_name_by_offset;
 typeof(btf_find_by_name_kind) *nksu_btf_find_by_name_kind;
 typeof(btf_type_by_id) *nksu_btf_type_by_id;
 typeof(btf_type_skip_modifiers) *nksu_btf_type_skip_modifiers;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+typeof(mls_compute_context_len) *nksu_mls_compute_context_len;
+typeof(mls_sid_to_context) *nksu_mls_sid_to_context;
+typeof(mls_context_to_sid) *nksu_mls_context_to_sid;
+typeof(policydb_context_isvalid) *nksu_policydb_context_isvalid;
+typeof(sidtab_context_to_sid) *nksu_sidtab_context_to_sid;
+typeof(sidtab_search_entry) *nksu_sidtab_search_entry;
+#if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
+typeof(sidtab_sid2str_get) *nksu_sidtab_sid2str_get;
+typeof(sidtab_sid2str_put) *nksu_sidtab_sid2str_put;
+#endif
+typeof(ebitmap_cmp) *nksu_ebitmap_cmp;
+typeof(ebitmap_contains) *nksu_ebitmap_contains;
+typeof(services_compute_xperms_drivers) *nksu_services_compute_xperms_drivers;
+typeof(cond_compute_av) *nksu_cond_compute_av;
+#endif
 
 #define NKSU_RESOLVE(ptr, sym)                              \
 	do {                                                \
@@ -268,6 +286,7 @@ int nksu_symbol_compat_init(void)
 
 	/* kernel/spawn/spawn.c primitives -- no direct relocation against these */
 	NKSU_RESOLVE(nksu_kernel_thread, "kernel_thread");
+	NKSU_RESOLVE(nksu_do_exit, "do_exit");
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 	NKSU_RESOLVE(nksu_kernel_execve, "kernel_execve");
 	NKSU_RESOLVE(nksu_kernel_wait, "kernel_wait");
@@ -289,6 +308,23 @@ int nksu_symbol_compat_init(void)
 	NKSU_RESOLVE(nksu_btf_find_by_name_kind, "btf_find_by_name_kind");
 	NKSU_RESOLVE(nksu_btf_type_by_id, "btf_type_by_id");
 	NKSU_RESOLVE(nksu_btf_type_skip_modifiers, "btf_type_skip_modifiers");
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+	NKSU_RESOLVE(nksu_mls_compute_context_len, "mls_compute_context_len");
+	NKSU_RESOLVE(nksu_mls_sid_to_context, "mls_sid_to_context");
+	NKSU_RESOLVE(nksu_mls_context_to_sid, "mls_context_to_sid");
+	NKSU_RESOLVE(nksu_policydb_context_isvalid, "policydb_context_isvalid");
+	NKSU_RESOLVE(nksu_sidtab_context_to_sid, "sidtab_context_to_sid");
+	NKSU_RESOLVE(nksu_sidtab_search_entry, "sidtab_search_entry");
+#if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
+	NKSU_RESOLVE(nksu_sidtab_sid2str_get, "sidtab_sid2str_get");
+	NKSU_RESOLVE(nksu_sidtab_sid2str_put, "sidtab_sid2str_put");
+#endif
+	NKSU_RESOLVE(nksu_ebitmap_cmp, "ebitmap_cmp");
+	NKSU_RESOLVE(nksu_ebitmap_contains, "ebitmap_contains");
+	NKSU_RESOLVE(nksu_services_compute_xperms_drivers, "services_compute_xperms_drivers");
+	NKSU_RESOLVE(nksu_cond_compute_av, "cond_compute_av");
+#endif
 
 	if (missing) {
 		pr_err("%d unexported symbol(s) unresolved, cache=%lu\n", missing,
@@ -397,6 +433,7 @@ void nksu_symbol_compat_exit(void)
 	nksu_probe_kernel_write = NULL;
 #endif
 	nksu_kernel_thread = NULL;
+	nksu_do_exit = NULL;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 	nksu_kernel_execve = NULL;
 	nksu_kernel_wait = NULL;
@@ -412,4 +449,20 @@ void nksu_symbol_compat_exit(void)
 	nksu_btf_find_by_name_kind = NULL;
 	nksu_btf_type_by_id = NULL;
 	nksu_btf_type_skip_modifiers = NULL;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+	nksu_mls_compute_context_len = NULL;
+	nksu_mls_sid_to_context = NULL;
+	nksu_mls_context_to_sid = NULL;
+	nksu_policydb_context_isvalid = NULL;
+	nksu_sidtab_context_to_sid = NULL;
+	nksu_sidtab_search_entry = NULL;
+#if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
+	nksu_sidtab_sid2str_get = NULL;
+	nksu_sidtab_sid2str_put = NULL;
+#endif
+	nksu_ebitmap_cmp = NULL;
+	nksu_ebitmap_contains = NULL;
+	nksu_services_compute_xperms_drivers = NULL;
+	nksu_cond_compute_av = NULL;
+#endif
 }

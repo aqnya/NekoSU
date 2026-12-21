@@ -31,6 +31,47 @@
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
 
+/*
+ * The kernel's context_destroy(), sidtab_search() and mls_level_{eq,dom,incomp}()
+ * are header inlines that call unexported symbols directly. Their bodies were
+ * parsed before symbol_compat.h redirected those names, so calling them would
+ * leave relocations against ebitmap_destroy/ebitmap_cmp/ebitmap_contains/
+ * sidtab_search_entry in the module. Reimplement the small wrappers here where
+ * the compat macros are in scope.
+ */
+static void nksu_context_destroy(struct context *c)
+{
+	c->user = c->role = c->type = 0;
+	kfree(c->str);
+	c->str = NULL;
+	c->len = 0;
+	ebitmap_destroy(&c->range.level[0].cat);
+	ebitmap_destroy(&c->range.level[1].cat);
+	mls_context_init(c);
+}
+
+static struct context *nksu_sidtab_search(struct sidtab *s, u32 sid)
+{
+	struct sidtab_entry *entry = sidtab_search_entry(s, sid);
+
+	return entry ? &entry->context : NULL;
+}
+
+static int nksu_mls_level_eq(const struct mls_level *l1, const struct mls_level *l2)
+{
+	return l1->sens == l2->sens && ebitmap_cmp(&l1->cat, &l2->cat);
+}
+
+static int nksu_mls_level_dom(const struct mls_level *l1, const struct mls_level *l2)
+{
+	return l1->sens >= l2->sens && ebitmap_contains(&l1->cat, &l2->cat, 0);
+}
+
+static int nksu_mls_level_incomp(const struct mls_level *l1, const struct mls_level *l2)
+{
+	return !nksu_mls_level_dom(l1, l2) && !nksu_mls_level_dom(l2, l1);
+}
+
 static void (*security_dump_masked_av_fn)(struct policydb *policydb, struct context *scontext,
 					  struct context *tcontext, u16 tclass, u32 permissions,
 					  const char *reason) = NULL;
@@ -129,7 +170,7 @@ static int string_to_context_struct(struct policydb *pol, struct sidtab *sidtabp
 	rc = 0;
 out:
 	if (rc)
-		context_destroy(ctx);
+		nksu_context_destroy(ctx);
 	return rc;
 }
 
@@ -161,7 +202,7 @@ int nksu_engine_context_to_sid(struct selinux_policy *policy, const char *sconte
 	rc = sidtab_context_to_sid(sidtab, &context, sid);
 	if (rc)
 		goto out;
-	context_destroy(&context);
+	nksu_context_destroy(&context);
 out:
 	kfree(scontext2);
 	kfree(str);
@@ -429,19 +470,19 @@ static int constraint_expr_eval(struct policydb *policydb, struct context *scont
 			mls_ops:
 				switch (e->op) {
 				case CEXPR_EQ:
-					s[++sp] = mls_level_eq(l1, l2);
+					s[++sp] = nksu_mls_level_eq(l1, l2);
 					continue;
 				case CEXPR_NEQ:
-					s[++sp] = !mls_level_eq(l1, l2);
+					s[++sp] = !nksu_mls_level_eq(l1, l2);
 					continue;
 				case CEXPR_DOM:
-					s[++sp] = mls_level_dom(l1, l2);
+					s[++sp] = nksu_mls_level_dom(l1, l2);
 					continue;
 				case CEXPR_DOMBY:
-					s[++sp] = mls_level_dom(l2, l1);
+					s[++sp] = nksu_mls_level_dom(l2, l1);
 					continue;
 				case CEXPR_INCOMP:
-					s[++sp] = mls_level_incomp(l2, l1);
+					s[++sp] = nksu_mls_level_incomp(l2, l1);
 					continue;
 				default:
 					BUG();
@@ -623,7 +664,7 @@ void __nocfi nksu_engine_compute_av(struct selinux_policy *policy, u32 ssid, u32
 	policydb = &policy->policydb;
 	sidtab = policy->sidtab;
 
-	scontext = sidtab_search(sidtab, ssid);
+	scontext = nksu_sidtab_search(sidtab, ssid);
 	if (!scontext) {
 		pr_err("%s:  unrecognized SID %d\n", __func__, ssid);
 		goto out;
@@ -633,7 +674,7 @@ void __nocfi nksu_engine_compute_av(struct selinux_policy *policy, u32 ssid, u32
 	if (ebitmap_get_bit(&policydb->permissive_map, scontext->type))
 		avd->flags |= AVD_FLAGS_PERMISSIVE;
 
-	tcontext = sidtab_search(sidtab, tsid);
+	tcontext = nksu_sidtab_search(sidtab, tsid);
 	if (!tcontext) {
 		pr_err("%s:  unrecognized SID %d\n", __func__, tsid);
 		goto out;

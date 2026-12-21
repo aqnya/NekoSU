@@ -60,6 +60,9 @@
 #include "ss/hashtab.h"
 #include "ss/ebitmap.h"
 #include "ss/constraint.h"
+#include "ss/conditional.h"
+#include "ss/mls.h"
+#include "ss/sidtab.h"
 #include "avc.h"
 #include "avc_ss.h"
 #include "xfrm.h"
@@ -213,6 +216,7 @@ int __nocfi nksu_fsnotify_add_inode_mark(struct fsnotify_mark *mark, struct inod
  * They are all called from __nocfi code, so the raw pointers are fine.
  */
 extern typeof(kernel_thread) *nksu_kernel_thread;
+extern typeof(do_exit) *nksu_do_exit;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 extern typeof(kernel_execve) *nksu_kernel_execve;
 extern typeof(kernel_wait) *nksu_kernel_wait;
@@ -411,6 +415,44 @@ NKSU_SYMBOL_FN(int, avc_has_perm,
 	       (struct selinux_state * state, u32 ssid, u32 tsid, u16 tclass, u32 requested,
 		struct common_audit_data *auditdata),
 	       (state, ssid, tsid, tclass, requested, auditdata))
+#endif
+/*
+ * The vendored SELinux policy engine (selinux/engine.c) is used on 6.6+.
+ * None of these symbols is exported, and several are reached from header
+ * inlines as well as directly, so route every one through the pointer layer.
+ */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+NKSU_SYMBOL_FN(int, mls_compute_context_len, (struct policydb * p, struct context *context),
+	       (p, context))
+NKSU_SYMBOL_VOID_FN(mls_sid_to_context, (struct policydb * p, struct context *context,
+					 char **scontext), (p, context, scontext))
+NKSU_SYMBOL_FN(int, mls_context_to_sid,
+	       (struct policydb * p, char oldc, char *scontext, struct context *context,
+		struct sidtab *s, u32 def_sid),
+	       (p, oldc, scontext, context, s, def_sid))
+NKSU_SYMBOL_FN(int, policydb_context_isvalid, (struct policydb * p, struct context *c), (p, c))
+NKSU_SYMBOL_FN(int, sidtab_context_to_sid, (struct sidtab * s, struct context *context, u32 *sid),
+	       (s, context, sid))
+NKSU_SYMBOL_FN(struct sidtab_entry *, sidtab_search_entry, (struct sidtab * s, u32 sid), (s, sid))
+#if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
+NKSU_SYMBOL_FN(int, sidtab_sid2str_get,
+	       (struct sidtab * s, struct sidtab_entry *entry, char **out, u32 *out_len),
+	       (s, entry, out, out_len))
+NKSU_SYMBOL_VOID_FN(sidtab_sid2str_put,
+		    (struct sidtab * s, struct sidtab_entry *entry, const char *str, u32 str_len),
+		    (s, entry, str, str_len))
+#endif
+NKSU_SYMBOL_FN(int, ebitmap_cmp, (const struct ebitmap * e1, const struct ebitmap *e2),
+	       (e1, e2))
+NKSU_SYMBOL_FN(int, ebitmap_contains,
+	       (const struct ebitmap * e1, const struct ebitmap *e2, u32 last_e2bit),
+	       (e1, e2, last_e2bit))
+NKSU_SYMBOL_VOID_FN(services_compute_xperms_drivers,
+		    (struct extended_perms * xperms, struct avtab_node *node), (xperms, node))
+NKSU_SYMBOL_VOID_FN(cond_compute_av,
+		    (struct avtab * ctab, struct avtab_key *key, struct av_decision *avd,
+		     struct extended_perms *xperms),
+		    (ctab, key, avd, xperms))
 #endif
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
 NKSU_SYMBOL_FN(int, __vfs_setxattr_noperm,
