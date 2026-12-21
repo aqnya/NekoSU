@@ -128,7 +128,7 @@ bool StartsWith(const std::string &value, const char *prefix)
 
 bool IsPropertyAreaFile(const std::string &path)
 {
-	constexpr size_t prefixLength = sizeof(kPropertyAreaDir) - 1;
+	const size_t prefixLength = std::strlen(kPropertyAreaDir);
 	return path.size() > prefixLength && path.compare(0, prefixLength, kPropertyAreaDir) == 0;
 }
 
