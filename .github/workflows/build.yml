@@ -58,6 +58,7 @@ concurrency:
 permissions:
   contents: read
   actions: read
+  packages: read
 
 jobs:
   # The KO matrix runs in parallel, one Docker image per KMI. Its modules are
