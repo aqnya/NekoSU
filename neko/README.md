@@ -9,47 +9,50 @@ NekoSU's userspace runtime.
   - `manager/` — manager package discovery and ABX/packages.xml scanning
   - `module/` — module lifecycle, scripts, configs, hot install and metamodules
   - `selinux/` — sepolicy parsing/patching and file-context restoration
-  - `system/` — `resetprop` and filesystem/process/property helpers; `su` is built separately from `manager/app/src/main/cpp/su` by the app's CMake step as a C++ executable
+  - `system/` — `resetprop` and filesystem/process/property helpers; `su` is built separately from `manager/app/src/main/cpp/su` as a C++ executable
   - `assets.rs`, `cli.rs`, `defs.rs` — embedded runtime assets, CLI dispatch and constants
-- `jni/` — the Rust JNI bridge (`libjni.so`). The manager loads it only from
-  the init_boot installer; the runtime control channel still uses
-  `manager/app/src/main/cpp/jni/neko_jni.cpp` (libneko.so). `libjni.so` links
-  `libboot.so` at link time (`DT_NEEDED`) and calls its exported C ABI to patch
-  an image. The `vendor_boot` patcher still lives in `jni/src/patch/` but is not
-  reachable from the app.
-- `boot/` — the `init_boot` patcher, split out of `jni/` into its own cdylib
+- `boot/` — the `init_boot` patcher, built as its own cdylib
   (`libboot.so`). It owns the `bootparse` dependency and exports a small C ABI
-  (`nksu_boot_patch_init_boot` / `nksu_boot_free_string`) declared by the JNI
-  bridge as `extern "C"`. Building it as a shared object lets the patcher
-  evolve independently of the JNI layer.
+  (`nksu_boot_patch_init_boot` / `nksu_boot_free_string`) declared by
+  `boot/include/boot.h` and called from the C++ JNI bridge. Building it as a
+  shared object lets the patcher evolve independently of the JNI layer.
 - `store/` — the unified profile/feature store backed by
   `/data/adb/nksu/profile`. It is an rlib for `ncore` and is also built as
   `libstore.so`, a standalone C ABI library declared in
   `store/include/nksu_store.h`. The C ABI exchanges the `nksu_profile_entry`
   and `nksu_feature_entry` structs; the protobuf encoding remains internal to
-  the Rust path. `neko.yml` builds the cdylib; the manager's CMake step links
-  the staged `libstore.so` into `libneko.so`; `store/build.rs` supplies the
-  SONAME so the device linker finds it at runtime.
+  the Rust path. `neko.yml` builds the cdylib; Bazel links the staged
+  `libstore.so` into `libneko.so`; `store/build.rs` supplies the SONAME so the
+  device linker finds it at runtime.
 - `bootparse` (Git dependency) — the boot/vendor_boot image library the patcher
   is built on: AOSP headers via bindgen, block extraction with compression
   detection, a newc `cpio` reader/writer and the vendor_boot repacker.
 
-`ncore`, `boot`, `jni` and `store` are built through the root Bazel workspace by
+The manager's C++ JNI bridge lives in `manager/app/src/main/cpp/jni/` and is
+built as `libneko.so` by the Bazel target `//manager/app/src/main/cpp:libneko.so`.
+It owns the control-channel ioctl calls, profile/feature persistence through
+`libstore.so`, root file reads and the call into `libboot.so` for init_boot
+patching. Its sources are grouped by responsibility:
+
+- `include/` — public headers (`control.hpp`, `store.hpp`, `root_file.hpp`,
+  `boot.hpp`, `jni_util.hpp`, `process.hpp`, `logging.hpp`)
+- `src/` — implementations and the JNI entry points in `neko_jni.cpp`
+
+`ncore`, `boot` and `store` are built through the root Bazel workspace by
 the standalone [neko.yml](../.github/workflows/neko.yml) workflow
 (`bazel build //neko:libncore //neko:libboot //neko:libstore`). Its `neko-arm64`
-artifact contains `libncore.so` (signed), `libboot.so`, `libjni.so` and
-`libstore.so`;
+artifact contains `libncore.so` (signed), `libboot.so` and `libstore.so`;
 `build.yml` stages them into `manager/app/src/main/jniLibs/arm64-v8a`.
-The standalone C++ su executable (`libsu.so`) is built by the app's CMake step
-under `manager/app/src/main/cpp/su`. The kernel's boot-time ncore
+The standalone C++ su executable (`libsu.so`) is built under
+`manager/app/src/main/cpp/su`. The kernel's boot-time ncore
 bootstrap only installs the verified `libncore.so` as `/data/adb/ncore`, then
 runs `ncore install` to copy `libsu.so` from the native library directory of
 the package authenticated by the manager certificate to `/data/adb/su` with
 mode 0755; the manager's bootstrap installer runs the same `install` command.
-The kernel redirects `/system/bin/su` there directly. `libjni.so` carries a `DT_NEEDED`
-entry for `libboot.so`, so the two must be staged together. The manager's
+The kernel redirects `/system/bin/su` there directly. The manager's
 `libneko.so`, the init wrapper (`libinit.so`) and `libsu.so` are built by the
-app's Bazel CMake-equivalent C++ targets and link the staged `libstore.so`.
+app's Bazel C++ targets; `libneko.so` links the staged `libstore.so` and
+`libboot.so`, so all three must be present in `jniLibs`.
 Rust userspace libraries are produced by the Bazel targets
 `//neko:libncore`, `//neko:libboot` and `//neko:libstore`.
 

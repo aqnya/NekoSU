@@ -18,10 +18,8 @@
 
 -keep class me.aqnya.nekosu.neko.NekoNative { *; }
 
-# init_boot 安装器走 libjni.so（neko/jni），符号名固定为
-# Java_me_nekosu_aqnya_core_Ncore_*，类名/方法名不能混淆。
--keep class me.aqnya.nekosu.core.Ncore { *; }
--keep class me.aqnya.nekosu.core.NcoreLoader { *; }
+# 管理器 JNI 桥的入口在
+# manager/app/src/main/cpp/jni/src/neko_jni.cpp，方法名不能混淆。
 -keepclasseswithmembernames,includedescriptorclasses class * {
     native <methods>;
 }

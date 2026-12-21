@@ -3,10 +3,10 @@
  * NekoSU ncore command line.
  *
  * Upstream ksud carries boot patching, LKM late-loading, sulog, feature and
- * profile commands. NekoSU keeps the boot image patchers in neko/jni (not
- * loaded by the current manager) and drives profiles/features through the
- * manager's C++ JNI bridge, so only the module runtime, resetprop entry point
- * and daemon install remain. The `su` executable is a separate C++ target.
+ * profile commands. NekoSU keeps the boot image patchers in neko/boot and
+ * drives profiles/features through the manager's C++ JNI bridge, so only the
+ * module runtime, resetprop entry point and daemon install remain. The `su`
+ * executable is a separate C++ target.
  *
  * Manager recognition moved from the kernel module into `src/manager/` (a
  * user-space port of manager/abx.c + manager.c).  There is no fsnotify

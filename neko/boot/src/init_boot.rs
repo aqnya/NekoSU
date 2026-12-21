@@ -2,8 +2,8 @@
 /*
  * Patch an init_boot v3/v4 image with the NekoSU init wrapper and LKM.
  *
- * Moved here from neko/jni/src/patch/init_boot.rs when the patcher was split
- * into libboot.so. The behaviour is unchanged: the original /init is kept as
+ * Moved out of the old Rust JNI bridge when the patcher was split into
+ * libboot.so. The behaviour is unchanged: the original /init is kept as
  * /init.real, the wrapper is installed as /init, the LKM as /nksu.ko, and a
  * marker tells ncore that this ramdisk carries the perinit runner.
  */

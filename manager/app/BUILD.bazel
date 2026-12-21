@@ -48,7 +48,7 @@ cc_import(
 
 cc_import(
     name = "libneko_import",
-    shared_library = "//manager/app/src/main/cpp:neko",
+    shared_library = "//manager/app/src/main/cpp:libneko.so",
 )
 
 cc_import(

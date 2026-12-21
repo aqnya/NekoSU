@@ -9,7 +9,7 @@
  *
  * It is included by the kernel module (kernel/manager/ioctl.h) and the ncore
  * userspace runtime (neko/ncore); the Compose manager reaches the same ABI
- * through its C++ JNI bridge (manager/app/src/main/cpp/neko_jni.cpp).  Keep it
+ * through its C++ JNI bridge (manager/app/src/main/cpp/jni/).  Keep it
  * portable between kernel and userspace:
  * only <linux/ioctl.h> and <linux/types.h> may be used.
  */

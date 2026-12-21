@@ -7,9 +7,10 @@ license.workspace = true
 
 [lib]
 name = "boot"
-# cdylib is the shipped libboot.so (linked by libjni via DT_NEEDED). The rlib
-# target exists only so this crate is a valid Cargo build-dependency for jni;
-# libjni never `use`s it as a Rust crate, so its code is not statically linked.
+# cdylib is the shipped libboot.so (linked by libneko.so via DT_NEEDED). The
+# rlib target exists only to keep the crate usable as a Rust dependency; the
+# JNI bridge never `use`s it as a Rust crate, so its code is not statically
+# linked.
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

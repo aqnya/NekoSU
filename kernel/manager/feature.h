@@ -14,7 +14,7 @@
  *
  * Feature ids are a wire contract shared with the manager; keep them in sync
  * with the kernel UAPI header and the manager's JNI bridge
- * (manager/app/src/main/cpp/neko_jni.cpp).
+ * (manager/app/src/main/cpp/jni/).
  */
 #define NKSU_FEATURE_SELINUX_HIDE 1
 #define NKSU_FEATURE_UMOUNT 2
