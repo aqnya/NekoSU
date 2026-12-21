@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       # DDK images are built and published from git@github.com:nksu-crew/ddk.git.
-      image: ghcr.io/nksu-crew/ddk:${{ matrix.kmi }}-20261221-2
+      image: ghcr.io/nksu-crew/ddk:${{ matrix.kmi }}-20261221-3
       options: --privileged
       credentials:
         username: ${{ github.actor }}
@@ -50,7 +50,7 @@ jobs:
     env:
       BAZEL_VERSION: 9.3.3
       BAZEL_SHA256: 24f30faa845410547a4fdeaa8d083e2eb9e95438b996ca76a0102ff8ef171334
-      DDK_RELEASE: "20261221-2"
+      DDK_RELEASE: "20261221-3"
       NKSU_DEBUG: ${{ inputs.debug }}
       NKSU_DEBUG_FLAG: ${{ inputs.debug && 'y' || 'n' }}
       KMI: ${{ matrix.kmi }}
