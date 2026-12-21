@@ -13,7 +13,6 @@ mod android {
     pub const BINARY_DIR: &str = concatcp!(WORKING_DIR, "bin/");
     pub const LOG_DIR: &str = concatcp!(WORKING_DIR, "log/");
 
-    pub const KSURC_PATH: &str = concatcp!(WORKING_DIR, ".ksurc");
     pub const DAEMON_PATH: &str = concatcp!(ADB_DIR, "ncore");
     pub const SU_PATH: &str = concatcp!(ADB_DIR, "su");
 
