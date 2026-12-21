@@ -7,13 +7,11 @@ members = [
     "third_party/ksu_props/crates/prop-rs-android",
     "kzcall",
     "proto",
-    "store",
 ]
 
 default-members = [
     "ncore",
     "boot",
-    "store",
 ]
 resolver = "3"
 

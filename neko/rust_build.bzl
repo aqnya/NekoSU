@@ -49,7 +49,6 @@ cargo build --release --locked --target "$target" \
 
 mkdir -p "$out"
 cp "$target_dir/$target/release/ncore" "$out/libncore.so"
-cp "$target_dir/$target/release/libstore.so" "$out/libstore.so"
 cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 """,
         mnemonic = "RustNeko",
@@ -64,7 +63,7 @@ cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 
 neko_rust_bundle = rule(
     implementation = _neko_rust_bundle_impl,
-    doc = "Builds libncore.so, libstore.so and libboot.so from the neko Cargo workspace.",
+    doc = "Builds libncore.so and libboot.so from the neko Cargo workspace.",
     attrs = {
         "srcs": attr.label_list(
             allow_files = True,

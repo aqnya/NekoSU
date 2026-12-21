@@ -16,17 +16,6 @@ NekoSU's userspace runtime.
   (`nksu_boot_patch_init_boot` / `nksu_boot_free_string`) declared by
   `boot/include/boot.h` and called from the C++ JNI bridge. Building it as a
   shared object lets the patcher evolve independently of the JNI layer.
-- `store/` — the legacy profile/feature store C ABI backed by
-  `/data/adb/nksu/profile`, built as `libstore.so` and declared in
-  `store/include/nksu_store.h`. The live UID profile and feature tables are
-  owned by the kernel: it writes a snapshot to
-  `/data/adb/nksu/profile.snapshot` and `/data/adb/nksu/feature` on every
-  mutation and restores them once `/data` is ready at boot, so userspace no
-  longer replays either table. The C ABI exchanges the `nksu_profile_entry`
-  and `nksu_feature_entry` structs; the protobuf encoding remains internal to
-  the Rust path. `neko.yml` builds the cdylib; Bazel links the staged
-  `libstore.so` into `libneko.so`; `store/build.rs` supplies the SONAME so the
-  device linker finds it at runtime.
 - `bootparse` (Git dependency) — the boot/vendor_boot image library the patcher
   is built on: AOSP headers via bindgen, block extraction with compression
   detection, a newc `cpio` reader/writer and the vendor_boot repacker.
@@ -41,10 +30,10 @@ kernel. Its sources are grouped by responsibility:
   `jni_util.hpp`, `process.hpp`, `logging.hpp`)
 - `src/` — implementations and the JNI entry points in `neko_jni.cpp`
 
-`ncore`, `boot` and `store` are built through the root Bazel workspace by
+`ncore` and `boot` are built through the root Bazel workspace by
 the standalone [neko.yml](../.github/workflows/neko.yml) workflow
-(`bazel build //neko:libncore //neko:libboot //neko:libstore`). Its `neko-arm64`
-artifact contains `libncore.so` (signed), `libboot.so` and `libstore.so`;
+(`bazel build //neko:libncore //neko:libboot`). Its `neko-arm64`
+artifact contains `libncore.so` (signed) and `libboot.so`;
 `build.yml` stages them into `manager/app/src/main/jniLibs/arm64-v8a`.
 The standalone C++ su executable (`libsu.so`) is built under
 `manager/app/src/main/cpp/su` and signed by its Bazel target. The kernel's
@@ -53,49 +42,14 @@ boot-time ncore bootstrap installs the verified `libncore.so` as
 to finish the runtime setup. The manager's bootstrap installer runs the same
 `install` command. The kernel redirects `/system/bin/su` there directly. The manager's
 `libneko.so`, the init wrapper (`libinit.so`) and `libsu.so` are built by the
-app's Bazel C++ targets; `libneko.so` links the staged `libstore.so` and
-`libboot.so`, so all three must be present in `jniLibs`.
+app's Bazel C++ targets; `libneko.so` links the staged `libboot.so`.
 Rust userspace libraries are produced by the Bazel targets
-`//neko:libncore`, `//neko:libboot` and `//neko:libstore`.
+`//neko:libncore` and `//neko:libboot`.
 
 Local manager builds need the Rust `.so` files in
 `manager/app/src/main/jniLibs/arm64-v8a`; build them with
-`ANDROID_NDK_HOME=... bazel build //neko:libncore //neko:libboot //neko:libstore`
+`ANDROID_NDK_HOME=... bazel build //neko:libncore //neko:libboot`
 or download the artifact from a neko.yml run.
-
-### Store C ABI
-
-`libstore.so` exposes the profile/feature store through
-`store/include/nksu_store.h`. The header is self-contained and uses plain
-structs (`nksu_profile_entry`, `nksu_feature_entry`); `*_list` returns one
-malloc-owned block that the caller releases with `nksu_store_free`. Build and
-link it with:
-
-```sh
-cd neko
-cargo build -p store --release
-cc client.c -I store/include -L target/release -lstore
-```
-
-A minimal client:
-
-```c
-nksu_feature_entry entry = {.id = 1, .value = 1};
-nksu_store_feature_save(&entry);
-
-nksu_feature_entry *features = NULL;
-size_t count = 0;
-if (nksu_store_feature_list(&features, &count) == NKSU_STORE_OK) {
-    for (size_t i = 0; i < count; i++) {
-        /* features[i].id, features[i].value */
-    }
-    nksu_store_free(features);
-}
-```
-
-Writes require root and update `/data/adb/nksu/profile`; `*_list` results are
-released with `nksu_store_free`. Live profiles are persisted by the kernel to
-`/data/adb/nksu/profile.snapshot` and restored before userspace runs.
 
 Most Rust dependencies come from crates.io or are vendored under `third_party/`
 (`prop-rs`/`prop-rs-android`). The patcher's `bootparse` dependency is pinned to

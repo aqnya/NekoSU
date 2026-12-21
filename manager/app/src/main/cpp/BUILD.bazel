@@ -31,7 +31,6 @@ cc_binary(
         "//neko:neko_headers",
         "//:uapi_headers",
         "//manager/app:libboot_prebuilt",
-        "//manager/app:libstore_prebuilt",
         "//manager/app/src/main/cpp/third_party:nativehelper",
     ],
 )

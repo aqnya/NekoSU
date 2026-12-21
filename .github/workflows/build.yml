@@ -216,7 +216,6 @@ jobs:
         rm -f "$jni"/*.so
         cp neko-prebuilt/*.so "$jni"/
         test -f "$jni/libncore.so"
-        test -f "$jni/libstore.so"
         test -f "$jni/libboot.so"
         ls -lh "$jni"
 

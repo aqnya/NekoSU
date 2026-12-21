@@ -35,16 +35,16 @@ the resulting `versionCode`, `versionName` and application ID. The Kotlin
 namespace (`me.aqnya.nekosu` for `R` and source imports) stays fixed so the
 manager can still be authenticated by signing certificate and shared UID.
 
-The Rust userspace binaries (`libncore.so`, `libboot.so`, `libstore.so`) are
+The Rust userspace binaries (`libncore.so`, `libboot.so`) are
 built by the [neko.yml](../.github/workflows/neko.yml) workflow through the
-Bazel targets `//neko:libncore`, `//neko:libboot` and `//neko:libstore` for
+Bazel targets `//neko:libncore` and `//neko:libboot` for
 `aarch64-linux-android` / `arm64-v8a`. CI stages those `.so` artifacts into
 `manager/app/src/main/jniLibs/arm64-v8a` before the manager build runs.
 Bazel builds the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`) and
 the standalone `su` executable (`libsu.so`) with the Android NDK toolchain via
 `rules_android_ndk`, then packages all native libraries from `jniLibs` and the
-C++ targets. `libneko.so` links against the staged `libstore.so` and
-`libboot.so` and records them as `DT_NEEDED`, so both must be present.
+C++ targets. `libneko.so` links against the staged `libboot.so` and records it
+as `DT_NEEDED`, so it must be present.
 
 The kernel's boot-time ncore bootstrap walks `/data/app` for the signed
 `libncore.so` and `libsu.so` extracted from the manager APK, verifies both
@@ -58,10 +58,10 @@ NDK `r29`, a Rust toolchain with the `aarch64-linux-android` target and
 `libclang`):
 
 ```sh
-ANDROID_NDK_HOME=/path/to/ndk bazel build //neko:libncore //neko:libboot //neko:libstore
+ANDROID_NDK_HOME=/path/to/ndk bazel build //neko:libncore //neko:libboot
 ```
 
-Place `libncore.so`, `libboot.so` and `libstore.so` in
+Place `libncore.so` and `libboot.so` in
 `manager/app/src/main/jniLibs/arm64-v8a`; `libncore.so` must be signed by the
 same key as the kernel's ncore signature. The `//neko:libncore` and
 `//manager/app/src/main/cpp:libsu.so` Bazel targets append the RSA-4096

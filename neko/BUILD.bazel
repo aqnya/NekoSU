@@ -8,11 +8,9 @@ cc_library(
     name = "neko_headers",
     hdrs = [
         "boot/include/boot.h",
-        "store/include/nksu_store.h",
     ],
     includes = [
         "boot/include",
-        "store/include",
     ],
     visibility = ["//visibility:public"],
 )
@@ -32,7 +30,6 @@ neko_rust_bundle(
             "ncore/assets/**",
             "ncore/bin/**",
             "boot/include/**",
-            "store/include/**",
         ],
         exclude = [
             "target/**",
@@ -48,14 +45,6 @@ nksu_signed_binary(
     src_subpath = "libncore.so",
     output_name = "libncore.so",
     signing_key = "//signing:signing_key",
-    visibility = ["//visibility:public"],
-)
-
-genrule(
-    name = "libstore",
-    srcs = [":rust_bundle"],
-    outs = ["libstore.so"],
-    cmd = "cp $(location :rust_bundle)/libstore.so $@",
     visibility = ["//visibility:public"],
 )
 
