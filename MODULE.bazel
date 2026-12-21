@@ -123,7 +123,7 @@ maven.install(
         "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1",
         "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1",
         "androidx.navigationevent:navigationevent:1.1.0",
-        "androidx.navigationevent:navigationevent-android:1.1.0",
+        "androidx.navigationevent:navigationevent-android:1.2.0",
         "androidx.navigationevent:navigationevent-compose:1.1.0",
         "androidx.navigationevent:navigationevent-compose-android:1.1.0",
         "androidx.profileinstaller:profileinstaller:1.4.1",
