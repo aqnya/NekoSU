@@ -47,12 +47,17 @@ jobs:
           set -euo pipefail
           mkdir -p release-assets
 
-          mapfile -t apks < <(find artifacts -type f -name '*.apk')
-          if [ "${#apks[@]}" -ne 1 ]; then
-            echo "expected exactly one APK artifact, found ${#apks[@]}" >&2
+          run_id="${{ steps.run.outputs.run_id }}"
+          mapfile -t artifact_ids < <(gh api "repos/${GH_REPO}/actions/runs/${run_id}/artifacts" --paginate --jq '.artifacts[] | select(.name | endswith(".apk")) | .id')
+          if [ "${#artifact_ids[@]}" -ne 1 ]; then
+            echo "expected exactly one APK artifact, found ${#artifact_ids[@]}" >&2
             exit 1
           fi
-          cp "${apks[0]}" "release-assets/NekoSU-${TAG}.apk"
+          curl -fsSL \
+            -H "Authorization: token ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -o "release-assets/NekoSU-${TAG}.apk" \
+            "https://api.github.com/repos/${GH_REPO}/actions/artifacts/${artifact_ids[0]}/zip"
 
           mapfile -t kos < <(find artifacts -type f -name '*_nksu.ko')
           if [ "${#kos[@]}" -eq 0 ]; then
