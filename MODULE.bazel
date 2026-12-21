@@ -56,7 +56,7 @@ maven.install(
         "androidx.arch.core:core-common:2.2.0",
         "androidx.arch.core:core-runtime:2.2.0",
         "androidx.autofill:autofill:1.0.0",
-        "androidx.collection:collection:1.6.0",
+        "androidx.collection:collection:1.7.0",
         "androidx.collection:collection-jvm:1.6.0",
         "androidx.collection:collection-ktx:1.6.0",
         "androidx.compose.animation:animation:1.13.1",
