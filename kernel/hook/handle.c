@@ -6,13 +6,11 @@
 #include <linux/errno.h>
 #include <linux/fs.h>
 #include <linux/kernel.h>
-#include <linux/mman.h>
 #include <linux/mm.h>
 #include <linux/module.h>
 #include <linux/pid.h>
 #include <linux/rcupdate.h>
 #include <linux/sched.h>
-#include <linux/shmem_fs.h>
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/trace_events.h>
@@ -20,7 +18,6 @@
 #include <linux/uaccess.h>
 #include <linux/version.h>
 #include <linux/stat.h>
-#include <asm/barrier.h>
 #include <asm/ptrace.h>
 #include <asm/unistd.h>
 
@@ -61,32 +58,20 @@ long handle_prctl_hooks(struct pt_regs *regs)
 }
 
 /*
- * The su redirect path strings (the standalone su executable for exec,
- * /system/bin/sh for stat/access) live in one private shmem page, created at boot.
+ * Redirect /system/bin/su for managed profiles by rewriting the user's path
+ * string in place for the duration of the syscall.  The original path is 15
+ * bytes including its NUL, while the exec target /data/adb/su is 13 bytes and
+ * the stat/access target /system/bin/sh is 15 bytes, so both replacements fit
+ * in the caller's existing buffer.  No extra page mapping is needed, avoiding
+ * the temporary VMA that would be visible in /proc/<pid>/maps.
  *
- * They are mapped into the caller only for the syscall that needs them:
- * execve/execveat of /system/bin/su and faccessat/faccessat2/newfstatat/statx
- * of su.  The stat-like syscalls are all hooked together so a timing
- * comparison between e.g. fstatat and statx sees the same wrapper overhead.
- * A persistent mapping in every zygote and app process would itself show up
- * in /proc/<pid>/maps and reveal the module, so the page is mapped right
- * before the original syscall runs and unmapped on failure; a successful exec
- * replaces the mm and drops it anyway.
- *
- * The inode is created by shmem_kernel_file_setup(), which marks it S_PRIVATE
- * so SELinux does not perform inode-level FILE__MAP checks against the target
- * process's domain.  FMODE_WRITE is cleared before the first mapping, so the
- * mapping is shared and read-only and the process cannot replace the target
- * path (a writable or private mapping would allow a racing thread to redirect
- * the privileged exec to an arbitrary binary).
+ * execve/execveat are rewritten to /data/adb/su; faccessat/faccessat2/
+ * newfstatat/statx are rewritten to /system/bin/sh so all stat-like syscalls
+ * have the same wrapper overhead.  The original string is restored when the
+ * original syscall returns without a successful exec.  If the copy fails, exec
+ * fails closed and stat/access run the original path unchanged.
  */
-#define NKSU_PATH_EXEC_OFF 0UL
-#define NKSU_PATH_SH_OFF 64UL
-
-static struct file *nksu_path_file;
-static bool nksu_path_ready;
 static bool nksu_path_hooks_ready;
-static typeof(shmem_kernel_file_setup) *nksu_shmem_kernel_file_setup;
 
 static struct tracepoint *nksu_find_tracepoint(const char *name);
 
@@ -114,86 +99,47 @@ static struct tracepoint *nksu_find_tracepoint(const char *name)
 	return result;
 }
 
-/*
- * Map the staged page read-only into the current process.  The inode is
- * S_PRIVATE, so SELinux skips the inode permission checks, but file_has_perm()
- * still rejects an FD__USE transition from the target process's SID to the
- * SID that created the file; map under the file's own cred.
- */
-static int nksu_path_map_temp(unsigned long *addr_out)
+static void nksu_path_restore(const char __user *upath)
 {
-	const struct cred *old;
-	struct file *file;
-	unsigned long addr;
-
-	*addr_out = 0;
-	if (unlikely(!smp_load_acquire(&nksu_path_ready)))
-		return -ESHUTDOWN;
-	if (unlikely(!current->mm || (current->flags & PF_EXITING)))
-		return -ESRCH;
-	file = READ_ONCE(nksu_path_file);
-	if (unlikely(!file))
-		return -ESHUTDOWN;
-	if (unlikely(!file->f_cred))
-		return -EINVAL;
-
-	old = override_creds(file->f_cred);
-	addr = vm_mmap(file, 0, PAGE_SIZE, PROT_READ, MAP_SHARED, 0);
-	revert_creds(old);
-	if (IS_ERR_VALUE(addr))
-		return (int)addr;
-	*addr_out = addr;
-	return 0;
-}
-
-static void nksu_path_unmap_temp(unsigned long addr)
-{
-	if (addr)
-		vm_munmap(addr, PAGE_SIZE);
+	if (unlikely(copy_to_user((char __user *)upath, SU_PATH, SU_PATH_LEN)))
+		pr_warn_ratelimited("cannot restore su path (pid %d)\n", current->pid);
 }
 
 /*
- * If @upath is /system/bin/su and the caller has a managed profile, map the
- * standalone su redirect page and return the user address of the replacement
- * string. Returns 1 when *new_uaddr is set, 0 to run the original syscall
- * unchanged, and a negative errno when exec cannot safely redirect.
+ * If @upath is /system/bin/su and the caller has a managed profile, overwrite
+ * it in place with @replacement for the duration of the syscall.  Returns 1
+ * when the buffer was rewritten (the caller must restore it before returning),
+ * 0 to run the original syscall unchanged, and a negative errno when exec must
+ * fail closed because the replacement could not be written.
  */
-static int nksu_path_redirect(const char __user *upath, size_t target_off, bool require_target,
-			      unsigned long *new_uaddr, unsigned long *map_addr)
+static int nksu_path_redirect(const char __user *upath, const char *replacement,
+			      size_t replacement_len, bool require_target)
 {
 	char buf[SU_PATH_LEN];
-	unsigned long base;
 	ssize_t len;
-	int ret;
-
-	*new_uaddr = 0;
-	*map_addr = 0;
 
 	if (unlikely(!nksu_profile_has_uid(__kuid_val(task_uid(current)))))
 		return 0;
-	if (unlikely(!upath || !current->mm))
+	if (unlikely(!upath || !current->mm || (current->flags & PF_EXITING)))
 		return 0;
+	if (unlikely(replacement_len > SU_PATH_LEN))
+		return require_target ? -EINVAL : 0;
 
 	len = strncpy_from_user(buf, upath, sizeof(buf));
 	if (unlikely(len != SU_PATH_LEN - 1) || !path_is_su(buf))
 		return 0;
 
-	if (unlikely(target_off >= PAGE_SIZE))
-		return 0;
-
-	ret = nksu_path_map_temp(&base);
-	if (ret) {
+	if (unlikely(copy_to_user((char __user *)upath, replacement, replacement_len))) {
 		if (require_target) {
-			pr_err_ratelimited("refusing su exec without redirect mapping (pid %d): %d\n",
-					   current->pid, ret);
+			pr_err_ratelimited("refusing su exec without redirect write (pid %d)\n",
+					   current->pid);
 			return -EFAULT;
 		}
-		pr_warn_ratelimited("cannot map su redirect page for stat (pid %d): %d\n",
-				    current->pid, ret);
+		pr_warn_ratelimited("cannot write su redirect path for stat (pid %d)\n",
+				    current->pid);
 		return 0;
 	}
-	*map_addr = base;
-	*new_uaddr = base + target_off;
+
 	return 1;
 }
 
@@ -206,27 +152,24 @@ static syscall_fn_t nksu_orig_newfstatat_sys;
 static long nksu_sys_execve(const struct pt_regs *regs)
 {
 	struct pt_regs *r = (struct pt_regs *)regs;
-	unsigned long new_uaddr, map_addr;
+	const char __user *upath = (const char __user *)r->regs[0];
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect((const char __user *)r->regs[0], NKSU_PATH_EXEC_OFF, true,
-				  &new_uaddr, &map_addr);
+	prep = nksu_path_redirect(upath, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0) {
-		r->regs[0] = new_uaddr;
+	if (prep > 0)
 		privilege_escalate_from_profile(NULL);
-	}
 
 	ret = nksu_orig_execve_sys(regs);
-	if (ret)
-		nksu_path_unmap_temp(map_addr);
+	if (prep > 0 && ret)
+		nksu_path_restore(upath);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -234,27 +177,24 @@ static long nksu_sys_execve(const struct pt_regs *regs)
 static long nksu_sys_execveat(const struct pt_regs *regs)
 {
 	struct pt_regs *r = (struct pt_regs *)regs;
-	unsigned long new_uaddr, map_addr;
+	const char __user *upath = (const char __user *)r->regs[1];
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect((const char __user *)r->regs[1], NKSU_PATH_EXEC_OFF, true,
-				  &new_uaddr, &map_addr);
+	prep = nksu_path_redirect(upath, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0) {
-		r->regs[1] = new_uaddr;
+	if (prep > 0)
 		privilege_escalate_from_profile(NULL);
-	}
 
 	ret = nksu_orig_execveat_sys(regs);
-	if (ret)
-		nksu_path_unmap_temp(map_addr);
+	if (prep > 0 && ret)
+		nksu_path_restore(upath);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -262,16 +202,14 @@ static long nksu_sys_execveat(const struct pt_regs *regs)
 static long nksu_sys_path_at(const struct pt_regs *regs, syscall_fn_t orig)
 {
 	struct pt_regs *r = (struct pt_regs *)regs;
-	unsigned long new_uaddr, map_addr;
+	const char __user *upath = (const char __user *)r->regs[1];
 	long ret;
+	int prep;
 
-	ret = nksu_path_redirect((const char __user *)r->regs[1], NKSU_PATH_SH_OFF, false,
-				 &new_uaddr, &map_addr);
-	if (ret > 0)
-		r->regs[1] = new_uaddr;
-
+	prep = nksu_path_redirect(upath, SH_PATH, SH_PATH_LEN, false);
 	ret = orig(regs);
-	nksu_path_unmap_temp(map_addr);
+	if (prep > 0)
+		nksu_path_restore(upath);
 	return ret;
 }
 
@@ -341,26 +279,23 @@ static long nksu_sys_execve_native(const char __user *filename,
 				   const char __user *const __user *argv,
 				   const char __user *const __user *envp)
 {
-	unsigned long new_uaddr, map_addr;
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect(filename, NKSU_PATH_EXEC_OFF, true, &new_uaddr, &map_addr);
+	prep = nksu_path_redirect(filename, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0) {
-		filename = (const char __user *)new_uaddr;
+	if (prep > 0)
 		privilege_escalate_from_profile(NULL);
-	}
 
 	ret = nksu_orig_execve_native(filename, argv, envp);
-	if (ret)
-		nksu_path_unmap_temp(map_addr);
+	if (prep > 0 && ret)
+		nksu_path_restore(filename);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -369,42 +304,38 @@ static long nksu_sys_execveat_native(int dfd, const char __user *filename,
 				     const char __user *const __user *argv,
 				     const char __user *const __user *envp, int flags)
 {
-	unsigned long new_uaddr, map_addr;
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect(filename, NKSU_PATH_EXEC_OFF, true, &new_uaddr, &map_addr);
+	prep = nksu_path_redirect(filename, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0) {
-		filename = (const char __user *)new_uaddr;
+	if (prep > 0)
 		privilege_escalate_from_profile(NULL);
-	}
 
 	ret = nksu_orig_execveat_native(dfd, filename, argv, envp, flags);
-	if (ret)
-		nksu_path_unmap_temp(map_addr);
+	if (prep > 0 && ret)
+		nksu_path_restore(filename);
 	module_put(THIS_MODULE);
 	return ret;
 }
 
 static long nksu_sys_faccessat_native(int dfd, const char __user *filename, int mode)
 {
-	unsigned long new_uaddr, map_addr;
 	long ret;
+	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
-	ret = nksu_path_redirect(filename, NKSU_PATH_SH_OFF, false, &new_uaddr, &map_addr);
-	if (ret > 0)
-		filename = (const char __user *)new_uaddr;
+	prep = nksu_path_redirect(filename, SH_PATH, SH_PATH_LEN, false);
 	ret = nksu_orig_faccessat_native(dfd, filename, mode);
-	nksu_path_unmap_temp(map_addr);
+	if (prep > 0)
+		nksu_path_restore(filename);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -412,16 +343,15 @@ static long nksu_sys_faccessat_native(int dfd, const char __user *filename, int 
 static long nksu_sys_newfstatat_native(int dfd, const char __user *filename,
 				       struct stat __user *statbuf, int flag)
 {
-	unsigned long new_uaddr, map_addr;
 	long ret;
+	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
-	ret = nksu_path_redirect(filename, NKSU_PATH_SH_OFF, false, &new_uaddr, &map_addr);
-	if (ret > 0)
-		filename = (const char __user *)new_uaddr;
+	prep = nksu_path_redirect(filename, SH_PATH, SH_PATH_LEN, false);
 	ret = nksu_orig_newfstatat_native(dfd, filename, statbuf, flag);
-	nksu_path_unmap_temp(map_addr);
+	if (prep > 0)
+		nksu_path_restore(filename);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -446,53 +376,12 @@ static void nksu_path_unhook_all(void)
 
 int __nocfi nksu_path_init(void)
 {
-	char *page;
-	struct file *file;
-	loff_t pos = 0;
-	ssize_t written;
 	int ret;
 
-	if (REDIRECT_TARGET_LEN > NKSU_PATH_SH_OFF || NKSU_PATH_SH_OFF + SH_PATH_LEN > PAGE_SIZE) {
-		pr_err("redirect paths do not fit the staging page\n");
+	if (REDIRECT_TARGET_LEN > SU_PATH_LEN || SH_PATH_LEN > SU_PATH_LEN) {
+		pr_err("su redirect paths do not fit the syscall buffer\n");
 		return -EINVAL;
 	}
-
-	nksu_shmem_kernel_file_setup =
-		(typeof(nksu_shmem_kernel_file_setup))NKSU_KSYM_LOOKUP("shmem_kernel_file_setup");
-	if (unlikely(!nksu_shmem_kernel_file_setup)) {
-		pr_err("unresolved shmem_kernel_file_setup\n");
-		return -ENOENT;
-	}
-
-	page = kzalloc(PAGE_SIZE, GFP_KERNEL);
-	if (!page)
-		return -ENOMEM;
-	memcpy(page + NKSU_PATH_EXEC_OFF, REDIRECT_TARGET, REDIRECT_TARGET_LEN);
-	memcpy(page + NKSU_PATH_SH_OFF, SH_PATH, SH_PATH_LEN);
-
-	file = nksu_shmem_kernel_file_setup("memfd:sh", PAGE_SIZE, 0);
-	if (IS_ERR(file)) {
-		ret = PTR_ERR(file);
-		kfree(page);
-		return ret;
-	}
-
-	written = nksu_kwrite(file, page, PAGE_SIZE, &pos);
-	kfree(page);
-	if (written != (ssize_t)PAGE_SIZE) {
-		pr_err("cannot stage redirect page: %zd\n", written);
-		fput(file);
-		return written < 0 ? (int)written : -EIO;
-	}
-
-	/*
-	 * Drop write access before the first mapping.  mmap_region consults
-	 * f_mode when it builds the VMA flags, so this keeps the page shared,
-	 * read-only and immune to mprotect(PROT_WRITE).
-	 */
-	file->f_mode &= ~FMODE_WRITE;
-	WRITE_ONCE(nksu_path_file, file);
-	smp_store_release(&nksu_path_ready, true);
 
 #ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 	ret = syscall_slot_hook(__NR_execve, nksu_sys_execve, &nksu_orig_execve_sys,
@@ -544,28 +433,17 @@ int __nocfi nksu_path_init(void)
 		goto err_path;
 #endif
 
-	pr_info("staged su redirect paths (mapped on demand)\n");
+	pr_info("su redirect paths rewritten in place\n");
 	return 0;
 
 err_path:
 	nksu_path_unhook_all();
-	smp_store_release(&nksu_path_ready, false);
-	WRITE_ONCE(nksu_path_file, NULL);
-	fput(file);
 	return ret;
 }
 
 void nksu_path_exit(void)
 {
-	struct file *file;
-
-	smp_store_release(&nksu_path_ready, false);
 	nksu_path_unhook_all();
-
-	file = READ_ONCE(nksu_path_file);
-	WRITE_ONCE(nksu_path_file, NULL);
-	if (file)
-		fput(file);
 }
 
 /*
