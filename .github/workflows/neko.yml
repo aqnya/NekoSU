@@ -50,6 +50,7 @@ jobs:
       NDK_VERSION: ${{ inputs.ndk_version || 'r29' }}
       ANDROID_NDK_API_LEVEL: ${{ inputs.api_level || '28' }}
       ANDROID_NDK_HOME: ${{ github.workspace }}/android-ndk
+      CARGO_TARGET_DIR: ${{ github.workspace }}/neko/target
     steps:
     - uses: actions/checkout@v7
       with:
@@ -172,15 +173,50 @@ jobs:
         echo "$RUNNER_TEMP/bazel" >> "$GITHUB_PATH"
         "$RUNNER_TEMP/bazel/bazel" --version
 
-    - name: Cache Rust build artifacts
-      uses: Swatinem/rust-cache@v2
+    - name: Restore Bazel cache
+      id: bazel-cache
+      uses: actions/cache/restore@v6
       with:
-        workspaces: neko -> target
+        path: ~/.cache/bazel
+        key: bazel-neko-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          bazel-neko-${{ runner.os }}-${{ env.BAZEL_VERSION }}-
+
+    - name: Restore Cargo cache
+      id: cargo-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          neko/target
+        key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          cargo-neko-${{ runner.os }}-
 
     - name: Build with Bazel
       run: |
         set -euo pipefail
         bazel build //neko:libncore //neko:libstore //neko:libboot
+
+    - name: Save Bazel cache
+      if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/bazel
+        key: bazel-neko-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Save Cargo cache
+      if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          neko/target
+        key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Stage artifacts
       env:

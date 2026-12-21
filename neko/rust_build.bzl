@@ -41,13 +41,16 @@ export NKSU_GIT_DESCRIBE="$(awk '$1 == "STABLE_NKSU_GIT_DESCRIBE" { print $2 }' 
 work="$(mktemp -d "${TMPDIR:-/tmp}/neko-cargo.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
+target_dir="${CARGO_TARGET_DIR:-$work/target}"
+mkdir -p "$target_dir"
+
 cargo build --release --locked --target "$target" \
-    --target-dir "$work/target" --manifest-path neko/Cargo.toml
+    --target-dir "$target_dir" --manifest-path neko/Cargo.toml
 
 mkdir -p "$out"
-cp "$work/target/$target/release/ncore" "$out/libncore.so"
-cp "$work/target/$target/release/libstore.so" "$out/libstore.so"
-cp "$work/target/$target/release/libboot.so" "$out/libboot.so"
+cp "$target_dir/$target/release/ncore" "$out/libncore.so"
+cp "$target_dir/$target/release/libstore.so" "$out/libstore.so"
+cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 """,
         mnemonic = "RustNeko",
         progress_message = "Building neko Rust userspace libraries",

@@ -68,14 +68,13 @@ jobs:
     with:
       debug: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.debug != 'false' }}
 
-  # Each kernel commit leaves one "ko-<kmi>-..." and one "ccache-<kmi>-..." cache
-  # entry per KMI behind, and nothing removed them, so the repository's cache
-  # list only ever grew.  For every cache prefix keep the entry built from the
-  # current sources and the most recent one, and delete the rest.
-  prune-ko-caches:
-    name: Prune stale kernel module caches
-    needs: ko
-    if: github.event_name != 'pull_request'
+  # Every matrix leg and every commit leaves ko, ccache, Bazel, and Cargo cache
+  # entries behind.  For each cache prefix keep the entry built from the current
+  # kernel sources (where relevant) and the most recent one, and delete the rest.
+  prune-caches:
+    name: Prune stale build caches
+    needs: [ko, neko, build]
+    if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -84,10 +83,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       # This job has no checkout, so gh cannot infer the repository from git.
       GH_REPO: ${{ github.repository }}
-      SOURCE_HASH: ${{ needs.ko.outputs.source_hash }}
 
     steps:
-    - name: Delete superseded ko and ccache entries
+    - name: Resolve current kernel source hash
+      env:
+        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'manager/tools/**') }}
+      run: echo "SOURCE_HASH=$SOURCE_HASH" >> "$GITHUB_ENV"
+
+    - name: Delete superseded cache entries
       run: |
         set -euo pipefail
         gh cache list --limit 1000 --json id,key,createdAt > "$RUNNER_TEMP/caches.json"
@@ -101,23 +104,44 @@ jobs:
         with open(os.path.join(os.environ["RUNNER_TEMP"], "caches.json"), encoding="utf-8") as handle:
             caches = json.load(handle)
 
-        # ko-<kmi>-<ddk release>-<debug>-<source hash>, and the same for ccache-.
-        # Nothing else in the cache list matches this shape.
-        key_format = re.compile(
+        # ko/ccache keys include the source hash so the cache for the current
+        # sources is always retained while superseded hashes are pruned.
+        kernel_key = re.compile(
             r"^(?P<prefix>(?:ko|ccache)-.+-(?:true|false))-(?P<hash>[0-9a-f]{64})$"
         )
+        # Bazel/Cargo keys rotate by workflow run; keep only the latest per OS.
+        bazel_key = re.compile(
+            r"^(?P<prefix>bazel-(?:manager|neko)-[^-]+)-[^-]+-[0-9]+-[0-9]+$"
+        )
+        cargo_key = re.compile(
+            r"^(?P<prefix>cargo-neko-[^-]+)-[0-9]+-[0-9]+$"
+        )
+        # One-off cleanup for the former monolithic Bazel cache key.
+        legacy_bazel_key = re.compile(r"^bazel-[^-]+-[^-]+-[0-9a-f]{64}$")
 
         groups = {}
-        for cache in caches:
-            match = key_format.match(cache.get("key") or "")
-            if match:
-                groups.setdefault(match.group("prefix"), []).append((cache, match.group("hash")))
-
         stale = []
-        for prefix, entries in sorted(groups.items()):
+        for cache in caches:
+            key = cache.get("key") or ""
+            match = kernel_key.match(key)
+            if match:
+                groups.setdefault(("kernel", match.group("prefix")), []).append((cache, match.group("hash")))
+                continue
+            match = bazel_key.match(key)
+            if match:
+                groups.setdefault(("latest", match.group("prefix")), []).append((cache, None))
+                continue
+            match = cargo_key.match(key)
+            if match:
+                groups.setdefault(("latest", match.group("prefix")), []).append((cache, None))
+                continue
+            if legacy_bazel_key.match(key):
+                stale.append(cache)
+
+        for (kind, prefix), entries in sorted(groups.items()):
             newest = max(entries, key=lambda item: item[0].get("createdAt") or "")
             for cache, digest in entries:
-                if cache is not newest[0] and digest != keep_hash:
+                if cache is not newest[0] and (kind != "kernel" or digest != keep_hash):
                     stale.append(cache)
 
         print(f"Cache prefixes: {len(groups)}; superseded entries: {len(stale)}")
@@ -256,11 +280,14 @@ jobs:
         fi
         ls -1 "$sdk/platforms" "$sdk/build-tools"
 
-    - name: Cache Bazel
-      uses: actions/cache@v6
+    - name: Restore Bazel cache
+      id: bazel-cache
+      uses: actions/cache/restore@v6
       with:
         path: ~/.cache/bazel
-        key: bazel-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ hashFiles('.bazelversion', 'MODULE.bazel', '.bazelrc', 'manager/**/BUILD.bazel', 'manager/tools/**') }}
+        key: bazel-manager-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          bazel-manager-${{ runner.os }}-${{ env.BAZEL_VERSION }}-
 
     - name: Cache Android NDK
       id: ndk-cache
@@ -412,6 +439,14 @@ jobs:
               done
         fi
         exit "$status"
+
+    - name: Save Bazel cache
+      if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/bazel
+        key: bazel-manager-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Sign release APK
       env:
