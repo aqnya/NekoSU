@@ -87,5 +87,6 @@ The module is written to `bazel-bin/kernel/nksu.ko`. Set `NKSU_DEBUG_FLAG=n`
 to build without debug mode. `KDIR` and the compiler environment (`CC`,
 `HOSTCC`, `HOSTCXX`) are forwarded to Kbuild through `.bazelrc`.
 
-CI builds the full KMI matrix with prebuilt DDK images and the same Bazel
+CI builds the full KMI matrix with prebuilt DDK images published from
+[`nksu-crew/ddk`](https://github.com/nksu-crew/ddk) and the same Bazel
 target; see [.github/workflows/ko.yml](../.github/workflows/ko.yml).

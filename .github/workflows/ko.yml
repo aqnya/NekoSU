@@ -38,7 +38,7 @@ jobs:
     env:
       BAZEL_VERSION: 9.3.3
       BAZEL_SHA256: 24f30faa845410547a4fdeaa8d083e2eb9e95438b996ca76a0102ff8ef171334
-      DDK_RELEASE: "20260828"
+      DDK_RELEASE: "20261221"
       NKSU_DEBUG: ${{ inputs.debug }}
       KMI: ${{ matrix.kmi }}
     outputs:
@@ -99,7 +99,8 @@ jobs:
           debug_flag="y"
         fi
 
-        image="ghcr.io/ylarod/ddk:${KMI}-${DDK_RELEASE}"
+        # DDK images are built and published from git@github.com:nksu-crew/ddk.git.
+        image="ghcr.io/nksu-crew/ddk:${KMI}-${DDK_RELEASE}"
         echo "image: $image"
 
         docker run --rm \

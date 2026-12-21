@@ -37,7 +37,9 @@ export LLVM="${LLVM:-1}"
 export LLVM_IAS="${LLVM_IAS:-1}"
 
 debug="${NKSU_DEBUG_FLAG:-y}"
-make_args=(CONFIG_NKSU=m "CONFIG_NKSU_DEBUG=$debug")
+# External modules resolve unexported kernel symbols at runtime through
+# kernel/lib/symbol, so modpost must warn rather than fail on missing exports.
+make_args=(CONFIG_NKSU=m "CONFIG_NKSU_DEBUG=$debug" "KBUILD_MODPOST_WARN=1")
 if [ -n "${CC:-}" ]; then
     make_args+=("CC=$CC")
 fi
