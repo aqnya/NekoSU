@@ -137,7 +137,7 @@ maven.install(
         "androidx.versionedparcelable:versionedparcelable:1.1.1",
         "androidx.webkit:webkit:1.18.0",
         "androidx.window:window:1.5.1",
-        "androidx.window:window-core:1.5.0",
+        "androidx.window:window-core:1.5.1",
         "androidx.window:window-core-android:1.5.1",
         "com.google.guava:listenablefuture:1.0",
         "com.materialkolor:material-color-utilities:4.1.1",
