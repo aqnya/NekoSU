@@ -58,7 +58,7 @@ maven.install(
         "androidx.autofill:autofill:1.3.0",
         "androidx.collection:collection:1.7.0",
         "androidx.collection:collection-jvm:1.6.0",
-        "androidx.collection:collection-ktx:1.6.0",
+        "androidx.collection:collection-ktx:1.7.0",
         "androidx.compose.animation:animation:1.13.1",
         "androidx.compose.animation:animation-android:1.13.1",
         "androidx.compose.animation:animation-core:1.13.1",
