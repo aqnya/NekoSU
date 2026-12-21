@@ -226,19 +226,40 @@ fn manager_native_lib_dir() -> Result<PathBuf> {
     Ok(PathBuf::from(&pkg.native_lib_path))
 }
 
+fn resolve_payload_source(lib_dir: &Path, lib_name: &str) -> Option<PathBuf> {
+    let direct = lib_dir.join(lib_name);
+    if direct.is_file() {
+        return Some(direct);
+    }
+    // packages.xml may record the app's lib/ directory rather than the ABI
+    // subdirectory (lib/arm64/) where PackageManager extracts native libraries.
+    for abi in ["arm64", "arm64-v8a"] {
+        let candidate = lib_dir.join(abi).join(lib_name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    for entry in std::fs::read_dir(lib_dir).ok()?.flatten() {
+        let candidate = entry.path().join(lib_name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
 fn install_payload(
     lib_dir: &Path,
     lib_name: &str,
     description: &str,
     target_path: &str,
 ) -> Result<()> {
-    let source = lib_dir.join(lib_name);
-    if !source.is_file() {
-        bail!(
-            "standalone C++ {description} payload is missing: {}",
-            source.display()
-        );
-    }
+    let source = resolve_payload_source(lib_dir, lib_name).ok_or_else(|| {
+        anyhow::anyhow!(
+            "standalone C++ {description} payload is missing under {}",
+            lib_dir.display()
+        )
+    })?;
     let target = Path::new(target_path);
     ensure_dir_exists(
         target
