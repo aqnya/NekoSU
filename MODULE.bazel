@@ -98,7 +98,7 @@ maven.install(
         "androidx.core:core:1.20.0",
         "androidx.core:core-ktx:1.20.0",
         "androidx.core:core-viewtree:1.0.0",
-        "androidx.customview:customview-poolingcontainer:1.0.0",
+        "androidx.customview:customview-poolingcontainer:1.1.0",
         "androidx.emoji2:emoji2:1.7.0",
         "androidx.graphics:graphics-path:1.1.0",
         "androidx.graphics:graphics-shapes:1.1.0",
