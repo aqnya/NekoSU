@@ -121,15 +121,9 @@ std::string Trim(const std::string &value)
 	return value.substr(begin, end - begin);
 }
 
-bool StartsWith(const std::string &value, const char *prefix)
-{
-	return value.rfind(prefix, 0) == 0;
-}
-
 bool IsPropertyAreaFile(const std::string &path)
 {
-	const size_t prefixLength = std::strlen(kPropertyAreaDir);
-	return path.size() > prefixLength && path.compare(0, prefixLength, kPropertyAreaDir) == 0;
+	return path.starts_with(kPropertyAreaDir);
 }
 
 std::string SerialAreaPath()
@@ -814,7 +808,7 @@ bool IsValidPropertyName(const std::string &name, std::string *error)
 		*error = "illegal character in property name";
 		return false;
 	}
-	if (StartsWith(name, "ctl.")) {
+	if (name.starts_with("ctl.")) {
 		*error = "ctl.* properties are handled by init and cannot be set directly";
 		return false;
 	}
@@ -1065,7 +1059,7 @@ bool SetProperty(const std::string &name, const std::string &value, bool skip_sv
 		*need_rebuild = false;
 	if (!IsValidPropertyName(name, error))
 		return false;
-	bool is_ro = StartsWith(name, "ro.");
+	bool is_ro = name.starts_with("ro.");
 	if (!is_ro && value.size() >= kValueMax) {
 		*error = "values longer than " + std::to_string(kValueMax - 1) +
 			 " bytes are only supported for ro. properties";
@@ -1366,7 +1360,7 @@ bool ParseOptions(const std::vector<std::string> &args, Options *opts, std::stri
 			trailing = true;
 			continue;
 		}
-		if (StartsWith(arg, "--")) {
+		if (arg.starts_with("--")) {
 			std::string name = arg;
 			std::optional<std::string> attached;
 			size_t eq = arg.find('=');
@@ -1520,8 +1514,8 @@ int Run(const std::vector<std::string> &args)
 		bool rebuild = false;
 		if (!SetProperty(key, val, opts.skip_svc, &rebuild, err))
 			return false;
-		bool skip = opts.skip_svc || StartsWith(key, "ro.");
-		if (skip && opts.persistent && StartsWith(key, "persist.")) {
+		bool skip = opts.skip_svc || key.starts_with("ro.");
+		if (skip && opts.persistent && key.starts_with("persist.")) {
 			if (!WritePersistentProperty(key, val)) {
 				*err = "failed to write persistent property " + key;
 				return false;
@@ -1598,7 +1592,7 @@ int Run(const std::vector<std::string> &args)
 				return PrintError("delete failed: " + error);
 			return PrintError(*name + " not found");
 		}
-		if (opts.persistent && StartsWith(*name, "persist.")) {
+		if (opts.persistent && name->starts_with("persist.")) {
 			if (!DeletePersistentProperty(*name)) {
 				return PrintError("failed to delete persistent property " + *name);
 			}
@@ -1659,7 +1653,7 @@ int Run(const std::vector<std::string> &args)
 				return 0;
 			}
 		}
-		if ((opts.persistent || opts.persist_only) && StartsWith(*name, "persist.")) {
+		if ((opts.persistent || opts.persist_only) && name->starts_with("persist.")) {
 			for (const auto &prop : LoadPersistentProperties()) {
 				if (prop.name == *name) {
 					std::printf("%s\n", prop.value.c_str());
