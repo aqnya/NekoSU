@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
@@ -24,9 +23,9 @@ internal object Md3Icons {
             viewportWidth = 24f,
             viewportHeight = 24f,
         ).apply {
-            path(
-                fill = SolidColor(Color.Black),
+            addPath(
                 pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(pathData).toNodes(),
+                fill = SolidColor(Color.Black),
             )
         }.build()
 
@@ -182,15 +181,15 @@ internal object Md3Icons {
     }
     val Fingerprint: ImageVector by lazy {
         outlinedIcon("Fingerprint") {
-            path(
+            addPath(
+                pathData = androidx.compose.ui.graphics.vector.PathParser()
+                    .parsePathString("M6,10a6,6 0,0 1,12 0M8.5,10a3.5,3.5 0,0 1,7 0c0,3.5 -0.8,6.8 -2.5,9.5M12,10v2c0,2.5 -0.6,5 -2,7M4.5,14.5c0.4,-1.3 0.5,-2.8 0.5,-4.5M19,10c0,2 -0.3,4 -1,6")
+                    .toNodes(),
                 fill = null,
                 stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.6f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
-                pathData = androidx.compose.ui.graphics.vector.PathParser()
-                    .parsePathString("M6,10a6,6 0,0 1,12 0M8.5,10a3.5,3.5 0,0 1,7 0c0,3.5 -0.8,6.8 -2.5,9.5M12,10v2c0,2.5 -0.6,5 -2,7M4.5,14.5c0.4,-1.3 0.5,-2.8 0.5,-4.5M19,10c0,2 -0.3,4 -1,6")
-                    .toNodes(),
             )
         }
     }
