@@ -2,10 +2,10 @@ package me.aqnya.nekosu.data
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import ui.feice.mochi.theme.MochiTopBarStyle
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 enum class GlassStyle {
     Regular,
@@ -28,50 +28,66 @@ enum class AppTheme {
     }
 }
 
+/** Data-layer representation of the top bar material; mapped to the UI toolkit in the UI layer. */
+enum class TopBarStyle {
+    Frosted,
+    GradientBlur,
+    SolidFade,
+    TranslucentFade,
+    ;
+
+    companion object {
+        fun from(raw: String?): TopBarStyle? = entries.firstOrNull { it.name == raw }
+    }
+}
+
+data class AppearanceState(
+    val theme: AppTheme = AppTheme.Mochi,
+    val glass: Boolean = false,
+    val glassStyle: GlassStyle = GlassStyle.Regular,
+    val topBarStyle: TopBarStyle = TopBarStyle.Frosted,
+    val tabBadge: Boolean = true,
+)
+
+/**
+ * Appearance preferences backed by [SharedPreferences]. Exposes a [StateFlow] so the UI layer can
+ * observe changes without the data layer depending on Compose runtime APIs.
+ */
 class AppearanceSettings private constructor(
     private val prefs: SharedPreferences,
 ) {
-    var theme by mutableStateOf(AppTheme.from(prefs.getString(KEY_THEME, null)))
-        private set
+    private val _state = MutableStateFlow(readState(prefs))
+    val state: StateFlow<AppearanceState> = _state.asStateFlow()
 
-    var glass by mutableStateOf(prefs.getBoolean(KEY_GLASS, false))
-        private set
-
-    var glassStyle by mutableStateOf(GlassStyle.from(prefs.getString(KEY_GLASS_STYLE, null)))
-        private set
-
-    var topBarStyle by mutableStateOf(
-        MochiTopBarStyle.entries.firstOrNull { it.name == prefs.getString(KEY_TOP_BAR_STYLE, null) }
-            ?: if (prefs.getBoolean(KEY_BLUR, true)) MochiTopBarStyle.Frosted else MochiTopBarStyle.SolidFade,
-    )
-        private set
-
-    var tabBadge by mutableStateOf(prefs.getBoolean(KEY_TAB_BADGE, true))
-        private set
+    val theme: AppTheme get() = _state.value.theme
+    val glass: Boolean get() = _state.value.glass
+    val glassStyle: GlassStyle get() = _state.value.glassStyle
+    val topBarStyle: TopBarStyle get() = _state.value.topBarStyle
+    val tabBadge: Boolean get() = _state.value.tabBadge
 
     fun updateTheme(value: AppTheme) {
-        theme = value
         prefs.edit().putString(KEY_THEME, value.name).apply()
+        _state.update { it.copy(theme = value) }
     }
 
     fun updateGlass(value: Boolean) {
-        glass = value
         prefs.edit().putBoolean(KEY_GLASS, value).apply()
+        _state.update { it.copy(glass = value) }
     }
 
     fun updateGlassStyle(value: GlassStyle) {
-        glassStyle = value
         prefs.edit().putString(KEY_GLASS_STYLE, value.name).apply()
+        _state.update { it.copy(glassStyle = value) }
     }
 
-    fun updateTopBarStyle(value: MochiTopBarStyle) {
-        topBarStyle = value
+    fun updateTopBarStyle(value: TopBarStyle) {
         prefs.edit().putString(KEY_TOP_BAR_STYLE, value.name).apply()
+        _state.update { it.copy(topBarStyle = value) }
     }
 
     fun updateTabBadge(value: Boolean) {
-        tabBadge = value
         prefs.edit().putBoolean(KEY_TAB_BADGE, value).apply()
+        _state.update { it.copy(tabBadge = value) }
     }
 
     companion object {
@@ -96,5 +112,16 @@ class AppearanceSettings private constructor(
         internal fun resetForTests() {
             instance = null
         }
+
+        private fun readState(prefs: SharedPreferences): AppearanceState =
+            AppearanceState(
+                theme = AppTheme.from(prefs.getString(KEY_THEME, null)),
+                glass = prefs.getBoolean(KEY_GLASS, false),
+                glassStyle = GlassStyle.from(prefs.getString(KEY_GLASS_STYLE, null)),
+                topBarStyle =
+                    TopBarStyle.from(prefs.getString(KEY_TOP_BAR_STYLE, null))
+                        ?: if (prefs.getBoolean(KEY_BLUR, true)) TopBarStyle.Frosted else TopBarStyle.SolidFade,
+                tabBadge = prefs.getBoolean(KEY_TAB_BADGE, true),
+            )
     }
 }

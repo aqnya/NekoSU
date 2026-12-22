@@ -17,10 +17,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,13 +33,11 @@ import kotlinx.collections.immutable.toImmutableList
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppListAccess
-import me.aqnya.nekosu.data.InstalledApp
-import me.aqnya.nekosu.data.InstalledAppsRepository
-import me.aqnya.nekosu.data.ProfileTrimmer
+import me.aqnya.nekosu.data.AppSort
 import me.aqnya.nekosu.data.SuProfile
-import me.aqnya.nekosu.data.SuProfileStore
-import me.aqnya.nekosu.data.groupApps
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
+import me.aqnya.nekosu.ui.viewmodel.SuperUserViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.AppIcon
 import me.aqnya.nekosu.ui.mochi.TileColors
 import ui.feice.mochi.basic.MochiBarGroup
@@ -67,10 +63,11 @@ private val AppIconSize = 36.dp
 
 private enum class SortType(
     val labelRes: Int,
+    val sort: AppSort,
 ) {
-    NAME(R.string.sort_by_name),
-    PACKAGE_NAME(R.string.sort_by_package_name),
-    INSTALL_TIME(R.string.sort_by_install_time),
+    NAME(R.string.sort_by_name, AppSort.Name),
+    PACKAGE_NAME(R.string.sort_by_package_name, AppSort.PackageName),
+    INSTALL_TIME(R.string.sort_by_install_time, AppSort.InstallTime),
 }
 
 @Composable
@@ -79,33 +76,19 @@ fun SuperUserScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val apps by InstalledAppsRepository.apps.collectAsState()
-    var reloadKey by rememberSaveable { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var sortType by rememberSaveable { mutableStateOf(SortType.NAME) }
-    var reversed by rememberSaveable { mutableStateOf(false) }
-    var showSystem by rememberSaveable { mutableStateOf(false) }
+    val viewModel = appViewModel<SuperUserViewModel> { SuperUserViewModel(it) }
+    val state by viewModel.state.collectAsState()
     var searchFocused by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val hideKeyboard = rememberHideKeyboard()
 
-    suspend fun refreshApps() {
-        InstalledAppsRepository.refresh(context)
-        ProfileTrimmer.trim(context)
-    }
-
-    LaunchedEffect(reloadKey) { refreshApps() }
-    LaunchedEffect(Unit) {
-        SuProfileStore.refreshFromKernel(context)
-    }
-    val profiles by SuProfileStore.profiles.collectAsState()
-
     val permissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-            reloadKey++
+            viewModel.refresh()
         }
     LaunchedEffect(Unit) {
-        if (AppListAccess.shouldAskOnce(context)) {
+        viewModel.onEnter()
+        if (viewModel.consumePermissionPrompt()) {
             permissionLauncher.launch(AppListAccess.PERMISSION)
         }
     }
@@ -116,75 +99,25 @@ fun SuperUserScreen(
         val observer =
             LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_RESUME) {
-                    if (firstResume) firstResume = false else reloadKey++
+                    if (firstResume) firstResume = false else viewModel.refresh()
                 }
             }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val apps = state.apps
+    val profiles = state.profiles
+    val query = state.query
+    val searching = query.isNotBlank()
+    val currentSort = SortType.entries.firstOrNull { it.sort == state.sort } ?: SortType.NAME
     val rootHeader = stringResource(R.string.mochi_su_section_root)
     val customHeader = stringResource(R.string.mochi_su_section_custom)
     val othersHeader = stringResource(R.string.mochi_su_section_others)
     val recentHeader = stringResource(R.string.mochi_su_section_recent)
-    val searching = query.isNotBlank()
     val sortLabels = SortType.entries.map { stringResource(it.labelRes) }
     val reverseLabel = stringResource(R.string.sort_reverse)
     val systemLabel = stringResource(R.string.show_system_apps)
-
-    val filtered: List<AppGroup> =
-        remember(apps, query, sortType, reversed, showSystem, profiles) {
-            val collator = java.text.Collator.getInstance(java.util.Locale.CHINA)
-            val matched: (InstalledApp) -> Boolean = {
-                it.label.contains(query, ignoreCase = true) ||
-                    it.packageName.contains(query, ignoreCase = true)
-            }
-            val base =
-                apps
-                    .orEmpty()
-                    .filter { showSystem || !it.isSystem }
-                    .filter { !searching || matched(it) }
-            val rank: (InstalledApp) -> Int = { app ->
-                val p = profiles[app.uid]
-                when {
-                    p?.allowSu == true -> 0
-                    p?.isCustom == true -> 1
-                    else -> 2
-                }
-            }
-            val grouped = groupApps(base, rank)
-            val sorted =
-                when (sortType) {
-                    SortType.NAME -> grouped.sortedWith { a, b -> collator.compare(a.title, b.title) }
-                    SortType.PACKAGE_NAME -> grouped.sortedBy { it.primary.packageName }
-                    SortType.INSTALL_TIME -> grouped.sortedByDescending { it.primary.installTime }
-                }
-            val oriented = if (reversed) sorted.reversed() else sorted
-            if (searching) {
-                oriented.map { group ->
-                    group.copy(
-                        matchedPackages =
-                            group.apps
-                                .filter(matched)
-                                .map { it.packageName }
-                                .toSet(),
-                    )
-                }
-            } else {
-                oriented
-            }
-        }
-
-    val recent: List<AppGroup> =
-        remember(apps, showSystem) {
-            val base =
-                apps
-                    .orEmpty()
-                    .filter { showSystem || !it.isSystem }
-            groupApps(base)
-                .sortedByDescending { group -> group.apps.maxOfOrNull { it.installTime } ?: 0L }
-                .take(3)
-        }
 
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.superuser),
@@ -194,10 +127,10 @@ fun SuperUserScreen(
                 val items =
                     buildList {
                         SortType.entries.forEachIndexed { index, type ->
-                            add(MochiItem(sortLabels[index], icon = checkIcon(sortType == type)))
+                            add(MochiItem(sortLabels[index], icon = checkIcon(currentSort == type)))
                         }
-                        add(MochiItem(reverseLabel, icon = checkIcon(reversed)))
-                        add(MochiItem(systemLabel, icon = checkIcon(showSystem)))
+                        add(MochiItem(reverseLabel, icon = checkIcon(state.reversed)))
+                        add(MochiItem(systemLabel, icon = checkIcon(state.showSystem)))
                     }.toImmutableList()
                 MochiBarGroupDropdownItem(
                     expanded = menu,
@@ -205,9 +138,9 @@ fun SuperUserScreen(
                     items = items,
                     onItemClick = { index ->
                         when {
-                            index < SortType.entries.size -> sortType = SortType.entries[index]
-                            index == SortType.entries.size -> reversed = !reversed
-                            else -> showSystem = !showSystem
+                            index < SortType.entries.size -> viewModel.setSort(SortType.entries[index].sort)
+                            index == SortType.entries.size -> viewModel.toggleReversed()
+                            else -> viewModel.toggleShowSystem()
                         }
                     },
                     navId = "su.more",
@@ -216,25 +149,25 @@ fun SuperUserScreen(
             }
         },
         searchBar =
-            if (apps != null && AppListAccess.looksRestricted(apps.orEmpty())) {
+            if (apps != null && state.restricted) {
                 null
             } else {
                 {
                     Box(Modifier.onFocusChanged { searchFocused = it.hasFocus }) {
                         MochiSearchBar(
                             query = query,
-                            onQueryChange = { query = it },
+                            onQueryChange = viewModel::setQuery,
                             onSearch = { hideKeyboard() },
                             placeholder = stringResource(R.string.mochi_search_apps),
                             onCancel = {
-                                query = ""
+                                viewModel.setQuery("")
                                 hideKeyboard()
                             },
                         )
                     }
                 }
             },
-        onRefresh = { runRefresh { refreshApps() } },
+        onRefresh = { runRefresh { viewModel.refreshNow() } },
     ) {
         if (apps == null) {
             item(key = "loading") {
@@ -242,22 +175,20 @@ fun SuperUserScreen(
                     CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
                 }
             }
-        } else if (AppListAccess.looksRestricted(apps.orEmpty())) {
+        } else if (state.restricted) {
             item(key = "perm") {
                 PermissionNotice(
+                    miuiFamily = state.miuiFamily,
                     onOpen = { AppListAccess.openPermissionSettings(context) },
-                    onRetry = { reloadKey++ },
+                    onRetry = { viewModel.refresh() },
                 )
             }
         } else {
-            val rooted = filtered.filter { profiles[it.uid]?.allowSu == true }
-            val custom =
-                filtered.filter { group ->
-                    profiles[group.uid]?.let { !it.allowSu && it.isCustom } == true
-                }
-            val rootedUids = rooted.mapTo(HashSet()) { it.uid }
-            val customUids = custom.mapTo(HashSet()) { it.uid }
-            val others = filtered.filter { it.uid !in rootedUids && it.uid !in customUids }
+            val filtered = state.filtered
+            val rooted = state.sections.rooted
+            val custom = state.sections.custom
+            val others = state.sections.others
+            val recent = state.recent
             when {
                 filtered.isEmpty() -> {
                     item(key = "empty") {
@@ -382,6 +313,7 @@ private fun checkIcon(on: Boolean): (@Composable (androidx.compose.ui.graphics.C
 
 @Composable
 private fun PermissionNotice(
+    miuiFamily: Boolean,
     onOpen: () -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -405,7 +337,7 @@ private fun PermissionNotice(
                 }
                 Text(
                     stringResource(
-                        if (AppListAccess.isMiuiFamily()) R.string.su_perm_summary else R.string.su_perm_summary_generic,
+                        if (miuiFamily) R.string.su_perm_summary else R.string.su_perm_summary_generic,
                     ),
                     style = MochiTheme.textStyles.footnote,
                     color = cs.onSurfaceVariant,

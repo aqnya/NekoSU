@@ -13,8 +13,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.InstallState
-import me.aqnya.nekosu.data.ModuleInstallSession
 import me.aqnya.nekosu.ui.mochi.LogScreen
+import me.aqnya.nekosu.ui.viewmodel.ModuleInstallViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.icons.MochiIonicon
@@ -24,11 +25,12 @@ fun ModuleInstallScreen(
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by ModuleInstallSession.state.collectAsState()
+    val viewModel = appViewModel<ModuleInstallViewModel> { ModuleInstallViewModel() }
+    val state by viewModel.state.collectAsState()
 
     fun leave() {
         if (state.running) return
-        ModuleInstallSession.dismiss()
+        viewModel.dismiss()
         onExit()
     }
 
@@ -49,7 +51,7 @@ fun ModuleInstallScreen(
                 MochiIconButton(
                     onClick = {
                         if (reboot) {
-                            ModuleInstallSession.reboot()
+                            viewModel.reboot()
                         } else {
                             leave()
                         }

@@ -1,21 +1,23 @@
 package me.aqnya.nekosu.ui.mochi
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppTheme
-import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.GlassStyle
+import me.aqnya.nekosu.data.TopBarStyle
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
+import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -28,14 +30,13 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.theme.MochiTopBarStyle
 
 private val TOP_BAR_STYLES =
     listOf(
-        MochiTopBarStyle.Frosted to R.string.theme_top_bar_style_frosted,
-        MochiTopBarStyle.GradientBlur to R.string.theme_top_bar_style_gradient_blur,
-        MochiTopBarStyle.SolidFade to R.string.theme_top_bar_style_solid_fade,
-        MochiTopBarStyle.TranslucentFade to R.string.theme_top_bar_style_translucent_fade,
+        TopBarStyle.Frosted to R.string.theme_top_bar_style_frosted,
+        TopBarStyle.GradientBlur to R.string.theme_top_bar_style_gradient_blur,
+        TopBarStyle.SolidFade to R.string.theme_top_bar_style_solid_fade,
+        TopBarStyle.TranslucentFade to R.string.theme_top_bar_style_translucent_fade,
     )
 
 @Composable
@@ -43,8 +44,8 @@ fun ThemeScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val appearance = AppearanceSettings.get(context)
+    val viewModel = appViewModel<ThemeViewModel> { ThemeViewModel(it) }
+    val appearance by viewModel.state.collectAsState()
     var confirmGlass by rememberSaveable { mutableStateOf(false) }
     val cs = MochiTheme.colorScheme
     val styles = GlassStyle.entries
@@ -71,7 +72,7 @@ fun ThemeScreen(
                                 }.toTypedArray(),
                         ),
                     selectedIndex = AppTheme.entries.indexOf(appearance.theme),
-                    onSelect = { appearance.updateTheme(AppTheme.entries[it]) },
+                    onSelect = { viewModel.setTheme(AppTheme.entries[it]) },
                     leading = { Tile("color-palette", TileColors.Indigo) },
                     leadingStyle = MochiListLeadingStyle.Tile,
                 )
@@ -93,13 +94,13 @@ fun ThemeScreen(
                                 if (on) {
                                     confirmGlass = true
                                 } else {
-                                    appearance.updateGlass(false)
+                                    viewModel.setGlass(false)
                                 }
                             },
                         )
                     },
                     onClick = {
-                        if (appearance.glass) appearance.updateGlass(false) else confirmGlass = true
+                        if (appearance.glass) viewModel.setGlass(false) else confirmGlass = true
                     },
                     leadingStyle = MochiListLeadingStyle.Tile,
                 )
@@ -108,7 +109,7 @@ fun ThemeScreen(
                         stringResource(R.string.theme_glass_style),
                         options = persistentListOf(*styles.map { stringResource(it.label) }.toTypedArray()),
                         selectedIndex = styles.indexOf(appearance.glassStyle),
-                        onSelect = { appearance.updateGlassStyle(styles[it]) },
+                        onSelect = { viewModel.setGlassStyle(styles[it]) },
                         leading = { Tile("layers", TileColors.Indigo) },
                         leadingStyle = MochiListLeadingStyle.Tile,
                     )
@@ -117,7 +118,7 @@ fun ThemeScreen(
                     stringResource(R.string.theme_top_bar_style),
                     options = persistentListOf(*TOP_BAR_STYLES.map { stringResource(it.second) }.toTypedArray()),
                     selectedIndex = TOP_BAR_STYLES.indexOfFirst { it.first == appearance.topBarStyle }.coerceAtLeast(0),
-                    onSelect = { appearance.updateTopBarStyle(TOP_BAR_STYLES[it].first) },
+                    onSelect = { viewModel.setTopBarStyle(TOP_BAR_STYLES[it].first) },
                     leading = { Tile("aperture", TileColors.Teal) },
                     leadingStyle = MochiListLeadingStyle.Tile,
                 )
@@ -138,7 +139,7 @@ fun ThemeScreen(
                     stringResource(R.string.theme_glass_enable),
                     MochiDialogActionRole.Primary,
                     onClick = {
-                        appearance.updateGlass(true)
+                        viewModel.setGlass(true)
                         confirmGlass = false
                     },
                 ),

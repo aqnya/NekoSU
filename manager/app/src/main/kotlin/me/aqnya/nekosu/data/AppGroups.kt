@@ -1,5 +1,8 @@
 package me.aqnya.nekosu.data
 
+import java.text.Collator
+import java.util.Locale
+
 data class AppGroup(
     val uid: Int,
     val apps: List<InstalledApp>,
@@ -54,7 +57,7 @@ fun groupApps(
     apps: List<InstalledApp>,
     rank: (InstalledApp) -> Int = { 0 },
 ): List<AppGroup> {
-    val collator = java.text.Collator.getInstance(java.util.Locale.CHINA)
+    val collator = Collator.getInstance(Locale.CHINA)
     return apps
         .groupBy { it.uid }
         .map { (uid, list) ->
@@ -66,4 +69,92 @@ fun groupApps(
                 ownerName = ownerNameFor(sorted),
             )
         }
+}
+
+enum class AppSort {
+    Name,
+    PackageName,
+    InstallTime,
+}
+
+/** Builds the visible SuperUser app list from raw app/profile data. */
+fun buildSuperUserApps(
+    apps: List<InstalledApp>?,
+    profiles: Map<Int, SuProfile>,
+    query: String,
+    sort: AppSort,
+    reversed: Boolean,
+    showSystem: Boolean,
+): List<AppGroup> {
+    val searching = query.isNotBlank()
+    val collator = Collator.getInstance(Locale.CHINA)
+    val matched: (InstalledApp) -> Boolean = {
+        it.label.contains(query, ignoreCase = true) ||
+            it.packageName.contains(query, ignoreCase = true)
+    }
+    val base =
+        apps
+            .orEmpty()
+            .filter { showSystem || !it.isSystem }
+            .filter { !searching || matched(it) }
+    val rank: (InstalledApp) -> Int = { app ->
+        val p = profiles[app.uid]
+        when {
+            p?.allowSu == true -> 0
+            p?.isCustom == true -> 1
+            else -> 2
+        }
+    }
+    val grouped = groupApps(base, rank)
+    val sorted =
+        when (sort) {
+            AppSort.Name -> grouped.sortedWith { a, b -> collator.compare(a.title, b.title) }
+            AppSort.PackageName -> grouped.sortedBy { it.primary.packageName }
+            AppSort.InstallTime -> grouped.sortedByDescending { it.primary.installTime }
+        }
+    val oriented = if (reversed) sorted.reversed() else sorted
+    return if (searching) {
+        oriented.map { group ->
+            group.copy(
+                matchedPackages =
+                    group.apps
+                        .filter(matched)
+                        .map { it.packageName }
+                        .toSet(),
+            )
+        }
+    } else {
+        oriented
+    }
+}
+
+/** Most recently installed app groups, used as search suggestions. */
+fun recentAppGroups(
+    apps: List<InstalledApp>?,
+    showSystem: Boolean,
+): List<AppGroup> =
+    groupApps(apps.orEmpty().filter { showSystem || !it.isSystem })
+        .sortedByDescending { group -> group.apps.maxOfOrNull { it.installTime } ?: 0L }
+        .take(3)
+
+/** A SuperUser screen split into the three sections rendered when no search is active. */
+data class SuperUserSections(
+    val rooted: List<AppGroup>,
+    val custom: List<AppGroup>,
+    val others: List<AppGroup>,
+)
+
+fun splitSuperUserSections(
+    groups: List<AppGroup>,
+    profiles: Map<Int, SuProfile>,
+): SuperUserSections {
+    val rooted = groups.filter { profiles[it.uid]?.allowSu == true }
+    val custom =
+        groups.filter { group ->
+            profiles[group.uid]?.let { !it.allowSu && it.isCustom } == true
+        }
+    val rootedUids = rooted.mapTo(HashSet()) { it.uid }
+    val customUids = custom.mapTo(HashSet()) { it.uid }
+    val others = groups.filter { it.uid !in rootedUids && it.uid !in customUids }
+    return SuperUserSections(rooted, custom, others)
 }

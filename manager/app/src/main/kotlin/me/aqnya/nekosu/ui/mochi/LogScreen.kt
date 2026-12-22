@@ -14,20 +14,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.LogExport
+import me.aqnya.nekosu.ui.viewmodel.LogSaveResult
+import me.aqnya.nekosu.ui.viewmodel.LogScreenViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.Text
@@ -35,10 +31,6 @@ import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun LogScreen(
@@ -54,46 +46,33 @@ fun LogScreen(
     trailingContent: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var saving by remember { mutableStateOf(false) }
+    val viewModel = appViewModel<LogScreenViewModel> { LogScreenViewModel() }
     val scroll = rememberScrollState()
 
     KeepScreenOn(running)
 
     BackHandler(enabled = running) {}
 
+    LaunchedEffect(Unit) {
+        viewModel.results.collect { result ->
+            val message =
+                when (result) {
+                    is LogSaveResult.Success -> context.getString(R.string.log_screen_saved, result.path)
+                    is LogSaveResult.Failure -> {
+                        context.getString(
+                            R.string.log_screen_save_failed,
+                            result.message ?: context.getString(R.string.log_screen_unknown_error),
+                        )
+                    }
+                }
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     LaunchedEffect(text) {
         if (text.isNotEmpty()) {
             withFrameNanosCompat()
             scroll.animateScrollTo(scroll.maxValue)
-        }
-    }
-
-    fun saveLog() {
-        if (saving || text.isBlank()) return
-        saving = true
-        scope.launch {
-            val name =
-                saveFileNamePrefix + "_" +
-                    SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.getDefault()).format(Date()) + ".log"
-            val saved =
-                runCatching {
-                    val temp = File(context.cacheDir, name).apply { writeText(text) }
-                    LogExport.save(context, temp, name, mimeType)
-                }
-            saving = false
-            val message =
-                saved.fold(
-                    onSuccess = { context.getString(R.string.log_screen_saved, it) },
-                    onFailure = {
-                        context.getString(
-                            R.string.log_screen_save_failed,
-                            it.message ?: context.getString(R.string.log_screen_unknown_error),
-                        )
-                    },
-                )
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -105,7 +84,7 @@ fun LogScreen(
             actions = {
                 MochiBarGroup(navId = "log.screen.actions") {
                     MochiBarGroupItem(
-                        onClick = { saveLog() },
+                        onClick = { viewModel.save(context, text, saveFileNamePrefix, mimeType) },
                         navId = "log.screen.save",
                         contentKey = "download",
                     ) { MochiIonicon("download-outline") }

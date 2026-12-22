@@ -9,6 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object LogExport {
     private const val TAG = "NekoSU/LogExport"
@@ -23,6 +26,21 @@ object LogExport {
     ): String =
         withContext(Dispatchers.IO) {
             saveViaMediaStore(context, file, displayName, mime)
+        }
+
+    /** Writes [text] to a timestamped cache file and exports it to Downloads. */
+    suspend fun saveText(
+        context: Context,
+        text: String,
+        fileNamePrefix: String,
+        mime: String = "text/plain",
+    ): String =
+        withContext(Dispatchers.IO) {
+            val name =
+                fileNamePrefix + "_" +
+                    SimpleDateFormat("yyyy-MM-dd-HH-mm-ss", Locale.getDefault()).format(Date()) + ".log"
+            val temp = File(context.cacheDir, name).apply { writeText(text) }
+            save(context, temp, name, mime)
         }
 
     private fun saveViaMediaStore(

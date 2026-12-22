@@ -35,11 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.DeviceInfo
-import me.aqnya.nekosu.data.DeviceInfoRepository
 import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.NekoStatusRepository
-import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.ui.common.RootTabKey
+import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.TileColors
 import me.aqnya.nekosu.ui.mochi.rememberTileTone
 import me.aqnya.nekosu.ui.mochi.shortKernelVersion
@@ -67,14 +66,12 @@ fun HomeScreen(
     functionalTabs: Boolean = true,
     onOpenInstaller: () -> Unit = {},
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) {
-        NekoStatusRepository.refresh(context)
-        SuProfileStore.refreshFromKernel(context)
-    }
-    val profiles by SuProfileStore.profiles.collectAsState()
-    val status by NekoStatusRepository.state.collectAsState()
-    val device = remember { DeviceInfoRepository.current() ?: DeviceInfoRepository.loadNow(context) }
+    val viewModel = appViewModel<HomeViewModel> { HomeViewModel(it) }
+    LaunchedEffect(Unit) { viewModel.refresh() }
+    val state by viewModel.state.collectAsState()
+    val profiles = state.profiles
+    val status = state.status
+    val device = state.device
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.app_name),
         modifier = modifier,
@@ -98,7 +95,7 @@ fun HomeScreen(
                 )
             }
         }
-        item(key = "info") { SystemInfoSection(device) }
+        item(key = "info") { device?.let { SystemInfoSection(it) } }
         item(key = "support") { SupportSection() }
     }
 }

@@ -29,9 +29,10 @@ import me.aqnya.nekosu.data.SuCapabilities
 import me.aqnya.nekosu.data.SuCapabilityCategories
 import me.aqnya.nekosu.data.SuGroups
 import me.aqnya.nekosu.data.SuProfile
-import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.isValidSelinuxContext
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
+import me.aqnya.nekosu.ui.viewmodel.AppProfileViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.AppIcon
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
@@ -70,15 +71,18 @@ fun AppProfileScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val store by SuProfileStore.profiles.collectAsState()
+    val viewModel =
+        appViewModel<AppProfileViewModel>(key = "app-profile-${group.uid}") {
+            AppProfileViewModel(group.uid, group.primary.packageName)
+        }
+    val profile by viewModel.profile.collectAsState()
     val default = SuProfile.default(group.primary.packageName, group.uid)
-    val profile = store[group.uid] ?: default
     val capabilitySheet = rememberMochiSheetState(initial = MochiSheetDetent.Large)
 
     val groupDescriptions = HashMap<Int, String>(SuGroups.size)
     for (suGroup in SuGroups) groupDescriptions[suGroup.gid] = stringResource(suGroup.descRes)
 
-    fun update(next: SuProfile) = SuProfileStore.save(next)
+    fun update(next: SuProfile) = viewModel.save(next)
 
     MochiLazyCompactTitleScaffold(
         title = group.title,
@@ -187,7 +191,7 @@ fun AppProfileScreen(
                         leading = { Tile("refresh", TileColors.Red) },
                         destructive = true,
                         onClick = {
-                            update(default.copy(allowSu = true))
+                            viewModel.reset()
                             Toast.makeText(context, R.string.profile_reset, Toast.LENGTH_SHORT).show()
                         },
                         leadingStyle = MochiListLeadingStyle.Tile,

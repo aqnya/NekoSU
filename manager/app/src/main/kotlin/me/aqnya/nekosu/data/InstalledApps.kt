@@ -5,14 +5,8 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import android.os.Build
 import android.util.Log
-import android.util.LruCache
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,39 +138,4 @@ object InstalledAppsRepository {
     @Suppress("NewApi")
     private fun isArchived(ai: ApplicationInfo): Boolean =
         if (Build.VERSION.SDK_INT >= 35) runCatching { ai.isArchived }.getOrDefault(false) else false
-}
-
-object AppIcons {
-    private const val ICON_PX = 144
-
-    private val cache =
-        object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
-            override fun sizeOf(
-                key: String,
-                value: ImageBitmap,
-            ): Int = value.width * value.height * 4
-        }
-
-    fun cached(packageName: String): ImageBitmap? = cache.get(packageName)
-
-    suspend fun load(
-        context: Context,
-        packageName: String,
-    ): ImageBitmap? {
-        cache.get(packageName)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                context.packageManager.getApplicationIcon(packageName).toImageBitmap(ICON_PX)
-            }.getOrNull()?.also { cache.put(packageName, it) }
-        }
-    }
-
-    private fun Drawable.toImageBitmap(sizePx: Int): ImageBitmap {
-        val original = bounds
-        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        setBounds(0, 0, sizePx, sizePx)
-        draw(Canvas(bitmap))
-        bounds = original
-        return bitmap.asImageBitmap()
-    }
 }

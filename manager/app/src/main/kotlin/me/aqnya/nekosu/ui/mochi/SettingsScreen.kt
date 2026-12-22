@@ -13,13 +13,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppLanguage
-import me.aqnya.nekosu.data.AppearanceSettings
-import me.aqnya.nekosu.data.LanguageSettings
 import me.aqnya.nekosu.data.LogAction
-import me.aqnya.nekosu.data.LogExportCoordinator
 import me.aqnya.nekosu.data.LogExportState
 import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.NekoStatusRepository
+import me.aqnya.nekosu.ui.viewmodel.SettingsViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
 import ui.feice.mochi.basic.MochiDialog
@@ -39,16 +37,18 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val exportState = LogExportCoordinator.state
-    val appearance = AppearanceSettings.get(context)
-    val language = LanguageSettings.get(context)
+    val viewModel = appViewModel<SettingsViewModel> { SettingsViewModel(it) }
+    val state by viewModel.state.collectAsState()
+    val exportState = state.exportState
+    val appearance = state.appearance
+    val language = state.language
     val languageOptions =
         persistentListOf(
             stringResource(R.string.language_system),
             stringResource(R.string.language_chinese),
             stringResource(R.string.language_english),
         )
-    val status by NekoStatusRepository.state.collectAsState()
+    val status = state.status
 
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.settings),
@@ -59,11 +59,11 @@ fun SettingsScreen(
                 MochiListPickerRow(
                     stringResource(R.string.settings_language),
                     options = languageOptions,
-                    selectedIndex = language.language.ordinal,
+                    selectedIndex = language.ordinal,
                     onSelect = { index ->
                         val next = AppLanguage.entries.getOrNull(index)
-                        if (next != null && next != language.language) {
-                            language.update(next)
+                        if (next != null && next != language) {
+                            viewModel.setLanguage(next)
                             Toast.makeText(context, R.string.language_restart_required, Toast.LENGTH_SHORT).show()
                         }
                     },
@@ -86,7 +86,7 @@ fun SettingsScreen(
                     stringResource(R.string.settings_tab_badges),
                     subtitle = stringResource(R.string.settings_tab_badges_summary),
                     leading = { Tile("notifications", TileColors.Orange) },
-                    trailing = { MochiSwitch(appearance.tabBadge, onCheckedChange = { appearance.updateTabBadge(it) }) },
+                    trailing = { MochiSwitch(appearance.tabBadge, onCheckedChange = { viewModel.setTabBadge(it) }) },
                     leadingStyle = MochiListLeadingStyle.Tile,
                 )
             }
@@ -104,14 +104,14 @@ fun SettingsScreen(
                     stringResource(R.string.save_log),
                     subtitle = stringResource(R.string.save_log_summary),
                     leading = { Tile("save") },
-                    onClick = { LogExportCoordinator.start(context, LogAction.Save) },
+                    onClick = { viewModel.startLogExport(LogAction.Save) },
                     leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 MochiListRow(
                     stringResource(R.string.send_log),
                     subtitle = stringResource(R.string.send_log_summary),
                     leading = { Tile("share") },
-                    onClick = { LogExportCoordinator.start(context, LogAction.Share) },
+                    onClick = { viewModel.startLogExport(LogAction.Share) },
                     leadingStyle = MochiListLeadingStyle.Tile,
                 )
                 MochiListRow(
@@ -143,7 +143,7 @@ fun SettingsScreen(
     (exportState as? LogExportState.ConfirmPartial)?.let { log ->
         MochiDialog(
             visible = true,
-            onDismissRequest = { LogExportCoordinator.cancelPartial() },
+            onDismissRequest = { viewModel.cancelPartialExport() },
             title = stringResource(R.string.log_no_root_title),
             message = stringResource(R.string.log_no_root_message, log.missing),
             icon = { Tile("shield", TileColors.Gray) },
@@ -152,12 +152,12 @@ fun SettingsScreen(
                     MochiDialogAction(
                         stringResource(android.R.string.cancel),
                         MochiDialogActionRole.Cancel,
-                        onClick = { LogExportCoordinator.cancelPartial() },
+                        onClick = { viewModel.cancelPartialExport() },
                     ),
                     MochiDialogAction(
                         stringResource(R.string.log_continue),
                         MochiDialogActionRole.Primary,
-                        onClick = { LogExportCoordinator.confirm(context) },
+                        onClick = { viewModel.confirmPartialExport() },
                     ),
                 ),
         )
@@ -165,7 +165,7 @@ fun SettingsScreen(
     (exportState as? LogExportState.Notice)?.let { notice ->
         MochiDialog(
             visible = true,
-            onDismissRequest = { LogExportCoordinator.dismiss() },
+            onDismissRequest = { viewModel.dismissExportNotice() },
             title = notice.title,
             message = notice.message,
             actions =
@@ -173,7 +173,7 @@ fun SettingsScreen(
                     MochiDialogAction(
                         stringResource(android.R.string.ok),
                         MochiDialogActionRole.Primary,
-                        onClick = { LogExportCoordinator.dismiss() },
+                        onClick = { viewModel.dismissExportNotice() },
                     ),
                 ),
         )

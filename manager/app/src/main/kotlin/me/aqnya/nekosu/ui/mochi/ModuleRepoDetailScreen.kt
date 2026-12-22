@@ -12,11 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,18 +26,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.ModuleInstallSession
-import me.aqnya.nekosu.data.StagedModule
 import me.aqnya.nekosu.data.registry.ModuleInstallService
-import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
-import me.aqnya.nekosu.data.registry.RegistryIntegrityException
 import me.aqnya.nekosu.data.registry.RepoModule
-import me.aqnya.nekosu.data.registry.RepoModuleDetail
 import me.aqnya.nekosu.data.registry.RepoRelease
+import me.aqnya.nekosu.ui.viewmodel.InstallPhase
+import me.aqnya.nekosu.ui.viewmodel.ModuleRepoDetailViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.RepoIcon
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
@@ -68,44 +63,30 @@ import java.util.Locale
 
 private const val TAG = "NekoSU/ModuleRepoDetail"
 
-private sealed interface InstallPhase {
-    data object Idle : InstallPhase
-
-    data class Downloading(
-        val progress: Float,
-    ) : InstallPhase
-
-    data class DownloadFailed(
-        val message: String,
-    ) : InstallPhase
-}
-
 @Composable
 fun ModuleRepoDetailScreen(
     module: RepoModule,
     onBack: () -> Unit,
     onOpenInstall: () -> Unit = {},
     modifier: Modifier = Modifier,
-    source: ModuleRepoSource = ModuleRepoRepository.get(LocalContext.current),
-    installer: ModuleInstallService = ModuleRepoRepository.get(LocalContext.current),
+    source: ModuleRepoSource? = null,
+    installer: ModuleInstallService? = null,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val iconDir = remember { ModuleRepoRepository.get(context).iconDir }
-    var detail by remember(module.id) { mutableStateOf<RepoModuleDetail?>(null) }
-    var error by remember(module.id) { mutableStateOf<Throwable?>(null) }
-    var phase by remember(module.id) { mutableStateOf<InstallPhase>(InstallPhase.Idle) }
-    var confirm by rememberSaveable(module.id) { mutableStateOf(false) }
-
-    LaunchedEffect(module.id) {
-        try {
-            detail = source.detail(module)
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            error = e
+    val viewModel =
+        appViewModel<ModuleRepoDetailViewModel>(key = "repo-detail-${module.id}") { app ->
+            ModuleRepoDetailViewModel(
+                context = app,
+                module = module,
+                sourceOverride = source,
+                installerOverride = installer,
+            )
         }
+    val state by viewModel.state.collectAsState()
+    val iconDir = viewModel.iconDir
+
+    LaunchedEffect(Unit) {
+        viewModel.openInstallEvents.collect { onOpenInstall() }
     }
 
     fun open(url: String?) {
@@ -117,41 +98,10 @@ fun ModuleRepoDetailScreen(
         }
     }
 
-    fun install(release: RepoRelease) {
-        if (phase is InstallPhase.Downloading) return
-        confirm = false
-        scope.launch {
-            phase = InstallPhase.Downloading(0f)
-            val downloaded =
-                try {
-                    installer.download(release) { progress ->
-                        phase = InstallPhase.Downloading(progress)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Throwable) {
-                    phase =
-                        InstallPhase.DownloadFailed(
-                            if (e is RegistryIntegrityException) {
-                                e.message.orEmpty()
-                            } else {
-                                e.message ?: context.getString(R.string.repo_download_failed)
-                            },
-                        )
-                    return@launch
-                }
-            phase = InstallPhase.Idle
-            ModuleInstallSession.start(
-                listOf(StagedModule(downloaded.file, module.name, downloaded.file.length())),
-            )
-            onOpenInstall()
-        }
-    }
-
-    val current = detail
-    val release = current?.stableRelease
-    var selectedRelease by remember(current?.module?.id) { mutableStateOf<RepoRelease?>(null) }
-    val chosen = selectedRelease ?: release
+    val current = state.detail
+    val error = state.error
+    val phase = state.phase
+    val chosen = state.chosenRelease
 
     MochiLazyCompactTitleScaffold(
         title = module.name,
@@ -239,9 +189,9 @@ fun ModuleRepoDetailScreen(
                     module = module,
                     releases = current?.releases.orEmpty(),
                     selected = chosen,
-                    onSelect = { selectedRelease = it },
+                    onSelect = viewModel::selectRelease,
                     phase = phase,
-                    onInstall = { confirm = true },
+                    onInstall = viewModel::requestInstall,
                     onOpenWeb = { open(current?.webUrl) },
                 )
             }
@@ -350,8 +300,8 @@ fun ModuleRepoDetailScreen(
 
     val target = chosen
     MochiDialog(
-        visible = confirm && target != null,
-        onDismissRequest = { confirm = false },
+        visible = state.confirm && target != null,
+        onDismissRequest = viewModel::dismissConfirm,
         title = stringResource(R.string.repo_install_confirm_title, module.name),
         message =
             target?.let {
@@ -368,7 +318,7 @@ fun ModuleRepoDetailScreen(
                 MochiDialogAction(
                     stringResource(R.string.repo_install_now),
                     MochiDialogActionRole.Primary,
-                    onClick = { target?.let(::install) },
+                    onClick = { target?.let(viewModel::install) },
                 ),
             ),
     )

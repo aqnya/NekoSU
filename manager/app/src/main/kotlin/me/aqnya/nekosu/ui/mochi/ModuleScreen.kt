@@ -21,11 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,21 +38,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.LocalModuleImport
 import me.aqnya.nekosu.data.ModuleEntry
-import me.aqnya.nekosu.data.ModuleInstallSession
-import me.aqnya.nekosu.data.ModuleStore
-import me.aqnya.nekosu.data.ModuleUpdate
+import me.aqnya.nekosu.data.ModuleRepository
 import me.aqnya.nekosu.data.ModuleUpdateInfo
-import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.StagedModule
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
+import me.aqnya.nekosu.ui.viewmodel.ImportPhase
+import me.aqnya.nekosu.ui.viewmodel.ModuleEvent
+import me.aqnya.nekosu.ui.viewmodel.ModuleViewModel
+import me.aqnya.nekosu.ui.viewmodel.UpdatePhase
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.webui.WebUIActivity
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
@@ -84,45 +79,26 @@ fun ModuleScreen(
     onOpenInstall: () -> Unit = {},
     reloadEvents: Channel<Unit>? = null,
     modifier: Modifier = Modifier,
-    loader: suspend () -> List<ModuleEntry>? = { ModuleStore.load() },
+    loader: (suspend () -> List<ModuleEntry>?)? = null,
 ) {
-    val scope = rememberCoroutineScope()
-    val modules = remember { mutableStateListOf<ModuleEntry>() }
-    var loading by remember { mutableStateOf(true) }
-    var failed by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var actionFirst by rememberSaveable { mutableStateOf(false) }
-    var enabledFirst by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val viewModel =
+        appViewModel<ModuleViewModel>(key = "module") {
+            ModuleViewModel(it, ModuleRepository(loader))
+        }
+    val state by viewModel.state.collectAsState()
     var menu by remember { mutableStateOf(false) }
     val hideKeyboard = rememberHideKeyboard()
 
-    val updates by ModuleUpdates.updates.collectAsState()
-    var updatePhase by remember { mutableStateOf<UpdatePhase>(UpdatePhase.Idle) }
-    var updateJob by remember { mutableStateOf<Job?>(null) }
-
-    suspend fun loadModules() {
-        loading = true
-        val loaded = loader()
-        failed = loaded == null
-        modules.clear()
-        modules.addAll(loaded.orEmpty().distinctBy { it.id })
-        loading = false
-        ModuleUpdates.refresh(modules.toList())
+    LaunchedEffect(Unit) {
+        viewModel.events.collect { event ->
+            when (event) {
+                ModuleEvent.OpenInstall -> onOpenInstall()
+            }
+        }
     }
-
-    LaunchedEffect(refreshKey) { loadModules() }
     LaunchedEffect(reloadEvents) {
-        reloadEvents?.receiveAsFlow()?.collect { loadModules() }
-    }
-
-    val context = LocalContext.current
-    var importPhase by remember { mutableStateOf<ImportPhase>(ImportPhase.Idle) }
-
-    fun beginInstall(items: List<StagedModule>) {
-        ModuleInstallSession.start(items)
-        importPhase = ImportPhase.Idle
-        onOpenInstall()
+        reloadEvents?.receiveAsFlow()?.collect { viewModel.reload() }
     }
 
     val pickZip =
@@ -138,81 +114,19 @@ fun ModuleScreen(
                         data.data?.let(::add)
                     }
                 }
-            if (uris.isEmpty()) return@rememberLauncherForActivityResult
-            scope.launch {
-                val staged =
-                    try {
-                        LocalModuleImport.stageAll(context, uris)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        importPhase = ImportPhase.Failed(e.message ?: context.getString(R.string.module_import_read_failed))
-                        return@launch
-                    }
-                if (staged.size == 1) beginInstall(staged) else importPhase = ImportPhase.Confirm(staged)
-            }
+            viewModel.importUris(uris)
         }
 
-    fun beginUpdateConfirm(
-        module: ModuleEntry,
-        info: ModuleUpdateInfo,
-    ) {
-        if (updateJob?.isActive == true) return
-        updatePhase = UpdatePhase.Confirm(module, info)
-    }
-
-    fun beginUpdateDownload(
-        module: ModuleEntry,
-        info: ModuleUpdateInfo,
-    ) {
-        updatePhase = UpdatePhase.Downloading(module, 0f)
-        updateJob =
-            scope.launch {
-                try {
-                    val staged =
-                        ModuleUpdate.download(context, module, info) { progress ->
-                            updatePhase = UpdatePhase.Downloading(module, progress)
-                        }
-                    updatePhase = UpdatePhase.Idle
-                    ModuleInstallSession.start(listOf(staged))
-                    onOpenInstall()
-                } catch (e: CancellationException) {
-                    updatePhase = UpdatePhase.Idle
-                    throw e
-                } catch (e: Throwable) {
-                    updatePhase =
-                        UpdatePhase.Failed(
-                            context.getString(
-                                R.string.module_update_download_failed,
-                                e.message ?: context.getString(R.string.error_network),
-                            ),
-                        )
-                }
-            }
-    }
-
-    fun cancelUpdate() {
-        updateJob?.cancel()
-        updateJob = null
-        updatePhase = UpdatePhase.Idle
-    }
-
+    val modules = state.modules
+    val loading = state.loading
+    val failed = state.failed
+    val query = state.query
+    val actionFirst = state.actionFirst
+    val enabledFirst = state.enabledFirst
+    val updates = state.updates
+    val visible = state.visible
     val searching = query.isNotBlank()
     val installLabel = stringResource(R.string.module_install)
-    val visible =
-        modules
-            .filter {
-                !searching ||
-                    it.name.contains(query, ignoreCase = true) ||
-                    it.id.contains(query, ignoreCase = true) ||
-                    it.description.contains(query, ignoreCase = true)
-            }.sortedWith(
-                when {
-                    actionFirst -> compareByDescending<ModuleEntry> { it.hasAction }.thenByDescending { it.id }
-                    enabledFirst -> compareByDescending<ModuleEntry> { it.enabled && !it.remove }
-                    else -> compareBy { it.id }
-                },
-            )
 
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.module),
@@ -244,7 +158,7 @@ fun ModuleScreen(
                             MochiItem(stringResource(R.string.module_sort_enabled_first), icon = checkIcon(enabledFirst)),
                         ).toImmutableList(),
                     onItemClick = { index ->
-                        if (index == 0) actionFirst = !actionFirst else enabledFirst = !enabledFirst
+                        if (index == 0) viewModel.toggleActionFirst() else viewModel.toggleEnabledFirst()
                     },
                     navId = "module.more",
                     contentKey = "filter",
@@ -254,16 +168,16 @@ fun ModuleScreen(
         searchBar = {
             MochiSearchBar(
                 query = query,
-                onQueryChange = { query = it },
+                onQueryChange = viewModel::setQuery,
                 onSearch = { hideKeyboard() },
                 placeholder = stringResource(R.string.mochi_search_modules),
                 onCancel = {
-                    query = ""
+                    viewModel.setQuery("")
                     hideKeyboard()
                 },
             )
         },
-        onRefresh = { loadModules() },
+        onRefresh = { viewModel.reloadNow() },
     ) {
         when {
             loading && modules.isEmpty() -> {
@@ -307,28 +221,16 @@ fun ModuleScreen(
                         ModuleCard(
                             module = module,
                             updateAvailable = updates[module.id] != null,
-                            onToggle = {
-                                scope.launch {
-                                    if (ModuleStore.setEnabled(module.id, !module.enabled)) refreshKey++
-                                }
-                            },
+                            onToggle = { viewModel.toggleEnabled(module) },
                             onOpenWebUi = {
                                 hideKeyboard()
                                 context.startActivity(WebUIActivity.intent(context, module.id))
                             },
                             onUpdate = {
-                                updates[module.id]?.let { beginUpdateConfirm(module, it) }
+                                updates[module.id]?.let { viewModel.confirmUpdate(module, it) }
                             },
-                            onUninstall = {
-                                scope.launch {
-                                    if (ModuleStore.uninstall(module.id)) refreshKey++
-                                }
-                            },
-                            onUndoUninstall = {
-                                scope.launch {
-                                    if (ModuleStore.undoUninstall(module.id)) refreshKey++
-                                }
-                            },
+                            onUninstall = { viewModel.uninstall(module) },
+                            onUndoUninstall = { viewModel.undoUninstall(module) },
                         )
                     }
                 }
@@ -337,35 +239,17 @@ fun ModuleScreen(
     }
 
     ImportDialogs(
-        phase = importPhase,
-        onDismiss = { importPhase = ImportPhase.Idle },
-        onConfirm = { items -> beginInstall(items) },
+        phase = state.importPhase,
+        onDismiss = viewModel::dismissImport,
+        onConfirm = viewModel::beginInstall,
     )
 
     UpdateDialogs(
-        phase = updatePhase,
-        onDismiss = { updatePhase = UpdatePhase.Idle },
-        onConfirm = { module, info -> beginUpdateDownload(module, info) },
-        onCancelBusy = ::cancelUpdate,
+        phase = state.updatePhase,
+        onDismiss = viewModel::dismissUpdate,
+        onConfirm = viewModel::downloadUpdate,
+        onCancelBusy = viewModel::cancelUpdate,
     )
-}
-
-private sealed interface UpdatePhase {
-    data object Idle : UpdatePhase
-
-    data class Confirm(
-        val module: ModuleEntry,
-        val info: ModuleUpdateInfo,
-    ) : UpdatePhase
-
-    data class Downloading(
-        val module: ModuleEntry,
-        val progress: Float,
-    ) : UpdatePhase
-
-    data class Failed(
-        val message: String,
-    ) : UpdatePhase
 }
 
 @Composable
@@ -472,18 +356,6 @@ private fun ImportDialogs(
             )
         }
     }
-}
-
-private sealed interface ImportPhase {
-    data object Idle : ImportPhase
-
-    data class Confirm(
-        val items: List<StagedModule>,
-    ) : ImportPhase
-
-    data class Failed(
-        val message: String,
-    ) : ImportPhase
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -3,14 +3,14 @@ package me.aqnya.nekosu.data
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
 import java.io.File
@@ -41,20 +41,31 @@ sealed interface LogExportState {
 object LogExportCoordinator {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    var state by mutableStateOf<LogExportState>(LogExportState.Idle)
-        internal set
+    private val _state = MutableStateFlow<LogExportState>(LogExportState.Idle)
+    val stateFlow: StateFlow<LogExportState> = _state.asStateFlow()
+
+    /** Snapshot accessor kept for callers that do not collect the flow. */
+    var state: LogExportState
+        get() = _state.value
+        internal set(value) {
+            _state.value = value
+        }
+
+    private fun setState(value: LogExportState) {
+        _state.value = value
+    }
 
     fun start(
         context: Context,
         action: LogAction,
     ) {
-        if (state is LogExportState.Collecting || state is LogExportState.Saving) {
-            Log.d(TAG, "start skipped state=$state")
+        if (_state.value is LogExportState.Collecting || _state.value is LogExportState.Saving) {
+            Log.d(TAG, "start skipped state=${_state.value}")
             return
         }
         val app = LanguageSettings.localize(context.applicationContext)
         Log.d(TAG, "start action=$action")
-        state = LogExportState.Collecting
+        setState(LogExportState.Collecting)
         scope.launch {
             try {
                 val result = Bugreport.build(app)
@@ -65,32 +76,32 @@ object LogExportCoordinator {
                 if (result.rooted) {
                     deliver(app, action, result.file, noRoot = false)
                 } else {
-                    state = LogExportState.ConfirmPartial(result.file, action, result.missing.size)
+                    setState(LogExportState.ConfirmPartial(result.file, action, result.missing.size))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "collect failed", e)
-                state = LogExportState.Notice(app.getString(R.string.log_failed), errorText(app, e))
+                setState(LogExportState.Notice(app.getString(R.string.log_failed), errorText(app, e)))
             }
         }
     }
 
     fun confirm(context: Context) {
-        val pending = state as? LogExportState.ConfirmPartial ?: return
+        val pending = _state.value as? LogExportState.ConfirmPartial ?: return
         Log.d(TAG, "confirm action=${pending.action} bytes=${pending.file.length()}")
-        state = LogExportState.Saving
+        setState(LogExportState.Saving)
         deliver(LanguageSettings.localize(context.applicationContext), pending.action, pending.file, noRoot = true)
     }
 
     fun cancelPartial() {
-        if (state !is LogExportState.ConfirmPartial) return
+        if (_state.value !is LogExportState.ConfirmPartial) return
         Log.d(TAG, "cancel partial export")
-        state = LogExportState.Idle
+        setState(LogExportState.Idle)
     }
 
     fun dismiss() {
-        if (state is LogExportState.Notice) state = LogExportState.Idle
+        if (_state.value is LogExportState.Notice) setState(LogExportState.Idle)
     }
 
     private fun deliver(
@@ -101,14 +112,15 @@ object LogExportCoordinator {
     ) {
         if (!file.isFile || file.length() == 0L) {
             Log.e(TAG, "report file missing path=${file.absolutePath}")
-            state =
+            setState(
                 LogExportState.Notice(
                     app.getString(R.string.log_failed),
                     app.getString(R.string.log_file_missing),
-                )
+                ),
+            )
             return
         }
-        state = LogExportState.Saving
+        setState(LogExportState.Saving)
         when (action) {
             LogAction.Save -> {
                 scope.launch {
@@ -119,23 +131,25 @@ object LogExportCoordinator {
                             throw e
                         } catch (e: Throwable) {
                             Log.e(TAG, "save to downloads failed", e)
-                            state =
+                            setState(
                                 LogExportState.Notice(
                                     app.getString(R.string.log_failed),
                                     app.getString(R.string.log_export_failed, e.message ?: e.javaClass.simpleName),
-                                )
+                                ),
+                            )
                             return@launch
                         }
                     Log.d(TAG, "saved path=$path bytes=${file.length()}")
                     file.delete()
-                    state =
+                    setState(
                         LogExportState.Notice(
                             app.getString(R.string.log_saved),
                             app.getString(
                                 if (noRoot) R.string.log_saved_no_root else R.string.log_saved_message,
                                 path,
                             ),
-                        )
+                        ),
+                    )
                 }
             }
 
@@ -154,10 +168,10 @@ object LogExportCoordinator {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         },
                     )
-                    state = LogExportState.Idle
+                    setState(LogExportState.Idle)
                 } catch (e: Throwable) {
                     Log.e(TAG, "share failed", e)
-                    state = LogExportState.Notice(app.getString(R.string.log_failed), errorText(app, e))
+                    setState(LogExportState.Notice(app.getString(R.string.log_failed), errorText(app, e)))
                 }
             }
         }

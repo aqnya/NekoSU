@@ -160,7 +160,7 @@ object DeviceInfoRepository : PreloadRepository(tag = "NekoSU/DeviceInfo", timeo
         return numbers.take(4).joinToString(".").ifBlank { text }
     }
 
-    private fun managerVersion(context: Context): String {
+    fun managerVersion(context: Context): String {
         val pm = context.packageManager
         val info =
             runCatching {
@@ -175,6 +175,20 @@ object DeviceInfoRepository : PreloadRepository(tag = "NekoSU/DeviceInfo", timeo
         val code = info?.let(::versionCodeOf) ?: 0L
         return "$name ($code)"
     }
+
+    /** The manager's display version name, or null when it cannot be resolved. */
+    fun versionName(context: Context): String? =
+        runCatching {
+            val pm = context.packageManager
+            val info =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(context.packageName, 0)
+                }
+            info.versionName
+        }.getOrNull()?.takeIf { it.isNotBlank() }
 
     @Suppress("DEPRECATION")
     private fun versionCodeOf(info: PackageInfo): Long =

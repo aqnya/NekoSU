@@ -1,23 +1,18 @@
 package me.aqnya.nekosu.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppTheme
-import me.aqnya.nekosu.data.AppearanceSettings
-import me.aqnya.nekosu.data.ModuleUpdates
 import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.data.NekoStatusRepository
-import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.ui.mochi.MochiRouteGraph
+import me.aqnya.nekosu.ui.viewmodel.AppViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.rememberMochiNavigator
 
@@ -27,25 +22,15 @@ import ui.feice.mochi.navigation.rememberMochiNavigator
  * settings re-renders the same route with the other theme's page implementation.
  */
 @Composable
-fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
+fun NekoSUApp(statusFlow: StateFlow<NekoStatus>? = null) {
     val navigator = rememberMochiNavigator(root = AppRoute.Main.key)
-    val context = LocalContext.current
-    val status by statusFlow.collectAsState()
-    val appearance = AppearanceSettings.get(context)
-    val profiles by SuProfileStore.profiles.collectAsState()
-    val moduleUpdates by ModuleUpdates.updates.collectAsState()
-
-    LaunchedEffect(status.phase, appearance.tabBadge) {
-        if (appearance.tabBadge &&
-            (status.phase == NekoStatus.Phase.Active || status.phase == NekoStatus.Phase.Detached)
-        ) {
-            ModuleUpdates.startOnce()
-        }
-    }
+    val viewModel = appViewModel<AppViewModel> { AppViewModel(it, statusFlow) }
+    val state by viewModel.state.collectAsState()
+    val appearance = state.appearance
 
     val moduleReloadEvents = remember { Channel<Unit>(Channel.CONFLATED) }
 
-    val grantedCount = profiles.values.count { it.allowSu }
+    val grantedCount = state.profiles.values.count { it.allowSu }
     val onOpenGroup: (AppGroup) -> Unit = { navigator.push(AppRoute.AppProfile.route(it.uid.toString())) }
     val onOpenModule: (RepoModule) -> Unit = { navigator.push(AppRoute.ModuleRepoDetail.route(it.id)) }
     val onOpenRepo = { navigator.push(AppRoute.ModuleRepo.key) }
@@ -62,9 +47,9 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus> = NekoStatusRepository.state) {
                 MochiRouteGraph(
                     route = route,
                     navigator = navigator,
-                    phase = status.phase,
+                    phase = state.status.phase,
                     grantedCount = grantedCount,
-                    moduleUpdateCount = moduleUpdates.size,
+                    moduleUpdateCount = state.moduleUpdateCount,
                     showBadges = appearance.tabBadge,
                     moduleReloadEvents = moduleReloadEvents,
                     onOpenGroup = onOpenGroup,

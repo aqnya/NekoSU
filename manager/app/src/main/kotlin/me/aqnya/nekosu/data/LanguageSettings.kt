@@ -4,9 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.LocaleList
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 enum class AppLanguage(
@@ -22,16 +22,19 @@ enum class AppLanguage(
     }
 }
 
+/** Language preference backed by [SharedPreferences] and exposed as a [StateFlow]. */
 class LanguageSettings private constructor(
     private val prefs: SharedPreferences,
 ) {
-    var language by mutableStateOf(AppLanguage.from(prefs.getString(KEY_LANGUAGE, null)))
-        private set
+    private val _language = MutableStateFlow(AppLanguage.from(prefs.getString(KEY_LANGUAGE, null)))
+    val languageFlow: StateFlow<AppLanguage> = _language.asStateFlow()
+
+    val language: AppLanguage get() = _language.value
 
     fun update(value: AppLanguage) {
-        if (language == value) return
-        language = value
+        if (_language.value == value) return
         prefs.edit().putString(KEY_LANGUAGE, value.name).apply()
+        _language.value = value
     }
 
     companion object {

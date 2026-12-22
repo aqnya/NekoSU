@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,15 +19,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CancellationException
 import me.aqnya.nekosu.R
-import me.aqnya.nekosu.data.registry.ModuleRepoRepository
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
 import me.aqnya.nekosu.data.registry.RepoCatalog
 import me.aqnya.nekosu.data.registry.RepoModule
+import me.aqnya.nekosu.data.registry.filterRepoModules
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.mochi.RepoIcon
 import me.aqnya.nekosu.ui.mochi.runRefresh
+import me.aqnya.nekosu.ui.viewmodel.ModuleRepoViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiButton
@@ -47,84 +46,48 @@ import ui.feice.mochi.list.rows
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
-import java.text.Collator
-import java.util.Locale
 
-enum class RepoSort(
-    val labelRes: Int,
-) {
-    UPDATED(R.string.repo_sort_updated),
-    NAME(R.string.repo_sort_name),
-    STARS(R.string.repo_sort_stars),
-    ;
+typealias RepoSort = me.aqnya.nekosu.data.registry.RepoSort
 
-    fun sort(modules: List<RepoModule>): List<RepoModule> =
+private val me.aqnya.nekosu.data.registry.RepoSort.labelRes: Int
+    get() =
         when (this) {
-            UPDATED -> {
-                modules.sortedByDescending { it.releaseEpochMillis }
-            }
-
-            NAME -> {
-                val collator = Collator.getInstance(Locale.CHINA)
-                modules.sortedWith { a, b -> collator.compare(a.name, b.name) }
-            }
-
-            STARS -> {
-                modules.sortedWith(
-                    compareByDescending<RepoModule> { it.stars ?: -1 }
-                        .thenByDescending { it.releaseEpochMillis },
-                )
-            }
+            me.aqnya.nekosu.data.registry.RepoSort.UPDATED -> R.string.repo_sort_updated
+            me.aqnya.nekosu.data.registry.RepoSort.NAME -> R.string.repo_sort_name
+            me.aqnya.nekosu.data.registry.RepoSort.STARS -> R.string.repo_sort_stars
         }
-}
 
 internal fun repoModules(
     catalog: RepoCatalog?,
     query: String,
     sort: RepoSort,
-): List<RepoModule> {
-    val all = catalog?.modules.orEmpty()
-    val filtered = if (query.isBlank()) all else all.filter { it.matches(query.trim()) }
-    return sort.sort(filtered)
-}
+): List<RepoModule> = filterRepoModules(catalog, query, sort)
 
 @Composable
 fun ModuleRepoScreen(
     onBack: () -> Unit,
     onOpenModule: (RepoModule) -> Unit,
     modifier: Modifier = Modifier,
-    source: ModuleRepoSource = ModuleRepoRepository.get(LocalContext.current),
+    source: ModuleRepoSource? = null,
 ) {
-    var catalog by remember { mutableStateOf<RepoCatalog?>(null) }
-    var error by remember { mutableStateOf<Throwable?>(null) }
-    var loading by remember { mutableStateOf(true) }
-    var reloadKey by rememberSaveable { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var sort by rememberSaveable { mutableStateOf(RepoSort.UPDATED) }
+    val context = LocalContext.current
+    val viewModel =
+        appViewModel<ModuleRepoViewModel>(key = "module-repo") {
+            ModuleRepoViewModel(it, sourceOverride = source)
+        }
+    val state by viewModel.state.collectAsState()
     var menu by remember { mutableStateOf(false) }
     val hideKeyboard = rememberHideKeyboard()
 
-    suspend fun load() {
-        loading = true
-        try {
-            catalog = source.catalog()
-            error = null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            error = e
-        } finally {
-            loading = false
-        }
-    }
-
-    LaunchedEffect(reloadKey) { load() }
-
-    val modules = remember(catalog, query, sort) { repoModules(catalog, query, sort) }
-    val searching = query.isNotBlank()
-    val context = LocalContext.current
+    val catalog = state.catalog
+    val error = state.error
+    val loading = state.loading
+    val query = state.query
+    val sort = state.sort
+    val modules = state.modules
+    val searching = state.searching
     val sortLabels = RepoSort.entries.map { context.getString(it.labelRes) }
-    val iconDir = remember(context) { ModuleRepoRepository.get(context).iconDir }
+    val iconDir = viewModel.iconDir
 
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.repo_title),
@@ -141,7 +104,7 @@ fun ModuleRepoScreen(
                             .mapIndexed { index, item ->
                                 MochiItem(sortLabels[index], icon = checkIcon(sort == item))
                             }.toImmutableList(),
-                    onItemClick = { sort = RepoSort.entries[it] },
+                    onItemClick = { viewModel.setSort(RepoSort.entries[it]) },
                     navId = "repo.sort",
                     contentKey = "filter",
                 ) { MochiIonicon("filter") }
@@ -150,16 +113,16 @@ fun ModuleRepoScreen(
         searchBar = {
             MochiSearchBar(
                 query = query,
-                onQueryChange = { query = it },
+                onQueryChange = viewModel::setQuery,
                 onSearch = { hideKeyboard() },
                 placeholder = stringResource(R.string.repo_search),
                 onCancel = {
-                    query = ""
+                    viewModel.setQuery("")
                     hideKeyboard()
                 },
             )
         },
-        onRefresh = { runRefresh(timeoutMs = 30_000) { load() } },
+        onRefresh = { runRefresh(timeoutMs = 30_000) { viewModel.reloadNow() } },
     ) {
         val current = catalog
         when {
@@ -188,7 +151,7 @@ fun ModuleRepoScreen(
                         action = {
                             if (!noPermission) {
                                 MochiButton(
-                                    onClick = { reloadKey++ },
+                                    onClick = { viewModel.reload() },
                                     style = MochiButtonStyle.Tonal,
                                 ) {
                                     Text(stringResource(R.string.repo_retry))
