@@ -41,19 +41,44 @@ enum class Md3DarkMode {
     }
 }
 
-/** Fallback tonal seed color presets for the Material 3 theme when dynamic color is disabled. */
-enum class Md3ColorPreset {
-    Ocean,
-    Sakura,
-    Forest,
-    Lavender,
-    Amber,
+/** Material Color Utilities palette style used to generate the MD3 color scheme. */
+enum class Md3PaletteStyle {
+    TonalSpot,
+    Neutral,
+    Vibrant,
+    Expressive,
+    Rainbow,
+    FruitSalad,
+    Monochrome,
+    Fidelity,
+    Content,
+    ;
+
+    val supportsSpec2025: Boolean
+        get() =
+            this == TonalSpot ||
+                this == Neutral ||
+                this == Vibrant ||
+                this == Expressive
+
+    companion object {
+        fun from(raw: String?): Md3PaletteStyle = entries.firstOrNull { it.name == raw } ?: TonalSpot
+    }
+}
+
+/** Material Color Utilities color specification version. */
+enum class Md3ColorSpec {
+    Spec2021,
+    Spec2025,
     ;
 
     companion object {
-        fun from(raw: String?): Md3ColorPreset = entries.firstOrNull { it.name == raw } ?: Ocean
+        fun from(raw: String?): Md3ColorSpec = entries.firstOrNull { it.name == raw } ?: Spec2025
     }
 }
+
+/** Fallback seed color used when dynamic wallpaper color is unavailable (matches SukiSU). */
+val MD3_FALLBACK_SEED_COLOR: Int = 0xFFFF9CA8.toInt()
 
 /** Data-layer representation of the top bar material; mapped to the UI toolkit in the UI layer. */
 enum class TopBarStyle {
@@ -77,7 +102,10 @@ data class AppearanceState(
     val md3DarkMode: Md3DarkMode = Md3DarkMode.System,
     val md3DynamicColor: Boolean = true,
     val md3PureBlack: Boolean = false,
-    val md3ColorPreset: Md3ColorPreset = Md3ColorPreset.Ocean,
+    val md3SeedColor: Int = MD3_FALLBACK_SEED_COLOR,
+    val md3PaletteStyle: Md3PaletteStyle = Md3PaletteStyle.TonalSpot,
+    val md3ColorSpec: Md3ColorSpec = Md3ColorSpec.Spec2025,
+    val md3HighContrast: Boolean = false,
 )
 
 /**
@@ -98,7 +126,10 @@ class AppearanceSettings private constructor(
     val md3DarkMode: Md3DarkMode get() = _state.value.md3DarkMode
     val md3DynamicColor: Boolean get() = _state.value.md3DynamicColor
     val md3PureBlack: Boolean get() = _state.value.md3PureBlack
-    val md3ColorPreset: Md3ColorPreset get() = _state.value.md3ColorPreset
+    val md3SeedColor: Int get() = _state.value.md3SeedColor
+    val md3PaletteStyle: Md3PaletteStyle get() = _state.value.md3PaletteStyle
+    val md3ColorSpec: Md3ColorSpec get() = _state.value.md3ColorSpec
+    val md3HighContrast: Boolean get() = _state.value.md3HighContrast
 
     fun updateTheme(value: AppTheme) {
         prefs.edit().putString(KEY_THEME, value.name).apply()
@@ -140,9 +171,24 @@ class AppearanceSettings private constructor(
         _state.update { it.copy(md3PureBlack = value) }
     }
 
-    fun updateMd3ColorPreset(value: Md3ColorPreset) {
-        prefs.edit().putString(KEY_MD3_COLOR_PRESET, value.name).apply()
-        _state.update { it.copy(md3ColorPreset = value) }
+    fun updateMd3SeedColor(value: Int) {
+        prefs.edit().putInt(KEY_MD3_SEED_COLOR, value).apply()
+        _state.update { it.copy(md3SeedColor = value) }
+    }
+
+    fun updateMd3PaletteStyle(value: Md3PaletteStyle) {
+        prefs.edit().putString(KEY_MD3_PALETTE_STYLE, value.name).apply()
+        _state.update { it.copy(md3PaletteStyle = value) }
+    }
+
+    fun updateMd3ColorSpec(value: Md3ColorSpec) {
+        prefs.edit().putString(KEY_MD3_COLOR_SPEC, value.name).apply()
+        _state.update { it.copy(md3ColorSpec = value) }
+    }
+
+    fun updateMd3HighContrast(value: Boolean) {
+        prefs.edit().putBoolean(KEY_MD3_HIGH_CONTRAST, value).apply()
+        _state.update { it.copy(md3HighContrast = value) }
     }
 
     companion object {
@@ -156,7 +202,11 @@ class AppearanceSettings private constructor(
         private const val KEY_MD3_DARK_MODE = "md3_dark_mode"
         private const val KEY_MD3_DYNAMIC_COLOR = "md3_dynamic_color"
         private const val KEY_MD3_PURE_BLACK = "md3_pure_black"
-        private const val KEY_MD3_COLOR_PRESET = "md3_color_preset"
+        private const val KEY_MD3_SEED_COLOR = "md3_seed_color"
+        private const val KEY_MD3_PALETTE_STYLE = "md3_palette_style"
+        private const val KEY_MD3_COLOR_SPEC = "md3_color_spec"
+        private const val KEY_MD3_HIGH_CONTRAST = "md3_high_contrast"
+        private const val KEY_MD3_LEGACY_PRESET = "md3_color_preset"
 
         @Volatile
         private var instance: AppearanceSettings? = null
@@ -184,7 +234,25 @@ class AppearanceSettings private constructor(
                 md3DarkMode = Md3DarkMode.from(prefs.getString(KEY_MD3_DARK_MODE, null)),
                 md3DynamicColor = prefs.getBoolean(KEY_MD3_DYNAMIC_COLOR, true),
                 md3PureBlack = prefs.getBoolean(KEY_MD3_PURE_BLACK, false),
-                md3ColorPreset = Md3ColorPreset.from(prefs.getString(KEY_MD3_COLOR_PRESET, null)),
+                md3SeedColor =
+                    if (prefs.contains(KEY_MD3_SEED_COLOR)) {
+                        prefs.getInt(KEY_MD3_SEED_COLOR, MD3_FALLBACK_SEED_COLOR)
+                    } else {
+                        legacyPresetSeed(prefs.getString(KEY_MD3_LEGACY_PRESET, null)) ?: MD3_FALLBACK_SEED_COLOR
+                    },
+                md3PaletteStyle = Md3PaletteStyle.from(prefs.getString(KEY_MD3_PALETTE_STYLE, null)),
+                md3ColorSpec = Md3ColorSpec.from(prefs.getString(KEY_MD3_COLOR_SPEC, null)),
+                md3HighContrast = prefs.getBoolean(KEY_MD3_HIGH_CONTRAST, false),
             )
+
+        private fun legacyPresetSeed(raw: String?): Int? =
+            when (raw) {
+                "Ocean" -> 0xFF00506E.toInt()
+                "Sakura" -> 0xFF984061.toInt()
+                "Forest" -> 0xFF2C6A45.toInt()
+                "Lavender" -> 0xFF6750A4.toInt()
+                "Amber" -> 0xFF8C5000.toInt()
+                else -> null
+            }
     }
 }

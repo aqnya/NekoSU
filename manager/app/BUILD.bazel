@@ -91,6 +91,7 @@ kt_android_library(
         "@maven//:androidx_lifecycle_lifecycle_runtime_ktx",
         "@maven//:androidx_lifecycle_lifecycle_viewmodel_compose",
         "@maven//:androidx_webkit_webkit",
+        "@maven//:com_materialkolor_material_color_utilities_android",
         "@maven//:io_github_feice11_mochi_compose_android",
         "@maven//:io_github_feice11_mochi_icons_android",
         "@maven//:io_github_kyant0_shapes_android",

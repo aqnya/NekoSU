@@ -7,8 +7,9 @@ import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.AppearanceSettings
 import me.aqnya.nekosu.data.AppearanceState
 import me.aqnya.nekosu.data.GlassStyle
-import me.aqnya.nekosu.data.Md3ColorPreset
+import me.aqnya.nekosu.data.Md3ColorSpec
 import me.aqnya.nekosu.data.Md3DarkMode
+import me.aqnya.nekosu.data.Md3PaletteStyle
 import me.aqnya.nekosu.data.TopBarStyle
 
 class ThemeViewModel(
@@ -45,7 +46,19 @@ class ThemeViewModel(
         settings.updateMd3PureBlack(enabled)
     }
 
-    fun setMd3ColorPreset(preset: Md3ColorPreset) {
-        settings.updateMd3ColorPreset(preset)
+    fun setMd3SeedColor(color: Int) {
+        settings.updateMd3SeedColor(color)
+    }
+
+    fun setMd3PaletteStyle(style: Md3PaletteStyle) {
+        settings.updateMd3PaletteStyle(style)
+    }
+
+    fun setMd3ColorSpec(spec: Md3ColorSpec) {
+        settings.updateMd3ColorSpec(spec)
+    }
+
+    fun setMd3HighContrast(enabled: Boolean) {
+        settings.updateMd3HighContrast(enabled)
     }
 }

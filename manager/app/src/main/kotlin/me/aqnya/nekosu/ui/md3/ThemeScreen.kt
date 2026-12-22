@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,9 +36,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,14 +50,36 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.AppTheme
-import me.aqnya.nekosu.data.Md3ColorPreset
+import me.aqnya.nekosu.data.Md3ColorSpec
 import me.aqnya.nekosu.data.Md3DarkMode
+import me.aqnya.nekosu.data.Md3PaletteStyle
 import me.aqnya.nekosu.ui.theme.LocalMd3IsDark
-import me.aqnya.nekosu.ui.theme.previewColor
+import me.aqnya.nekosu.ui.theme.Md3SeedColors
 import me.aqnya.nekosu.ui.viewmodel.ThemeViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val Md3PaletteStyle.labelRes: Int
+    get() =
+        when (this) {
+            Md3PaletteStyle.TonalSpot -> R.string.theme_md3_palette_tonal_spot
+            Md3PaletteStyle.Neutral -> R.string.theme_md3_palette_neutral
+            Md3PaletteStyle.Vibrant -> R.string.theme_md3_palette_vibrant
+            Md3PaletteStyle.Expressive -> R.string.theme_md3_palette_expressive
+            Md3PaletteStyle.Rainbow -> R.string.theme_md3_palette_rainbow
+            Md3PaletteStyle.FruitSalad -> R.string.theme_md3_palette_fruit_salad
+            Md3PaletteStyle.Monochrome -> R.string.theme_md3_palette_monochrome
+            Md3PaletteStyle.Fidelity -> R.string.theme_md3_palette_fidelity
+            Md3PaletteStyle.Content -> R.string.theme_md3_palette_content
+        }
+
+private val Md3ColorSpec.labelRes: Int
+    get() =
+        when (this) {
+            Md3ColorSpec.Spec2021 -> R.string.theme_md3_spec_2021
+            Md3ColorSpec.Spec2025 -> R.string.theme_md3_spec_2025
+        }
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun Md3ThemeScreen(
     onBack: () -> Unit,
@@ -62,6 +90,8 @@ internal fun Md3ThemeScreen(
     val isDark = LocalMd3IsDark.current
     val cs = MaterialTheme.colorScheme
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var showPaletteStyleDialog by remember { mutableStateOf(false) }
+    var showColorSpecDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -146,7 +176,7 @@ internal fun Md3ThemeScreen(
             item(key = "palette") {
                 Md3SectionHeader(stringResource(R.string.theme_md3_section_palette))
                 Md3GroupColumn {
-                    Md3GroupItem(index = 0, count = 3) {
+                    Md3GroupItem(index = 0, count = 6) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -189,7 +219,7 @@ internal fun Md3ThemeScreen(
                             }
                         }
                     }
-                    Md3GroupItem(index = 1, count = 3) {
+                    Md3GroupItem(index = 1, count = 6) {
                         Md3PreferenceRow(
                             title = stringResource(R.string.theme_md3_dynamic_color),
                             subtitle = stringResource(R.string.theme_md3_dynamic_color_summary),
@@ -209,7 +239,7 @@ internal fun Md3ThemeScreen(
                             onClick = { viewModel.setMd3DynamicColor(!appearance.md3DynamicColor) },
                         )
                     }
-                    Md3GroupItem(index = 2, count = 3) {
+                    Md3GroupItem(index = 2, count = 6) {
                         Md3PreferenceRow(
                             title = stringResource(R.string.theme_md3_pure_black),
                             subtitle = stringResource(R.string.theme_md3_pure_black_summary),
@@ -231,10 +261,62 @@ internal fun Md3ThemeScreen(
                             onClick = { if (isDark) viewModel.setMd3PureBlack(!appearance.md3PureBlack) },
                         )
                     }
+                    Md3GroupItem(index = 3, count = 6) {
+                        Md3PreferenceRow(
+                            title = stringResource(R.string.theme_md3_high_contrast),
+                            subtitle = stringResource(R.string.theme_md3_high_contrast_summary),
+                            leading = {
+                                Md3IconBadge(
+                                    icon = Md3Icons.Contrast,
+                                    containerColor = cs.secondaryContainer,
+                                    contentColor = cs.onSecondaryContainer,
+                                )
+                            },
+                            trailing = {
+                                Switch(
+                                    checked = appearance.md3HighContrast,
+                                    onCheckedChange = viewModel::setMd3HighContrast,
+                                )
+                            },
+                            onClick = { viewModel.setMd3HighContrast(!appearance.md3HighContrast) },
+                        )
+                    }
+                    Md3GroupItem(index = 4, count = 6) {
+                        Md3PreferenceRow(
+                            title = stringResource(R.string.theme_md3_palette_style),
+                            subtitle = stringResource(R.string.theme_md3_palette_style_summary),
+                            value = stringResource(appearance.md3PaletteStyle.labelRes),
+                            leading = {
+                                Md3IconBadge(
+                                    icon = Md3Icons.Palette,
+                                    containerColor = cs.tertiaryContainer,
+                                    contentColor = cs.onTertiaryContainer,
+                                )
+                            },
+                            chevron = true,
+                            onClick = { showPaletteStyleDialog = true },
+                        )
+                    }
+                    Md3GroupItem(index = 5, count = 6) {
+                        Md3PreferenceRow(
+                            title = stringResource(R.string.theme_md3_color_spec),
+                            subtitle = stringResource(R.string.theme_md3_color_spec_summary),
+                            value = stringResource(appearance.md3ColorSpec.labelRes),
+                            leading = {
+                                Md3IconBadge(
+                                    icon = Md3Icons.Tune,
+                                    containerColor = cs.surfaceContainerHighest,
+                                    contentColor = cs.onSurfaceVariant,
+                                )
+                            },
+                            chevron = true,
+                            onClick = { showColorSpecDialog = true },
+                        )
+                    }
                 }
             }
 
-            item(key = "presets") {
+            item(key = "seed") {
                 AnimatedVisibility(visible = !appearance.md3DynamicColor) {
                     Surface(
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -247,71 +329,48 @@ internal fun Md3ThemeScreen(
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = stringResource(R.string.theme_md3_color_preset),
+                                    text = stringResource(R.string.theme_md3_seed_color),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = cs.onSurface,
                                 )
                                 Text(
-                                    text = stringResource(R.string.theme_md3_color_preset_summary),
+                                    text = stringResource(R.string.theme_md3_seed_color_summary),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = cs.onSurfaceVariant,
                                 )
                             }
-                            Row(
+                            FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                maxItemsInEachRow = 5,
                             ) {
-                                Md3ColorPreset.entries.forEach { preset ->
-                                    val selected = appearance.md3ColorPreset == preset
-                                    val swatchColor = preset.previewColor(isDark)
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                Md3SeedColors.forEach { seed ->
+                                    val selected = appearance.md3SeedColor == seed
+                                    val color = Color(seed)
+                                    Box(
                                         modifier =
                                             Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .clickable { viewModel.setMd3ColorPreset(preset) }
-                                                .padding(horizontal = 6.dp, vertical = 6.dp),
-                                    ) {
-                                        Box(
-                                            modifier =
-                                                Modifier
-                                                    .size(44.dp)
-                                                    .clip(CircleShape)
-                                                    .background(swatchColor)
-                                                    .then(
-                                                        if (selected) {
-                                                            Modifier.border(3.dp, cs.onSurface, CircleShape)
-                                                        } else {
-                                                            Modifier
-                                                        },
-                                                    ),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            if (selected) {
-                                                Icon(
-                                                    imageVector = Md3Icons.Check,
-                                                    contentDescription = null,
-                                                    tint = if (isDark) cs.surface else cs.onPrimary,
-                                                    modifier = Modifier.size(20.dp),
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            text =
-                                                stringResource(
-                                                    when (preset) {
-                                                        Md3ColorPreset.Ocean -> R.string.theme_md3_preset_ocean
-                                                        Md3ColorPreset.Sakura -> R.string.theme_md3_preset_sakura
-                                                        Md3ColorPreset.Forest -> R.string.theme_md3_preset_forest
-                                                        Md3ColorPreset.Lavender -> R.string.theme_md3_preset_lavender
-                                                        Md3ColorPreset.Amber -> R.string.theme_md3_preset_amber
+                                                .size(44.dp)
+                                                .clip(CircleShape)
+                                                .background(color)
+                                                .then(
+                                                    if (selected) {
+                                                        Modifier.border(3.dp, cs.onSurface, CircleShape)
+                                                    } else {
+                                                        Modifier
                                                     },
-                                                ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (selected) cs.primary else cs.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
+                                                ).clickable { viewModel.setMd3SeedColor(seed) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (selected) {
+                                            Icon(
+                                                imageVector = Md3Icons.Check,
+                                                contentDescription = null,
+                                                tint = if (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f > 0.5f) Color.Black else Color.White,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -320,6 +379,25 @@ internal fun Md3ThemeScreen(
                 }
             }
         }
+    }
+
+    if (showPaletteStyleDialog) {
+        Md3PickerDialog(
+            title = stringResource(R.string.theme_md3_palette_style),
+            options = Md3PaletteStyle.entries.map { stringResource(it.labelRes) },
+            selectedIndex = Md3PaletteStyle.entries.indexOf(appearance.md3PaletteStyle),
+            onSelect = { viewModel.setMd3PaletteStyle(Md3PaletteStyle.entries[it]) },
+            onDismiss = { showPaletteStyleDialog = false },
+        )
+    }
+    if (showColorSpecDialog) {
+        Md3PickerDialog(
+            title = stringResource(R.string.theme_md3_color_spec),
+            options = Md3ColorSpec.entries.map { stringResource(it.labelRes) },
+            selectedIndex = Md3ColorSpec.entries.indexOf(appearance.md3ColorSpec),
+            onSelect = { viewModel.setMd3ColorSpec(Md3ColorSpec.entries[it]) },
+            onDismiss = { showColorSpecDialog = false },
+        )
     }
 }
 
