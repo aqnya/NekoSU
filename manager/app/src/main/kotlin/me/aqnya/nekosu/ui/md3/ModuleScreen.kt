@@ -1,7 +1,5 @@
 package me.aqnya.nekosu.ui.md3
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -34,7 +34,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -168,54 +168,54 @@ internal fun Md3ModuleScreen(
                             Icon(Icons.TwoTone.Search, contentDescription = stringResource(R.string.mochi_search_modules))
                         }
                         IconButton(onClick = onOpenRepo) {
-                        Icon(Icons.TwoTone.Storefront, contentDescription = stringResource(R.string.repo_title))
-                    }
-                    IconButton(
-                        onClick = {
-                            pickZip.launch(
-                                Intent(Intent.ACTION_GET_CONTENT).apply {
-                                    type = "application/zip"
-                                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                                },
-                            )
-                        },
-                    ) {
-                        Icon(Icons.TwoTone.Add, contentDescription = stringResource(R.string.module_install))
-                    }
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
+                            Icon(Icons.TwoTone.Storefront, contentDescription = stringResource(R.string.repo_title))
                         }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
+                        IconButton(
+                            onClick = {
+                                pickZip.launch(
+                                    Intent(Intent.ACTION_GET_CONTENT).apply {
+                                        type = "application/zip"
+                                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                                    },
+                                )
+                            },
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.module_sort_action_first)) },
-                                trailingIcon = {
-                                    if (state.actionFirst) {
-                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    }
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    viewModel.toggleActionFirst()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.module_sort_enabled_first)) },
-                                trailingIcon = {
-                                    if (state.enabledFirst) {
-                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    }
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    viewModel.toggleEnabledFirst()
-                                },
-                            )
+                            Icon(Icons.TwoTone.Add, contentDescription = stringResource(R.string.module_install))
                         }
-                    }
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.module_sort_action_first)) },
+                                    trailingIcon = {
+                                        if (state.actionFirst) {
+                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        }
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        viewModel.toggleActionFirst()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.module_sort_enabled_first)) },
+                                    trailingIcon = {
+                                        if (state.enabledFirst) {
+                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        }
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        viewModel.toggleEnabledFirst()
+                                    },
+                                )
+                            }
+                        }
                     }
                 },
                 scrollBehavior = scrollBehavior,

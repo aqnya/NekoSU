@@ -26,8 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.scheme.DynamicScheme
 import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.DynamicScheme
 import com.materialkolor.scheme.SchemeContent
 import com.materialkolor.scheme.SchemeExpressive
 import com.materialkolor.scheme.SchemeFidelity
@@ -137,12 +137,17 @@ fun rememberMd3ColorScheme(
     val context = LocalContext.current
     val seed =
         when {
-            seedColor != Color.Unspecified -> seedColor
+            seedColor != Color.Unspecified -> {
+                seedColor
+            }
+
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
                 if (isDark) dynamicDarkColorScheme(context).primary else dynamicLightColorScheme(context).primary
             }
 
-            else -> FallbackSeedColor
+            else -> {
+                FallbackSeedColor
+            }
         }
     return remember(seed, isDark, isAmoled, paletteStyle, colorSpec, highContrast) {
         createDynamicScheme(

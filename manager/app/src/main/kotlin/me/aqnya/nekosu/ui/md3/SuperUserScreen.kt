@@ -1,7 +1,5 @@
 package me.aqnya.nekosu.ui.md3
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -25,11 +25,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -161,56 +161,56 @@ internal fun Md3SuperUserScreen(
                             }
                         }
                         Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.TwoTone.FilterList,
-                                contentDescription = stringResource(R.string.mochi_more),
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            Md3AppSortType.entries.forEach { type ->
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.TwoTone.FilterList,
+                                    contentDescription = stringResource(R.string.mochi_more),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                Md3AppSortType.entries.forEach { type ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(type.labelRes)) },
+                                        trailingIcon = {
+                                            if (currentSort == type) {
+                                                Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            viewModel.setSort(type.sort)
+                                        },
+                                    )
+                                }
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(type.labelRes)) },
+                                    text = { Text(stringResource(R.string.sort_reverse)) },
                                     trailingIcon = {
-                                        if (currentSort == type) {
+                                        if (state.reversed) {
                                             Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
                                     },
                                     onClick = {
                                         menuExpanded = false
-                                        viewModel.setSort(type.sort)
+                                        viewModel.toggleReversed()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.show_system_apps)) },
+                                    trailingIcon = {
+                                        if (state.showSystem) {
+                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        }
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        viewModel.toggleShowSystem()
                                     },
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_reverse)) },
-                                trailingIcon = {
-                                    if (state.reversed) {
-                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    }
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    viewModel.toggleReversed()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.show_system_apps)) },
-                                trailingIcon = {
-                                    if (state.showSystem) {
-                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    }
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    viewModel.toggleShowSystem()
-                                },
-                            )
                         }
-                    }
                     }
                 },
                 scrollBehavior = scrollBehavior,

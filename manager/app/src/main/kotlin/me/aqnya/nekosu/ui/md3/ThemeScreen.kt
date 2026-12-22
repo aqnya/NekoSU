@@ -1,7 +1,5 @@
 package me.aqnya.nekosu.ui.md3
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -369,7 +369,14 @@ internal fun Md3ThemeScreen(
                                             Icon(
                                                 imageVector = Icons.TwoTone.Check,
                                                 contentDescription = null,
-                                                tint = if (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f > 0.5f) Color.Black else Color.White,
+                                                tint =
+                                                    if (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f >
+                                                        0.5f
+                                                    ) {
+                                                        Color.Black
+                                                    } else {
+                                                        Color.White
+                                                    },
                                                 modifier = Modifier.size(20.dp),
                                             )
                                         }

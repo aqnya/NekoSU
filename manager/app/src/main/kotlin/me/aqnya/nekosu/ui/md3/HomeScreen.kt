@@ -1,7 +1,5 @@
 package me.aqnya.nekosu.ui.md3
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -20,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -178,7 +178,10 @@ private fun Md3StatusCard(
         )
     val description =
         when (status.phase) {
-            NekoStatus.Phase.Checking -> stringResource(R.string.home_status_checking_hint)
+            NekoStatus.Phase.Checking -> {
+                stringResource(R.string.home_status_checking_hint)
+            }
+
             NekoStatus.Phase.Active -> {
                 if (functionalTabs) {
                     stringResource(R.string.home_short_info, grantedCount, moduleCount ?: 0)
@@ -187,8 +190,13 @@ private fun Md3StatusCard(
                 }
             }
 
-            NekoStatus.Phase.Detached -> stringResource(R.string.home_status_detached_hint)
-            NekoStatus.Phase.Absent -> stringResource(R.string.home_status_absent_hint)
+            NekoStatus.Phase.Detached -> {
+                stringResource(R.string.home_status_detached_hint)
+            }
+
+            NekoStatus.Phase.Absent -> {
+                stringResource(R.string.home_status_absent_hint)
+            }
         }
 
     Surface(
@@ -424,12 +432,11 @@ private fun Md3LinkSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Md3IconBadge(
-                        icon = icon,
-                        size = 36.dp,
-                        iconSize = 18.dp,
-                        containerColor = cs.tertiaryContainer,
-                        contentColor = cs.onTertiaryContainer,
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                     Column(
                         modifier = Modifier.weight(1f),

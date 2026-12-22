@@ -1,7 +1,5 @@
 package me.aqnya.nekosu.ui.md3
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.twotone.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,16 +10,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -125,28 +125,28 @@ internal fun Md3ModuleRepoScreen(
                             Icon(Icons.TwoTone.Search, contentDescription = stringResource(R.string.repo_search))
                         }
                         Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            RepoSort.entries.forEach { item ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(item.md3LabelRes)) },
-                                    trailingIcon = {
-                                        if (state.sort == item) {
-                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        }
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        viewModel.setSort(item)
-                                    },
-                                )
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
                             }
-                        }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                RepoSort.entries.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(item.md3LabelRes)) },
+                                        trailingIcon = {
+                                            if (state.sort == item) {
+                                                Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            }
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            viewModel.setSort(item)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 },
