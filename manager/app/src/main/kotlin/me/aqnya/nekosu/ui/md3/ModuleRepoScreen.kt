@@ -69,6 +69,7 @@ internal fun Md3ModuleRepoScreen(
     val state by viewModel.state.collectAsState()
     var menuExpanded by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(state.query.isNotBlank()) }
     val scope = rememberCoroutineScope()
     val hideKeyboard = rememberHideKeyboard()
 
@@ -80,20 +81,48 @@ internal fun Md3ModuleRepoScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(stringResource(R.string.repo_title), fontWeight = FontWeight.SemiBold)
-                        Text(
-                            stringResource(R.string.repo_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    if (searchExpanded) {
+                        Md3SearchField(
+                            query = state.query,
+                            onQueryChange = viewModel::setQuery,
+                            placeholder = stringResource(R.string.repo_search),
+                            onSearch = { hideKeyboard() },
+                            requestFocus = true,
                         )
+                    } else {
+                        Column {
+                            Text(stringResource(R.string.repo_title), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                stringResource(R.string.repo_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 },
-                navigationIcon = { Md3BackButton(onClick = onBack) },
+                navigationIcon = {
+                    if (searchExpanded) {
+                        IconButton(
+                            onClick = {
+                                viewModel.setQuery("")
+                                searchExpanded = false
+                                hideKeyboard()
+                            },
+                        ) {
+                            Icon(Md3Icons.ArrowBack, contentDescription = stringResource(R.string.repo_search))
+                        }
+                    } else {
+                        Md3BackButton(onClick = onBack)
+                    }
+                },
                 actions = {
-                    Box {
+                    if (!searchExpanded) {
+                        IconButton(onClick = { searchExpanded = true }) {
+                            Icon(Md3Icons.Search, contentDescription = stringResource(R.string.repo_search))
+                        }
+                        Box {
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(Md3Icons.FilterList, contentDescription = stringResource(R.string.mochi_more))
                         }
@@ -115,6 +144,7 @@ internal fun Md3ModuleRepoScreen(
                                     },
                                 )
                             }
+                        }
                         }
                     }
                 },
@@ -150,16 +180,6 @@ internal fun Md3ModuleRepoScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                item(key = "search") {
-                    Md3SearchField(
-                        query = state.query,
-                        onQueryChange = viewModel::setQuery,
-                        placeholder = stringResource(R.string.repo_search),
-                        onSearch = { hideKeyboard() },
-                        modifier = Modifier.padding(bottom = 10.dp),
-                    )
-                }
-
                 val current = state.catalog
                 when {
                     current == null && state.loading -> {

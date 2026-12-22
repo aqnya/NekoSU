@@ -94,6 +94,7 @@ internal fun Md3ModuleScreen(
     val state by viewModel.state.collectAsState()
     var menuExpanded by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(state.query.isNotBlank()) }
     val scope = rememberCoroutineScope()
     val hideKeyboard = rememberHideKeyboard()
 
@@ -133,9 +134,38 @@ internal fun Md3ModuleScreen(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.module), fontWeight = FontWeight.SemiBold) },
+                title = {
+                    if (searchExpanded) {
+                        Md3SearchField(
+                            query = state.query,
+                            onQueryChange = viewModel::setQuery,
+                            placeholder = stringResource(R.string.mochi_search_modules),
+                            onSearch = { hideKeyboard() },
+                            requestFocus = true,
+                        )
+                    } else {
+                        Text(stringResource(R.string.module), fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                navigationIcon = {
+                    if (searchExpanded) {
+                        IconButton(
+                            onClick = {
+                                viewModel.setQuery("")
+                                searchExpanded = false
+                                hideKeyboard()
+                            },
+                        ) {
+                            Icon(Md3Icons.ArrowBack, contentDescription = stringResource(R.string.mochi_search_modules))
+                        }
+                    }
+                },
                 actions = {
-                    IconButton(onClick = onOpenRepo) {
+                    if (!searchExpanded) {
+                        IconButton(onClick = { searchExpanded = true }) {
+                            Icon(Md3Icons.Search, contentDescription = stringResource(R.string.mochi_search_modules))
+                        }
+                        IconButton(onClick = onOpenRepo) {
                         Icon(Md3Icons.Storefront, contentDescription = stringResource(R.string.repo_title))
                     }
                     IconButton(
@@ -184,6 +214,7 @@ internal fun Md3ModuleScreen(
                             )
                         }
                     }
+                    }
                 },
                 scrollBehavior = scrollBehavior,
                 colors =
@@ -217,15 +248,6 @@ internal fun Md3ModuleScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "search") {
-                    Md3SearchField(
-                        query = state.query,
-                        onQueryChange = viewModel::setQuery,
-                        placeholder = stringResource(R.string.mochi_search_modules),
-                        onSearch = { hideKeyboard() },
-                    )
-                }
-
                 when {
                     state.loading && state.modules.isEmpty() -> {
                         item(key = "loading") { Md3LoadingBox() }

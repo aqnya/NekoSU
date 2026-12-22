@@ -82,6 +82,7 @@ internal fun Md3SuperUserScreen(
     var searchFocused by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var searchExpanded by remember { mutableStateOf(state.query.isNotBlank()) }
     val scope = rememberCoroutineScope()
     val hideKeyboard = rememberHideKeyboard()
 
@@ -110,6 +111,7 @@ internal fun Md3SuperUserScreen(
     }
 
     val apps = state.apps
+    val canSearch = !(apps != null && state.restricted)
     val profiles = state.profiles
     val query = state.query
     val searching = query.isNotBlank()
@@ -121,9 +123,42 @@ internal fun Md3SuperUserScreen(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.superuser), fontWeight = FontWeight.SemiBold) },
+                title = {
+                    if (searchExpanded && canSearch) {
+                        Md3SearchField(
+                            query = query,
+                            onQueryChange = viewModel::setQuery,
+                            placeholder = stringResource(R.string.mochi_search_apps),
+                            onSearch = { hideKeyboard() },
+                            modifier = Modifier.onFocusChanged { searchFocused = it.hasFocus },
+                            requestFocus = true,
+                        )
+                    } else {
+                        Text(stringResource(R.string.superuser), fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                navigationIcon = {
+                    if (searchExpanded && canSearch) {
+                        IconButton(
+                            onClick = {
+                                viewModel.setQuery("")
+                                searchExpanded = false
+                                searchFocused = false
+                                hideKeyboard()
+                            },
+                        ) {
+                            Icon(Md3Icons.ArrowBack, contentDescription = stringResource(R.string.mochi_search_apps))
+                        }
+                    }
+                },
                 actions = {
-                    Box {
+                    if (!searchExpanded) {
+                        if (canSearch) {
+                            IconButton(onClick = { searchExpanded = true }) {
+                                Icon(Md3Icons.Search, contentDescription = stringResource(R.string.mochi_search_apps))
+                            }
+                        }
+                        Box {
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
                                 imageVector = Md3Icons.FilterList,
@@ -174,6 +209,7 @@ internal fun Md3SuperUserScreen(
                             )
                         }
                     }
+                    }
                 },
                 scrollBehavior = scrollBehavior,
                 colors =
@@ -207,21 +243,6 @@ internal fun Md3SuperUserScreen(
                     ),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (!(apps != null && state.restricted)) {
-                    item(key = "search") {
-                        Md3SearchField(
-                            query = query,
-                            onQueryChange = viewModel::setQuery,
-                            placeholder = stringResource(R.string.mochi_search_apps),
-                            onSearch = { hideKeyboard() },
-                            modifier =
-                                Modifier
-                                    .padding(bottom = 10.dp)
-                                    .onFocusChanged { searchFocused = it.hasFocus },
-                        )
-                    }
-                }
-
                 when {
                     apps == null -> {
                         item(key = "loading") { Md3LoadingBox() }
