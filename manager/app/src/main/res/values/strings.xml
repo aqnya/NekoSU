@@ -294,6 +294,7 @@
     <string name="reboot_menu_title">重启</string>
     <string name="reboot_system">重启</string>
     <string name="reboot_userspace">用户空间重启</string>
+    <string name="reboot_soft">软重启</string>
     <string name="reboot_recovery">重启到 Recovery</string>
     <string name="reboot_bootloader">重启到 Bootloader</string>
     <string name="reboot_edl">重启到 EDL 模式</string>

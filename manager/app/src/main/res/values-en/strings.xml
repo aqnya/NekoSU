@@ -277,6 +277,7 @@
     <string name="reboot_menu_title">Reboot</string>
     <string name="reboot_system">Reboot</string>
     <string name="reboot_userspace">Userspace reboot</string>
+    <string name="reboot_soft">Soft reboot</string>
     <string name="reboot_recovery">Reboot to recovery</string>
     <string name="reboot_bootloader">Reboot to bootloader</string>
     <string name="reboot_edl">Reboot to EDL</string>
