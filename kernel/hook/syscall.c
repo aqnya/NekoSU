@@ -5,7 +5,6 @@
 #include <linux/spinlock.h>
 #include <asm/syscall.h>
 
-#include <fmac.h>
 #include "hook/patch.h"
 #include "hook/syscall.h"
 #include "lib/symbol/symbol.h"

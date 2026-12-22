@@ -2,9 +2,8 @@
 #ifndef HANDLE_H
 #define HANDLE_H
 
-#include <fmac.h>
-
 struct task_struct;
+struct pt_regs;
 
 long handle_prctl_hooks(struct pt_regs *regs);
 long hook__NR_setresuid(struct pt_regs *regs);

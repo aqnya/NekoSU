@@ -48,7 +48,6 @@
 #include <asm/ptrace.h>
 #include <asm/unistd.h>
 
-#include <fmac.h>
 #include "boot/init_rc.h"
 #include "hook/syscall.h"
 #include "selinux/selinux.h"

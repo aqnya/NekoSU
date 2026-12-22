@@ -13,7 +13,7 @@
 #include <linux/pid.h>
 #include <linux/sched.h>
 
-#include "fmac.h"
+#include "selinux/rule.h"
 #include "manager/feature.h"
 #include "mount/umount.h"
 #include "manager/ioctl.h"

@@ -7,7 +7,7 @@
 #include <linux/spinlock.h>
 #include <linux/path.h>
 #include <linux/dcache.h>
-#include <fmac.h>
+#include "privilege/ns.h"
 
 #include "lib/symbol/symbol_compat.h"
 

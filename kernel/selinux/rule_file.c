@@ -20,7 +20,7 @@
 #include <linux/file.h>
 #include <linux/limits.h>
 
-#include <fmac.h>
+#include "selinux/rule.h"
 #include <uapi/selinux.h>
 #include "ss/avtab.h"
 

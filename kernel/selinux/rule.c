@@ -28,7 +28,8 @@
 #include <linux/mutex.h>
 #include <linux/rcupdate.h>
 #include <linux/spinlock.h>
-#include <fmac.h>
+#include "selinux/rule.h"
+#include "selinux/policy.h"
 
 #include "ss/policydb.h"
 #include "ss/services.h"

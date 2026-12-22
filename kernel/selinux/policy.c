@@ -28,7 +28,9 @@
 #include <linux/string.h>
 #include <linux/mm.h>
 #include <linux/vmalloc.h>
-#include <fmac.h>
+#include "selinux/selinux.h"
+#include "selinux/rule.h"
+#include "selinux/policy.h"
 
 #include "ss/policydb.h"
 #include "ss/services.h"

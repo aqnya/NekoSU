@@ -27,7 +27,7 @@
 #include "privilege/privilege.h"
 #include "selinux/selinux.h"
 #include "manager/ioctl.h"
-#include <fmac.h>
+#include "privilege/profile.h"
 #include "klog.h"
 #include "lib/symbol/symbol.h"
 

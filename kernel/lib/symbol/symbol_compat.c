@@ -10,7 +10,6 @@
  * declarations header, which does not redirect any symbol name. */
 #include "klog.h"
 #include <linux/errno.h>
-#include <fmac.h>
 #include "lib/symbol/symbol.h"
 #include "lib/symbol/symbol_compat_decls.h"
 

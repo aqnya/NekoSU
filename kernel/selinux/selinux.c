@@ -34,7 +34,9 @@
 #include <linux/xattr.h>
 #include <linux/magic.h>
 
-#include <fmac.h>
+#include "selinux/selinux.h"
+#include "selinux/rule.h"
+#include "selinux/policy.h"
 #include "lib/symbol/symbol_compat.h"
 
 static struct task_struct *nksu_init_thread;

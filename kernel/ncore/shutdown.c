@@ -35,7 +35,7 @@
 #include <linux/limits.h>
 #include <asm/ptrace.h>
 #include <asm/unistd.h>
-#include <fmac.h>
+#include "selinux/selinux.h"
 #include "hook/handle.h"
 #include "hook/syscall.h"
 #include "lib/spawn/spawn.h"

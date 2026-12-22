@@ -12,7 +12,10 @@
 #include <linux/nsproxy.h>
 #include <linux/seccomp.h>
 
-#include <fmac.h>
+#include "privilege/privilege.h"
+#include "privilege/profile.h"
+#include "privilege/ns.h"
+#include "selinux/selinux.h"
 
 #include "lib/symbol/symbol_compat.h"
 

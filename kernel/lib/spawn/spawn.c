@@ -31,7 +31,8 @@
 #include <linux/kthread.h>
 #include <linux/completion.h>
 
-#include <fmac.h>
+#include "lib/spawn/spawn.h"
+#include "selinux/selinux.h"
 #include "ncore/signature.h"
 #include "lib/symbol/symbol_compat.h"
 

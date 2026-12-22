@@ -22,7 +22,7 @@
 #include <linux/sched.h>
 #include <linux/cred.h>
 #include <linux/uidgid.h>
-#include <fmac.h>
+#include "privilege/profile.h"
 #include "hook/handle.h"
 
 static int mark_zygote(void);
