@@ -1,6 +1,5 @@
 package me.aqnya.nekosu.ui.md3
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -10,28 +9,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +34,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
@@ -68,7 +61,9 @@ internal fun Md3HomeScreen(
     val state by viewModel.state.collectAsState()
     val status = state.status
     val device = state.device
+    val grantedCount = state.profiles.values.count { it.allowSu }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollState = rememberScrollState()
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -95,48 +90,42 @@ internal fun Md3HomeScreen(
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = innerPadding.calculateTopPadding() + 8.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 24.dp,
-                ),
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(innerPadding)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 24.dp,
+                    ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "hero") {
-                Md3HeroStatusCard(
-                    status = status,
-                    onClick = onOpenInstaller,
-                )
-            }
-            if (functionalTabs) {
-                item(key = "stats") {
-                    Md3StatsRow(
-                        grantedCount = state.profiles.values.count { it.allowSu },
-                        moduleCount = status.moduleCount,
-                        onOpenTab = onOpenTab,
-                    )
-                }
-            }
+            Md3StatusCard(
+                status = status,
+                grantedCount = grantedCount,
+                moduleCount = status.moduleCount,
+                functionalTabs = functionalTabs,
+                onClick = onOpenInstaller,
+            )
             if (device != null) {
-                item(key = "info") {
-                    Md3SystemInfoCard(info = device)
-                }
+                Md3InfoSections(device)
             }
-            item(key = "support") {
-                Md3SupportRow()
-            }
+            Md3SupportSections()
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Md3HeroStatusCard(
+private fun Md3StatusCard(
     status: NekoStatus,
+    grantedCount: Int,
+    moduleCount: Int?,
+    functionalTabs: Boolean,
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -171,14 +160,38 @@ private fun Md3HeroStatusCard(
             NekoStatus.Phase.Checking -> cs.onSurfaceVariant
         }
 
-    val container by animateColorAsState(targetContainer, tween(280), label = "hero-bg")
-    val content by animateColorAsState(targetContent, tween(280), label = "hero-fg")
-    val iconBg by animateColorAsState(targetIconBg, tween(280), label = "hero-icon-bg")
-    val iconTint by animateColorAsState(targetIconTint, tween(280), label = "hero-icon-fg")
+    val container by animateColorAsState(targetContainer, tween(280), label = "home-status-bg")
+    val content by animateColorAsState(targetContent, tween(280), label = "home-status-fg")
+    val iconBg by animateColorAsState(targetIconBg, tween(280), label = "home-status-icon-bg")
+    val iconTint by animateColorAsState(targetIconTint, tween(280), label = "home-status-icon-fg")
+
+    val title =
+        stringResource(
+            when (status.phase) {
+                NekoStatus.Phase.Checking -> R.string.home_status_checking
+                NekoStatus.Phase.Active -> R.string.home_status_active
+                NekoStatus.Phase.Detached -> R.string.home_status_detached
+                NekoStatus.Phase.Absent -> R.string.home_status_absent
+            },
+        )
+    val description =
+        when (status.phase) {
+            NekoStatus.Phase.Checking -> stringResource(R.string.home_status_checking_hint)
+            NekoStatus.Phase.Active -> {
+                if (functionalTabs) {
+                    stringResource(R.string.home_short_info, grantedCount, moduleCount ?: 0)
+                } else {
+                    stringResource(R.string.home_status_kernel, md3ShortKernelVersion(status.kernelVersion.orEmpty()))
+                }
+            }
+
+            NekoStatus.Phase.Detached -> stringResource(R.string.home_status_detached_hint)
+            NekoStatus.Phase.Absent -> stringResource(R.string.home_status_absent_hint)
+        }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = md3GroupItemShape(index = 0, count = 1, outerCorner = 22.dp),
         color = container,
         contentColor = content,
     ) {
@@ -187,12 +200,12 @@ private fun Md3HeroStatusCard(
                 Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                modifier = Modifier.size(56.dp).clip(CircleShape).background(iconBg),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(iconBg),
                 contentAlignment = Alignment.Center,
             ) {
                 when (status.phase) {
@@ -200,59 +213,42 @@ private fun Md3HeroStatusCard(
                         CircularProgressIndicator(
                             strokeWidth = 2.5.dp,
                             color = iconTint,
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
 
                     NekoStatus.Phase.Active -> {
-                        Icon(Md3Icons.CheckCircle, contentDescription = null, tint = iconTint, modifier = Modifier.size(28.dp))
+                        Icon(Md3Icons.CheckCircle, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
                     }
 
                     NekoStatus.Phase.Detached -> {
-                        Icon(Md3Icons.Warning, contentDescription = null, tint = iconTint, modifier = Modifier.size(28.dp))
+                        Icon(Md3Icons.Warning, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
                     }
 
                     NekoStatus.Phase.Absent -> {
-                        Icon(Md3Icons.ErrorCircle, contentDescription = null, tint = iconTint, modifier = Modifier.size(28.dp))
+                        Icon(Md3Icons.ErrorCircle, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
                     }
                 }
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text =
-                        stringResource(
-                            when (status.phase) {
-                                NekoStatus.Phase.Checking -> R.string.home_status_checking
-                                NekoStatus.Phase.Active -> R.string.home_status_active
-                                NekoStatus.Phase.Detached -> R.string.home_status_detached
-                                NekoStatus.Phase.Absent -> R.string.home_status_absent
-                            },
-                        ),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = content,
                 )
-                val hintRes =
-                    when (status.phase) {
-                        NekoStatus.Phase.Checking -> R.string.home_status_checking_hint
-                        NekoStatus.Phase.Detached -> R.string.home_status_detached_hint
-                        NekoStatus.Phase.Absent -> R.string.home_status_absent_hint
-                        NekoStatus.Phase.Active -> null
-                    }
-                if (hintRes != null) {
-                    Text(
-                        text = stringResource(hintRes),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = content.copy(alpha = 0.85f),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = content.copy(alpha = 0.86f),
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (status.phase == NekoStatus.Phase.Active || status.phase == NekoStatus.Phase.Detached) {
                     FlowRow(
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -275,102 +271,14 @@ private fun Md3HeroStatusCard(
                 imageVector = Md3Icons.ChevronRight,
                 contentDescription = null,
                 tint = content.copy(alpha = 0.7f),
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
     }
 }
 
 @Composable
-private fun Md3StatsRow(
-    grantedCount: Int,
-    moduleCount: Int?,
-    onOpenTab: (RootTabKey) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Md3StatCard(
-            title = stringResource(R.string.superuser),
-            icon = Md3Icons.ShieldCheck,
-            count = grantedCount,
-            modifier = Modifier.weight(1f),
-            onClick = { onOpenTab(RootTabKey.SuperUser) },
-        )
-        Md3StatCard(
-            title = stringResource(R.string.module),
-            icon = Md3Icons.Extension,
-            count = moduleCount,
-            modifier = Modifier.weight(1f),
-            onClick = { onOpenTab(RootTabKey.Module) },
-        )
-    }
-}
-
-@Composable
-private fun Md3StatCard(
-    title: String,
-    icon: ImageVector,
-    count: Int?,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        color = cs.surfaceContainerLow,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onClick)
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = cs.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            AnimatedContent(
-                targetState = count?.toString() ?: "—",
-                label = "stat-count",
-            ) { label ->
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = cs.onSurface,
-                )
-            }
-        }
-    }
-}
-
-private data class Md3InfoEntry(
-    val icon: ImageVector,
-    val label: String,
-    val value: String,
-)
-
-@Composable
-private fun Md3SystemInfoCard(info: DeviceInfo) {
-    val cs = MaterialTheme.colorScheme
+private fun Md3InfoSections(info: DeviceInfo) {
     val selinux =
         when (info.selinuxStatus) {
             "Enforcing" -> stringResource(R.string.selinux_status_enforcing)
@@ -386,162 +294,168 @@ private fun Md3SystemInfoCard(info: DeviceInfo) {
             2 -> stringResource(R.string.seccomp_status_filter)
             else -> stringResource(R.string.seccomp_status_unknown)
         }
-    val dividerColor = cs.outlineVariant.copy(alpha = 0.55f)
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Md3SectionHeader(title = stringResource(R.string.mochi_home_details))
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = cs.surfaceContainerLow,
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Md3InfoPairRow(
-                    left = Md3InfoEntry(Md3Icons.Smartphone, stringResource(R.string.home_device_model), info.model),
-                    right = Md3InfoEntry(Md3Icons.Apps, stringResource(R.string.home_system_version), info.system),
-                    dividerColor = dividerColor,
-                )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = dividerColor)
-                Md3InfoPairRow(
-                    left = Md3InfoEntry(Md3Icons.Memory, stringResource(R.string.home_kernel), md3ShortKernelVersion(info.kernel)),
-                    right = Md3InfoEntry(Md3Icons.Security, stringResource(R.string.home_selinux_status), selinux),
-                    dividerColor = dividerColor,
-                )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = dividerColor)
-                Md3InfoPairRow(
-                    left = Md3InfoEntry(Md3Icons.Lock, stringResource(R.string.home_seccomp_status), seccomp),
-                    right = Md3InfoEntry(Md3Icons.Extension, stringResource(R.string.home_manager_version), info.managerVersion),
-                    dividerColor = dividerColor,
-                )
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = dividerColor)
-                Md3InfoCell(
-                    entry = Md3InfoEntry(Md3Icons.Fingerprint, stringResource(R.string.home_fingerprint), info.fingerprint),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    val deviceRows =
+        listOf(
+            Md3InfoEntry(Md3Icons.Smartphone, stringResource(R.string.home_device_model), info.model),
+            Md3InfoEntry(Md3Icons.Apps, stringResource(R.string.home_system_version), info.system),
+            Md3InfoEntry(Md3Icons.Memory, stringResource(R.string.home_kernel), md3ShortKernelVersion(info.kernel)),
+            Md3InfoEntry(Md3Icons.Tag, stringResource(R.string.home_manager_version), info.managerVersion),
+            Md3InfoEntry(Md3Icons.Fingerprint, stringResource(R.string.home_fingerprint), info.fingerprint),
+        )
+    val statusRows =
+        listOf(
+            Md3InfoEntry(Md3Icons.Security, stringResource(R.string.home_selinux_status), selinux),
+            Md3InfoEntry(Md3Icons.FilterList, stringResource(R.string.home_seccomp_status), seccomp),
+        )
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Md3InfoGroup(
+            title = stringResource(R.string.mochi_home_details),
+            entries = deviceRows,
+        )
+        Md3InfoGroup(
+            title = stringResource(R.string.home_status_info),
+            entries = statusRows,
+        )
+    }
+}
+
+private data class Md3InfoEntry(
+    val icon: ImageVector,
+    val title: String,
+    val description: String,
+)
+
+@Composable
+private fun Md3InfoGroup(
+    title: String,
+    entries: List<Md3InfoEntry>,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Md3SectionHeader(title = title)
+        Md3GroupColumn {
+            entries.forEachIndexed { index, entry ->
+                Md3GroupItem(index = index, count = entries.size) {
+                    Md3InfoRow(entry)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Md3InfoPairRow(
-    left: Md3InfoEntry,
-    right: Md3InfoEntry,
-    dividerColor: Color,
-) {
-    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Md3InfoCell(entry = left, modifier = Modifier.weight(1f))
-        Box(
-            modifier =
-                Modifier
-                    .padding(vertical = 10.dp)
-                    .width(0.5.dp)
-                    .fillMaxHeight()
-                    .background(dividerColor),
-        )
-        Md3InfoCell(entry = right, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun Md3InfoCell(
-    entry: Md3InfoEntry,
-    modifier: Modifier = Modifier,
-) {
+private fun Md3InfoRow(entry: Md3InfoEntry) {
     val cs = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = entry.icon,
-                contentDescription = null,
-                tint = cs.primary,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(
-                text = entry.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = cs.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(
-            text = entry.value,
-            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-            color = cs.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun Md3SupportRow() {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Md3SupportCard(
-            icon = Md3Icons.Favorite,
-            title = stringResource(R.string.home_support_title),
-            summary = stringResource(R.string.mochi_home_support_short),
-            modifier = Modifier.weight(1f),
+        Icon(
+            imageVector = entry.icon,
+            contentDescription = null,
+            tint = cs.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
         )
-        Md3SupportCard(
-            icon = Md3Icons.MenuBook,
-            title = stringResource(R.string.home_learn_nekosu),
-            summary = stringResource(R.string.mochi_home_learn_short),
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun Md3SupportCard(
-    icon: ImageVector,
-    title: String,
-    summary: String,
-    modifier: Modifier = Modifier,
-) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        color = cs.surfaceContainerLow,
-    ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable {}
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Md3IconBadge(
-                icon = icon,
-                size = 34.dp,
-                iconSize = 18.dp,
-                containerColor = cs.tertiaryContainer,
-                contentColor = cs.onTertiaryContainer,
-            )
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                text = entry.title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                 color = cs.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = summary,
-                style = MaterialTheme.typography.bodySmall,
+                text = entry.description,
+                style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun Md3SupportSections() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Md3LinkSection(
+            title = stringResource(R.string.home_support_title),
+            icon = Md3Icons.Favorite,
+            rowTitle = stringResource(R.string.home_support_title),
+            description = stringResource(R.string.mochi_home_support_short),
+        )
+        Md3LinkSection(
+            title = stringResource(R.string.home_learn_nekosu),
+            icon = Md3Icons.MenuBook,
+            rowTitle = stringResource(R.string.home_learn_nekosu),
+            description = stringResource(R.string.mochi_home_learn_short),
+        )
+    }
+}
+
+@Composable
+private fun Md3LinkSection(
+    title: String,
+    icon: ImageVector,
+    rowTitle: String,
+    description: String,
+    onClick: () -> Unit = {},
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Md3SectionHeader(title = title)
+        Md3GroupColumn {
+            Md3GroupItem(index = 0, count = 1, onClick = onClick) {
+                val cs = MaterialTheme.colorScheme
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Md3IconBadge(
+                        icon = icon,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        containerColor = cs.tertiaryContainer,
+                        contentColor = cs.onTertiaryContainer,
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = rowTitle,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                            color = cs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Md3Icons.ChevronRight,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
     }
 }

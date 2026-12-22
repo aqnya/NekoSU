@@ -16,6 +16,8 @@
     <string name="home_seccomp_status">Seccomp</string>
     <string name="home_kernel">Kernel version</string>
     <string name="home_fingerprint">Fingerprint</string>
+    <string name="home_short_info">%1$d superusers · %2$d modules</string>
+    <string name="home_status_info">Status information</string>
     <string name="selinux_status_enforcing">Enforcing</string>
     <string name="selinux_status_permissive">Permissive</string>
     <string name="selinux_status_disabled">Disabled</string>
