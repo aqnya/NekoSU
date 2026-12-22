@@ -97,6 +97,13 @@
 		nksu_##_name _args;                          \
 	}
 
+#define NKSU_SYMBOL_NORETURN_VOID_FN(_name, _params, _args)             \
+	extern typeof(_name) *nksu_##_name;                             \
+	static inline __nocfi void __noreturn nksu_##_name##_fn _params \
+	{                                                               \
+		nksu_##_name _args;                                     \
+	}
+
 /* Optional symbols: the wrapper is a no-op/returns _absent when unresolved. */
 #define NKSU_SYMBOL_FN_OPTIONAL(_ret, _name, _params, _args, _absent) \
 	extern typeof(_name) *nksu_##_name;                           \
@@ -253,7 +260,7 @@ NKSU_SYMBOL_FN(pid_t, kernel_thread,
 NKSU_SYMBOL_FN(pid_t, kernel_thread, (int (*fn)(void *), void *arg, unsigned long flags),
 	       (fn, arg, flags))
 #endif
-NKSU_SYMBOL_VOID_FN(do_exit, (long code), (code))
+NKSU_SYMBOL_NORETURN_VOID_FN(do_exit, (long code), (code))
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 NKSU_SYMBOL_FN(int, kernel_execve,
 	       (const char *filename, const char *const *argv, const char *const *envp),
