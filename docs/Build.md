@@ -72,7 +72,7 @@ signature themselves when `signing/signing_key.pem` and `SIGNING_PASSWORD` are
 available. Then run Bazel from the repository
 root as shown above. The manager build requires:
 
-- Bazel 9.3.3 (pinned in `.bazelversion`),
+- Bazel 9.4.0 (pinned in `.bazelversion`),
 - Android SDK with platform 37 installed (`ANDROID_HOME`),
 - Android NDK r29 (`ANDROID_NDK_HOME`).
 

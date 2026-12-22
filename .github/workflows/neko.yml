@@ -45,8 +45,8 @@ jobs:
   build-neko:
     runs-on: ubuntu-latest
     env:
-      BAZEL_VERSION: 9.3.3
-      BAZEL_SHA256: 24f30faa845410547a4fdeaa8d083e2eb9e95438b996ca76a0102ff8ef171334
+      BAZEL_VERSION: 9.4.0
+      BAZEL_SHA256: f7d70d1e2a3d34957b5dfe9c6af5951d86067c3ae0da424bbd8418c01fad7685
       NDK_VERSION: ${{ inputs.ndk_version || 'r29' }}
       ANDROID_NDK_API_LEVEL: ${{ inputs.api_level || '28' }}
       ANDROID_NDK_HOME: ${{ github.workspace }}/android-ndk
