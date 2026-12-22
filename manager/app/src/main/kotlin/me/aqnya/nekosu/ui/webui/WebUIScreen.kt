@@ -30,7 +30,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +56,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 import kotlinx.collections.immutable.persistentListOf
+import me.aqnya.nekosu.data.AppTheme
+import me.aqnya.nekosu.ui.theme.LocalAppTheme
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
@@ -344,74 +350,143 @@ private fun JsDialogHost(
 ) {
     val confirm = stringResource(android.R.string.ok)
     val cancel = stringResource(android.R.string.cancel)
+    val isMd3 = LocalAppTheme.current == AppTheme.Material3
     when (dialog) {
         is JsDialog.Alert -> {
-            MochiDialog(
-                visible = true,
-                onDismissRequest = {
-                    dialog.result.confirm()
-                    onDismiss()
-                },
-                title = dialog.message,
-                actions =
-                    persistentListOf(
-                        MochiDialogAction(confirm, MochiDialogActionRole.Primary) {
+            if (isMd3) {
+                AlertDialog(
+                    onDismissRequest = {
+                        dialog.result.confirm()
+                        onDismiss()
+                    },
+                    title = { Text(dialog.message) },
+                    confirmButton = {
+                        TextButton(onClick = {
                             dialog.result.confirm()
                             onDismiss()
-                        },
-                    ),
-            )
+                        }) { Text(confirm) }
+                    },
+                )
+            } else {
+                MochiDialog(
+                    visible = true,
+                    onDismissRequest = {
+                        dialog.result.confirm()
+                        onDismiss()
+                    },
+                    title = dialog.message,
+                    actions =
+                        persistentListOf(
+                            MochiDialogAction(confirm, MochiDialogActionRole.Primary) {
+                                dialog.result.confirm()
+                                onDismiss()
+                            },
+                        ),
+                )
+            }
         }
 
         is JsDialog.Confirm -> {
-            MochiDialog(
-                visible = true,
-                onDismissRequest = {
-                    dialog.result.cancel()
-                    onDismiss()
-                },
-                title = dialog.message,
-                actions =
-                    persistentListOf(
-                        MochiDialogAction(cancel, MochiDialogActionRole.Cancel) {
+            if (isMd3) {
+                AlertDialog(
+                    onDismissRequest = {
+                        dialog.result.cancel()
+                        onDismiss()
+                    },
+                    title = { Text(dialog.message) },
+                    dismissButton = {
+                        TextButton(onClick = {
                             dialog.result.cancel()
                             onDismiss()
-                        },
-                        MochiDialogAction(confirm, MochiDialogActionRole.Primary) {
+                        }) { Text(cancel) }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
                             dialog.result.confirm()
                             onDismiss()
-                        },
-                    ),
-            )
+                        }) { Text(confirm) }
+                    },
+                )
+            } else {
+                MochiDialog(
+                    visible = true,
+                    onDismissRequest = {
+                        dialog.result.cancel()
+                        onDismiss()
+                    },
+                    title = dialog.message,
+                    actions =
+                        persistentListOf(
+                            MochiDialogAction(cancel, MochiDialogActionRole.Cancel) {
+                                dialog.result.cancel()
+                                onDismiss()
+                            },
+                            MochiDialogAction(confirm, MochiDialogActionRole.Primary) {
+                                dialog.result.confirm()
+                                onDismiss()
+                            },
+                        ),
+                )
+            }
         }
 
         is JsDialog.Prompt -> {
             var value by remember(dialog) { mutableStateOf(dialog.defaultValue) }
-            MochiDialog(
-                visible = true,
-                onDismissRequest = {
-                    dialog.result.cancel()
-                    onDismiss()
-                },
-                title = dialog.message,
-                actions =
-                    persistentListOf(
-                        MochiDialogAction(cancel, MochiDialogActionRole.Cancel) {
+            if (isMd3) {
+                AlertDialog(
+                    onDismissRequest = {
+                        dialog.result.cancel()
+                        onDismiss()
+                    },
+                    title = { Text(dialog.message) },
+                    text = {
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = { value = it },
+                            placeholder = { Text(dialog.message) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
                             dialog.result.cancel()
                             onDismiss()
-                        },
-                        MochiDialogAction(confirm, MochiDialogActionRole.Primary) {
+                        }) { Text(cancel) }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
                             dialog.result.confirm(value)
                             onDismiss()
-                        },
-                    ),
-            ) {
-                MochiTextField(
-                    value = value,
-                    onValueChange = { value = it },
-                    placeholder = dialog.message,
-                    modifier = Modifier.fillMaxWidth(),
+                        }) { Text(confirm) }
+                    },
                 )
+            } else {
+                MochiDialog(
+                    visible = true,
+                    onDismissRequest = {
+                        dialog.result.cancel()
+                        onDismiss()
+                    },
+                    title = dialog.message,
+                    actions =
+                        persistentListOf(
+                            MochiDialogAction(cancel, MochiDialogActionRole.Cancel) {
+                                dialog.result.cancel()
+                                onDismiss()
+                            },
+                            MochiDialogAction(confirm, MochiDialogActionRole.Primary) {
+                                dialog.result.confirm(value)
+                                onDismiss()
+                            },
+                        ),
+                ) {
+                    MochiTextField(
+                        value = value,
+                        onValueChange = { value = it },
+                        placeholder = dialog.message,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
     }

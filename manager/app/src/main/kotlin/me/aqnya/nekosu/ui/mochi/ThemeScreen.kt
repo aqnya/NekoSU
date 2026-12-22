@@ -67,6 +67,7 @@ fun ThemeScreen(
                                     stringResource(
                                         when (it) {
                                             AppTheme.Mochi -> R.string.theme_ui_mochi
+                                            AppTheme.Material3 -> R.string.theme_ui_material3
                                         },
                                     )
                                 }.toTypedArray(),

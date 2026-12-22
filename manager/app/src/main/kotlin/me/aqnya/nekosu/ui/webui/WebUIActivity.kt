@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import me.aqnya.nekosu.data.LanguageSettings
-import me.aqnya.nekosu.ui.theme.MochiAppTheme
+import me.aqnya.nekosu.ui.theme.NekoSUTheme
 
 class WebUIActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -24,7 +24,7 @@ class WebUIActivity : ComponentActivity() {
             return
         }
         setContent {
-            MochiAppTheme {
+            NekoSUTheme {
                 WebUIScreen(moduleId = moduleId, onExit = { finish() })
             }
         }

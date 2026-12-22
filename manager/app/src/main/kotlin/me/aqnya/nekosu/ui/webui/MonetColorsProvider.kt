@@ -1,8 +1,11 @@
 package me.aqnya.nekosu.ui.webui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
+import me.aqnya.nekosu.data.AppTheme
+import me.aqnya.nekosu.ui.theme.LocalAppTheme
 import ui.feice.mochi.theme.MochiTheme
 import java.util.concurrent.atomic.AtomicReference
 
@@ -13,9 +16,10 @@ object MonetColorsProvider {
 
     @Composable
     fun UpdateCss() {
-        val scheme = MochiTheme.colorScheme
-        LaunchedEffect(scheme) {
-            val colors =
+        val isMd3 = LocalAppTheme.current == AppTheme.Material3
+        val colors =
+            if (isMd3) {
+                val scheme = MaterialTheme.colorScheme
                 mapOf(
                     "primary" to scheme.primary.toCssValue(),
                     "onPrimary" to scheme.onPrimary.toCssValue(),
@@ -63,6 +67,57 @@ object MonetColorsProvider {
                     "filledCardDisabledContentColor" to scheme.onSurfaceVariant.toCssValue(),
                     "filledCardDisabledContainerColor" to scheme.surfaceVariant.toCssValue(),
                 )
+            } else {
+                val scheme = MochiTheme.colorScheme
+                mapOf(
+                    "primary" to scheme.primary.toCssValue(),
+                    "onPrimary" to scheme.onPrimary.toCssValue(),
+                    "primaryContainer" to scheme.primaryContainer.toCssValue(),
+                    "onPrimaryContainer" to scheme.onPrimaryContainer.toCssValue(),
+                    "inversePrimary" to scheme.inversePrimary.toCssValue(),
+                    "secondary" to scheme.secondary.toCssValue(),
+                    "onSecondary" to scheme.onSecondary.toCssValue(),
+                    "secondaryContainer" to scheme.secondaryContainer.toCssValue(),
+                    "onSecondaryContainer" to scheme.onSecondaryContainer.toCssValue(),
+                    "tertiary" to scheme.tertiary.toCssValue(),
+                    "onTertiary" to scheme.onTertiary.toCssValue(),
+                    "tertiaryContainer" to scheme.tertiaryContainer.toCssValue(),
+                    "onTertiaryContainer" to scheme.onTertiaryContainer.toCssValue(),
+                    "background" to scheme.background.toCssValue(),
+                    "onBackground" to scheme.onBackground.toCssValue(),
+                    "surface" to scheme.surface.toCssValue(),
+                    "tonalSurface" to scheme.surfaceContainer.toCssValue(),
+                    "onSurface" to scheme.onSurface.toCssValue(),
+                    "surfaceVariant" to scheme.surfaceVariant.toCssValue(),
+                    "onSurfaceVariant" to scheme.onSurfaceVariant.toCssValue(),
+                    "surfaceTint" to scheme.surfaceTint.toCssValue(),
+                    "inverseSurface" to scheme.inverseSurface.toCssValue(),
+                    "inverseOnSurface" to scheme.inverseOnSurface.toCssValue(),
+                    "error" to scheme.error.toCssValue(),
+                    "onError" to scheme.onError.toCssValue(),
+                    "errorContainer" to scheme.errorContainer.toCssValue(),
+                    "onErrorContainer" to scheme.onErrorContainer.toCssValue(),
+                    "outline" to scheme.outline.toCssValue(),
+                    "outlineVariant" to scheme.outlineVariant.toCssValue(),
+                    "scrim" to scheme.scrim.toCssValue(),
+                    "surfaceBright" to scheme.surfaceBright.toCssValue(),
+                    "surfaceDim" to scheme.surfaceDim.toCssValue(),
+                    "surfaceContainer" to scheme.surfaceContainer.toCssValue(),
+                    "surfaceContainerHigh" to scheme.surfaceContainerHigh.toCssValue(),
+                    "surfaceContainerHighest" to scheme.surfaceContainerHighest.toCssValue(),
+                    "surfaceContainerLow" to scheme.surfaceContainerLow.toCssValue(),
+                    "surfaceContainerLowest" to scheme.surfaceContainerLowest.toCssValue(),
+                    "filledTonalButtonContentColor" to scheme.onPrimaryContainer.toCssValue(),
+                    "filledTonalButtonContainerColor" to scheme.secondaryContainer.toCssValue(),
+                    "filledTonalButtonDisabledContentColor" to scheme.onSurfaceVariant.toCssValue(),
+                    "filledTonalButtonDisabledContainerColor" to scheme.surfaceVariant.toCssValue(),
+                    "filledCardContentColor" to scheme.onPrimaryContainer.toCssValue(),
+                    "filledCardContainerColor" to scheme.primaryContainer.toCssValue(),
+                    "filledCardDisabledContentColor" to scheme.onSurfaceVariant.toCssValue(),
+                    "filledCardDisabledContainerColor" to scheme.surfaceVariant.toCssValue(),
+                )
+            }
+        LaunchedEffect(colors) {
             colorsCss.set(colors.toCssVars())
         }
     }

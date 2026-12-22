@@ -1,0 +1,285 @@
+package me.aqnya.nekosu.ui.md3
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import me.aqnya.nekosu.R
+import me.aqnya.nekosu.data.installer.InitBootInstallSession
+import me.aqnya.nekosu.ui.viewmodel.InitBootInstallViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Md3InitBootInstallScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val installMethodNames =
+        listOf(
+            stringResource(R.string.install_method_auto),
+            stringResource(R.string.install_method_manual),
+        )
+    val viewModel = appViewModel<InitBootInstallViewModel> { InitBootInstallViewModel(it) }
+    val state by viewModel.state.collectAsState()
+    val session = state.session
+    val pickImage =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) viewModel.setImage(uri)
+        }
+    val pickKo =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) viewModel.setLocalKo(uri)
+        }
+
+    fun leave() {
+        if (session.running) return
+        viewModel.dismissSession()
+        onBack()
+    }
+
+    if (session.running || session.log.isNotEmpty()) {
+        Md3LogScreen(
+            title = md3LogTitleOf(session),
+            text = session.log,
+            running = session.running,
+            onExit = { leave() },
+            modifier = modifier,
+            saveFileNamePrefix = "NekoSU_init_boot",
+            footer = { Md3InstallResult(session) },
+        )
+        return
+    }
+
+    val kmiNames = state.kmiNames
+    val koName = state.selectedKoName
+    val canPatch = state.canPatch
+    var showKmiDialog by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    Scaffold(
+        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(stringResource(R.string.installer_title), fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { Md3BackButton(onClick = { leave() }) },
+                scrollBehavior = scrollBehavior,
+                colors =
+                    TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = cs.background,
+                        scrolledContainerColor = cs.surfaceContainer,
+                    ),
+            )
+        },
+        containerColor = cs.background,
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding =
+                PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 28.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "note") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = cs.secondaryContainer.copy(alpha = 0.6f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.installer_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSecondaryContainer,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+
+            if (state.hasRoot) {
+                item(key = "method") {
+                    Md3SectionHeader(stringResource(R.string.installer_method))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        installMethodNames.forEachIndexed { index, name ->
+                            SegmentedButton(
+                                selected = state.selectedMethodIndex == index,
+                                onClick = { viewModel.selectMethod(index) },
+                                shape = SegmentedButtonDefaults.itemShape(index, installMethodNames.size),
+                            ) {
+                                Text(name)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "module") {
+                Md3SectionHeader(stringResource(R.string.installer_section_module))
+                val showKmi = state.localKoUri == null && kmiNames.isNotEmpty()
+                val total = if (showKmi) 2 else 1
+                Md3GroupColumn {
+                    Md3GroupItem(index = 0, count = total) {
+                        Md3PreferenceRow(
+                            title = stringResource(R.string.installer_module),
+                            value = state.localKoName ?: koName ?: stringResource(R.string.installer_module_missing),
+                            leading = {
+                                Md3IconBadge(
+                                    icon = Md3Icons.Inventory,
+                                    containerColor = cs.primaryContainer,
+                                    contentColor = cs.onPrimaryContainer,
+                                )
+                            },
+                            chevron = true,
+                            onClick = { pickKo.launch(arrayOf("*/*")) },
+                        )
+                    }
+                    if (showKmi) {
+                        Md3GroupItem(index = 1, count = total) {
+                            Md3PreferenceRow(
+                                title = stringResource(R.string.installer_kmi),
+                                value = kmiNames.getOrNull(state.selectedKmiIndex),
+                                leading = {
+                                    Md3IconBadge(
+                                        icon = Md3Icons.Tune,
+                                        containerColor = cs.tertiaryContainer,
+                                        contentColor = cs.onTertiaryContainer,
+                                    )
+                                },
+                                chevron = true,
+                                onClick = { showKmiDialog = true },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (state.selectedMethodIndex != 0) {
+                item(key = "image") {
+                    Md3SectionHeader(stringResource(R.string.installer_section_image))
+                    Md3GroupColumn {
+                        Md3GroupItem(index = 0, count = 1) {
+                            Md3PreferenceRow(
+                                title = stringResource(R.string.installer_image),
+                                value = state.imageName ?: stringResource(R.string.installer_image_none),
+                                subtitle = stringResource(R.string.installer_fastboot),
+                                leading = {
+                                    Md3IconBadge(
+                                        icon = Md3Icons.InsertDriveFile,
+                                        containerColor = cs.secondaryContainer,
+                                        contentColor = cs.onSecondaryContainer,
+                                    )
+                                },
+                                chevron = true,
+                                onClick = { pickImage.launch(arrayOf("*/*")) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "patch") {
+                Button(
+                    onClick = viewModel::startPatch,
+                    enabled = canPatch,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(52.dp),
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.selectedMethodIndex == 0) R.string.start_install else R.string.installer_generate,
+                        ),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+        }
+    }
+
+    if (showKmiDialog) {
+        Md3PickerDialog(
+            title = stringResource(R.string.installer_kmi),
+            options = kmiNames,
+            selectedIndex = state.selectedKmiIndex,
+            onSelect = viewModel::selectKmi,
+            onDismiss = { showKmiDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun md3LogTitleOf(session: InitBootInstallSession.State): String =
+    stringResource(
+        when {
+            session.running -> R.string.installer_running
+            session.success == true -> R.string.installer_success_title
+            session.done -> R.string.installer_failed
+            else -> R.string.installer_title
+        },
+    )
+
+@Composable
+private fun Md3InstallResult(session: InitBootInstallSession.State) {
+    val cs = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        session.result?.let { result ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = cs.primaryContainer,
+            ) {
+                Text(
+                    stringResource(R.string.installer_success, result),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onPrimaryContainer,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+        if (session.done && session.success == false) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = cs.errorContainer,
+            ) {
+                Text(
+                    stringResource(R.string.installer_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onErrorContainer,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+    }
+}

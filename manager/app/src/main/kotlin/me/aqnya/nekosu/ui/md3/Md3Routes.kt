@@ -1,0 +1,300 @@
+package me.aqnya.nekosu.ui.md3
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.channels.Channel
+import me.aqnya.nekosu.data.AppGroup
+import me.aqnya.nekosu.data.NekoStatus
+import me.aqnya.nekosu.data.registry.RepoModule
+import me.aqnya.nekosu.ui.AppRoute
+import me.aqnya.nekosu.ui.common.RootTabKey
+import me.aqnya.nekosu.ui.common.rememberHideKeyboard
+import me.aqnya.nekosu.ui.common.rootTabsFor
+import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteState
+import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteViewModel
+import me.aqnya.nekosu.ui.viewmodel.ModuleRepoLookupViewModel
+import me.aqnya.nekosu.ui.viewmodel.RepoModuleLookupState
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
+import ui.feice.mochi.navigation.MochiNavigator
+
+@Composable
+internal fun Md3RouteGraph(
+    route: String,
+    navigator: MochiNavigator,
+    phase: NekoStatus.Phase,
+    grantedCount: Int,
+    moduleUpdateCount: Int?,
+    showBadges: Boolean,
+    moduleReloadEvents: Channel<Unit>,
+    onOpenGroup: (AppGroup) -> Unit,
+    onOpenModule: (RepoModule) -> Unit,
+    onOpenRepo: () -> Unit,
+    onOpenInstall: () -> Unit,
+    onOpenInstaller: () -> Unit,
+    onOpenTheme: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenOpenSource: () -> Unit,
+    onModuleReload: () -> Unit,
+) {
+    val hideKeyboard = rememberHideKeyboard()
+    LaunchedEffect(route) {
+        if (AppRoute.fromKey(route) != AppRoute.Main) hideKeyboard()
+    }
+    when (AppRoute.fromKey(route)) {
+        AppRoute.AppProfile -> {
+            val uid = AppRoute.AppProfile.argument(route)?.toIntOrNull()
+            if (uid == null) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
+            } else {
+                val viewModel =
+                    appViewModel<AppProfileRouteViewModel>(key = "app-profile-route-$uid") {
+                        AppProfileRouteViewModel(uid)
+                    }
+                val state by viewModel.state.collectAsState()
+                when (val current = state) {
+                    is AppProfileRouteState.Found -> {
+                        Md3AppProfileScreen(group = current.group, onBack = { navigator.pop() })
+                    }
+
+                    is AppProfileRouteState.Missing -> {
+                        LaunchedEffect(Unit) { navigator.popTo(0) }
+                    }
+
+                    is AppProfileRouteState.Loading -> {}
+                }
+            }
+        }
+
+        AppRoute.ModuleRepo -> {
+            Md3ModuleRepoScreen(
+                onBack = { navigator.pop() },
+                onOpenModule = onOpenModule,
+            )
+        }
+
+        AppRoute.ModuleRepoDetail -> {
+            val moduleId = AppRoute.ModuleRepoDetail.argument(route)
+            if (moduleId == null) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
+            } else {
+                val viewModel =
+                    appViewModel<ModuleRepoLookupViewModel>(key = "repo-detail-lookup-$moduleId") {
+                        ModuleRepoLookupViewModel(it, moduleId)
+                    }
+                val state by viewModel.state.collectAsState()
+                when (val current = state) {
+                    is RepoModuleLookupState.Found -> {
+                        Md3ModuleRepoDetailScreen(
+                            module = current.module,
+                            onBack = { navigator.pop() },
+                            onOpenInstall = onOpenInstall,
+                        )
+                    }
+
+                    is RepoModuleLookupState.Missing -> {
+                        LaunchedEffect(Unit) { navigator.popTo(0) }
+                    }
+
+                    is RepoModuleLookupState.Loading -> {}
+                }
+            }
+        }
+
+        AppRoute.ModuleInstall -> {
+            Md3ModuleInstallScreen(
+                onExit = {
+                    onModuleReload()
+                    navigator.pop()
+                },
+            )
+        }
+
+        AppRoute.Install -> {
+            Md3InitBootInstallScreen(onBack = { navigator.pop() })
+        }
+
+        AppRoute.Theme -> {
+            Md3ThemeScreen(onBack = { navigator.pop() })
+        }
+
+        AppRoute.About -> {
+            Md3AboutScreen(
+                onBack = { navigator.pop() },
+                onOpenOpenSource = onOpenOpenSource,
+            )
+        }
+
+        AppRoute.OpenSource -> {
+            Md3OpenSourceScreen(onBack = { navigator.pop() })
+        }
+
+        else -> {
+            Md3MainTabs(
+                phase = phase,
+                grantedCount = grantedCount,
+                moduleUpdateCount = moduleUpdateCount,
+                showBadges = showBadges,
+                moduleReloadEvents = moduleReloadEvents,
+                onOpenGroup = onOpenGroup,
+                onOpenRepo = onOpenRepo,
+                onOpenInstall = onOpenInstall,
+                onOpenInstaller = onOpenInstaller,
+                onOpenTheme = onOpenTheme,
+                onOpenAbout = onOpenAbout,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Md3MainTabs(
+    phase: NekoStatus.Phase,
+    grantedCount: Int,
+    moduleUpdateCount: Int?,
+    showBadges: Boolean,
+    moduleReloadEvents: Channel<Unit>,
+    onOpenGroup: (AppGroup) -> Unit,
+    onOpenRepo: () -> Unit,
+    onOpenInstall: () -> Unit,
+    onOpenInstaller: () -> Unit,
+    onOpenTheme: () -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    val tabs =
+        remember(phase, grantedCount, moduleUpdateCount, showBadges) {
+            rootTabsFor(phase, grantedCount, moduleUpdateCount, showBadges)
+        }
+    var selectedKey by rememberSaveable { mutableStateOf(RootTabKey.Home) }
+    LaunchedEffect(tabs) {
+        if (tabs.none { it.key == selectedKey }) {
+            selectedKey = tabs.lastOrNull()?.key ?: RootTabKey.Home
+        }
+    }
+    val functionalTabs = tabs.any { it.key == RootTabKey.SuperUser }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                tabs.forEach { tab ->
+                    val selected = tab.key == selectedKey
+                    val label = stringResource(tab.labelRes)
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { selectedKey = tab.key },
+                        icon = {
+                            if (!tab.badge.isNullOrBlank()) {
+                                BadgedBox(
+                                    badge = {
+                                        Badge { Text(tab.badge) }
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = tab.key.md3Icon(selected),
+                                        contentDescription = label,
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = tab.key.md3Icon(selected),
+                                    contentDescription = label,
+                                )
+                            }
+                        },
+                        label = {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = innerPadding.calculateBottomPadding())
+                    .consumeWindowInsets(innerPadding),
+        ) {
+            Crossfade(
+                targetState = selectedKey,
+                animationSpec = tween(durationMillis = 180),
+                label = "md3-tab",
+            ) { key ->
+                when (key) {
+                    RootTabKey.Home -> {
+                        Md3HomeScreen(
+                            functionalTabs = functionalTabs,
+                            onOpenInstaller = onOpenInstaller,
+                            onOpenTab = { target ->
+                                if (tabs.any { it.key == target }) {
+                                    selectedKey = target
+                                }
+                            },
+                        )
+                    }
+
+                    RootTabKey.SuperUser -> {
+                        Md3SuperUserScreen(onOpenApp = onOpenGroup)
+                    }
+
+                    RootTabKey.Module -> {
+                        Md3ModuleScreen(
+                            onOpenRepo = onOpenRepo,
+                            onOpenInstall = onOpenInstall,
+                            reloadEvents = moduleReloadEvents,
+                        )
+                    }
+
+                    RootTabKey.Settings -> {
+                        Md3SettingsScreen(
+                            onOpenTheme = onOpenTheme,
+                            onOpenAbout = onOpenAbout,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun RootTabKey.md3Icon(selected: Boolean): ImageVector =
+    when (this) {
+        RootTabKey.Home -> if (selected) Md3Icons.Home else Md3Icons.HomeOutlined
+        RootTabKey.SuperUser -> if (selected) Md3Icons.ShieldCheck else Md3Icons.ShieldOutlined
+        RootTabKey.Module -> if (selected) Md3Icons.Extension else Md3Icons.ExtensionOutlined
+        RootTabKey.Settings -> if (selected) Md3Icons.Settings else Md3Icons.SettingsOutlined
+    }

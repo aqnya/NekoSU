@@ -10,6 +10,7 @@ import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppTheme
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.data.registry.RepoModule
+import me.aqnya.nekosu.ui.md3.Md3RouteGraph
 import me.aqnya.nekosu.ui.mochi.MochiRouteGraph
 import me.aqnya.nekosu.ui.viewmodel.AppViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
@@ -41,10 +42,31 @@ fun NekoSUApp(statusFlow: StateFlow<NekoStatus>? = null) {
     val onOpenOpenSource = { navigator.push(AppRoute.OpenSource.key) }
     val onModuleReload: () -> Unit = { moduleReloadEvents.trySend(Unit) }
 
-    when (appearance.theme) {
-        AppTheme.Mochi -> {
-            MochiNavHost(navigator = navigator) { route ->
+    MochiNavHost(navigator = navigator) { route ->
+        when (appearance.theme) {
+            AppTheme.Mochi -> {
                 MochiRouteGraph(
+                    route = route,
+                    navigator = navigator,
+                    phase = state.status.phase,
+                    grantedCount = grantedCount,
+                    moduleUpdateCount = state.moduleUpdateCount,
+                    showBadges = appearance.tabBadge,
+                    moduleReloadEvents = moduleReloadEvents,
+                    onOpenGroup = onOpenGroup,
+                    onOpenModule = onOpenModule,
+                    onOpenRepo = onOpenRepo,
+                    onOpenInstall = onOpenInstall,
+                    onOpenInstaller = onOpenInstaller,
+                    onOpenTheme = onOpenTheme,
+                    onOpenAbout = onOpenAbout,
+                    onOpenOpenSource = onOpenOpenSource,
+                    onModuleReload = onModuleReload,
+                )
+            }
+
+            AppTheme.Material3 -> {
+                Md3RouteGraph(
                     route = route,
                     navigator = navigator,
                     phase = state.status.phase,
