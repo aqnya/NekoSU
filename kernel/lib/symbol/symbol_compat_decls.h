@@ -49,6 +49,9 @@
 #include <linux/seccomp.h>
 #include <crypto/akcipher.h>
 #include <linux/btf.h>
+#include <linux/kallsyms.h>
+#include <linux/kprobes.h>
+#include <linux/idr.h>
 
 #include "kernel_compat.h"
 
@@ -94,25 +97,43 @@
 		nksu_##_name _args;                          \
 	}
 
+/* Optional symbols: the wrapper is a no-op/returns _absent when unresolved. */
+#define NKSU_SYMBOL_FN_OPTIONAL(_ret, _name, _params, _args, _absent) \
+	extern typeof(_name) *nksu_##_name;                           \
+	static inline __nocfi _ret nksu_##_name##_fn _params          \
+	{                                                             \
+		if (!nksu_##_name)                                    \
+			return _absent;                               \
+		return nksu_##_name _args;                            \
+	}
+
+#define NKSU_SYMBOL_VOID_FN_OPTIONAL(_name, _params, _args)  \
+	extern typeof(_name) *nksu_##_name;                  \
+	static inline __nocfi void nksu_##_name##_fn _params \
+	{                                                    \
+		if (!nksu_##_name)                           \
+			return;                              \
+		nksu_##_name _args;                          \
+	}
+
 /*
- * Function symbols that are still called through the raw pointer.  These are
- * either only reached from __nocfi code already (spawn, patching) or wrapped
- * by the __nocfi helpers below, so they need no NKSU_SYMBOL_FN() wrapper.
- * Every other function symbol is declared by its NKSU_SYMBOL_FN() invocation.
+ * Hashtab primitives.  They are symbols below 5.9; from 5.9 on the search and
+ * insert helpers are header inlines over __hashtab_insert.  On < 5.7
+ * symtab_search()/symtab_insert() do not exist either, and the local helpers
+ * below reach the hashtab functions instead.
  */
-#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
-/*
- * 4.9 keeps struct symtab as a pointer to its hashtab and only ships
- * symtab_init(); the search/insert helpers were added later.  Reach the
- * hashtab primitives instead and provide the same API locally.
- */
-extern typeof(hashtab_search) *nksu_hashtab_search;
-extern typeof(hashtab_insert) *nksu_hashtab_insert;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
+NKSU_SYMBOL_FN(void *, hashtab_search, (struct hashtab * h, const void *k), (h, k))
+NKSU_SYMBOL_FN(int, hashtab_insert, (struct hashtab * h, void *k, void *d), (h, k, d))
 #endif
-extern typeof(hashtab_destroy) *nksu_hashtab_destroy;
-extern typeof(hashtab_map) *nksu_hashtab_map;
+NKSU_SYMBOL_VOID_FN(hashtab_destroy, (struct hashtab * h), (h))
+NKSU_SYMBOL_FN(int, hashtab_map,
+	       (struct hashtab * h, int (*apply)(void *k, void *d, void *args), void *args),
+	       (h, apply, args))
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
-extern typeof(__hashtab_insert) *nksu___hashtab_insert;
+NKSU_SYMBOL_FN(int, __hashtab_insert,
+	       (struct hashtab * h, struct hashtab_node **dst, void *key, void *datum),
+	       (h, dst, key, datum))
 #endif
 /*
  * 6.6 dropped the struct selinux_state argument from the helpers and removed
@@ -121,7 +142,9 @@ extern typeof(__hashtab_insert) *nksu___hashtab_insert;
  * security_context_to_sid survive there, both via __nocfi wrappers.
  */
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
-extern typeof(security_context_str_to_sid) *nksu_security_context_str_to_sid;
+NKSU_SYMBOL_FN(int, security_context_str_to_sid,
+	       (struct selinux_state * state, const char *scontext, u32 *out_sid, gfp_t gfp),
+	       (state, scontext, out_sid, gfp))
 #endif
 
 /*
@@ -129,11 +152,21 @@ extern typeof(security_context_str_to_sid) *nksu_security_context_str_to_sid;
  * store, packages.xml, /sys/kernel/vmcoreinfo) and for the symbol resolver's
  * bootstrap. The target kernel exports these only into its GKI VFS namespace,
  * so a direct reference is invisible to us and the module fails to load.
- * kernel_read()/kernel_write() are only used from the __nocfi nksu_kread()/
- * nksu_kwrite() helpers below.
  */
-extern typeof(kernel_read) *nksu_kernel_read;
-extern typeof(kernel_write) *nksu_kernel_write;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0)
+NKSU_SYMBOL_FN(int, kernel_read,
+	       (struct file * file, loff_t offset, char *addr, unsigned long count),
+	       (file, offset, addr, count))
+NKSU_SYMBOL_FN(ssize_t, kernel_write,
+	       (struct file * file, const char *buf, size_t count, loff_t pos),
+	       (file, buf, count, pos))
+#else
+NKSU_SYMBOL_FN(ssize_t, kernel_read, (struct file * file, void *buf, size_t count, loff_t *pos),
+	       (file, buf, count, pos))
+NKSU_SYMBOL_FN(ssize_t, kernel_write,
+	       (struct file * file, const void *buf, size_t count, loff_t *pos),
+	       (file, buf, count, pos))
+#endif
 
 /* Task-list lock for the manager's process snapshot (manager.c). */
 extern typeof(tasklist_lock) *nksu_tasklist_lock;
@@ -143,48 +176,47 @@ extern typeof(tasklist_lock) *nksu_tasklist_lock;
  * passes the offset by value and returns it separately, so translate here and
  * keep every call site identical across versions.
  */
-static inline ssize_t __nocfi nksu_kread(struct file *file, void *buf, size_t count, loff_t *pos)
+static inline ssize_t nksu_kread(struct file *file, void *buf, size_t count, loff_t *pos)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0)
-	int ret = nksu_kernel_read(file, *pos, (char *)buf, count);
+	int ret = nksu_kernel_read_fn(file, *pos, (char *)buf, count);
 
 	if (ret > 0)
 		*pos += ret;
 	return ret;
 #else
-	return nksu_kernel_read(file, buf, count, pos);
+	return nksu_kernel_read_fn(file, buf, count, pos);
 #endif
 }
 
-static inline ssize_t __nocfi nksu_kwrite(struct file *file, const void *buf, size_t count,
-					  loff_t *pos)
+static inline ssize_t nksu_kwrite(struct file *file, const void *buf, size_t count, loff_t *pos)
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0)
-	ssize_t ret = nksu_kernel_write(file, (const char *)buf, count, *pos);
+	ssize_t ret = nksu_kernel_write_fn(file, (const char *)buf, count, *pos);
 
 	if (ret > 0)
 		*pos += ret;
 	return ret;
 #else
-	return nksu_kernel_write(file, buf, count, pos);
+	return nksu_kernel_write_fn(file, buf, count, pos);
 #endif
 }
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 7, 0)
-static inline void __nocfi *nksu_symtab_search(struct symtab *s, const char *name)
+static inline void *nksu_symtab_search(struct symtab *s, const char *name)
 {
 	if (!s || !s->table || !nksu_hashtab_search)
 		return NULL;
-	return nksu_hashtab_search(s->table, name);
+	return nksu_hashtab_search_fn(s->table, name);
 }
 
-static inline int __nocfi nksu_symtab_insert(struct symtab *s, char *name, void *datum)
+static inline int nksu_symtab_insert(struct symtab *s, char *name, void *datum)
 {
 	int rc;
 
 	if (!s || !s->table || !nksu_hashtab_insert)
 		return -EINVAL;
-	rc = nksu_hashtab_insert(s->table, name, datum);
+	rc = nksu_hashtab_insert_fn(s->table, name, datum);
 	if (!rc)
 		s->nprim++;
 	return rc;
@@ -193,7 +225,7 @@ static inline int __nocfi nksu_symtab_insert(struct symtab *s, char *name, void 
 
 /* The spawn helper waits for the initramfs before exec (spawn/spawn.c). */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
-extern typeof(wait_for_initramfs) *nksu_wait_for_initramfs;
+NKSU_SYMBOL_VOID_FN(wait_for_initramfs, (void), ())
 #endif
 
 /*
@@ -202,9 +234,8 @@ extern typeof(wait_for_initramfs) *nksu_wait_for_initramfs;
  * marks through this wrapper instead.  4.9 always goes through the raw
  * fsnotify_add_mark() signature instead (see manager/manager.c).
  */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
-int __nocfi nksu_fsnotify_add_inode_mark(struct fsnotify_mark *mark, struct inode *inode,
-					 int add_flags);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
+int nksu_fsnotify_add_inode_mark(struct fsnotify_mark *mark, struct inode *inode, int add_flags);
 #endif
 
 /*
@@ -213,19 +244,33 @@ int __nocfi nksu_fsnotify_add_inode_mark(struct fsnotify_mark *mark, struct inod
  * spawn a task, exec a program in it, wait for it, reset its handlers.
  * 4.9 has neither kernel_execve() nor kernel_wait(); the equivalent
  * do_execve(getname_kernel())/sys_wait4() pair is used there instead.
- * They are all called from __nocfi code, so the raw pointers are fine.
  */
-extern typeof(kernel_thread) *nksu_kernel_thread;
-extern typeof(do_exit) *nksu_do_exit;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
-extern typeof(kernel_execve) *nksu_kernel_execve;
-extern typeof(kernel_wait) *nksu_kernel_wait;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0)
+NKSU_SYMBOL_FN(pid_t, kernel_thread,
+	       (int (*fn)(void *), void *arg, const char *name, unsigned long flags),
+	       (fn, arg, name, flags))
 #else
-extern typeof(do_execve) *nksu_do_execve;
-extern typeof(getname_kernel) *nksu_getname_kernel;
-extern typeof(sys_wait4) *nksu_sys_wait4;
+NKSU_SYMBOL_FN(pid_t, kernel_thread, (int (*fn)(void *), void *arg, unsigned long flags),
+	       (fn, arg, flags))
 #endif
-extern typeof(flush_signal_handlers) *nksu_flush_signal_handlers;
+NKSU_SYMBOL_VOID_FN(do_exit, (long code), (code))
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+NKSU_SYMBOL_FN(int, kernel_execve,
+	       (const char *filename, const char *const *argv, const char *const *envp),
+	       (filename, argv, envp))
+NKSU_SYMBOL_FN(int, kernel_wait, (pid_t pid, int *stat), (pid, stat))
+#else
+NKSU_SYMBOL_FN(int, do_execve,
+	       (struct filename * filename, const char __user *const __user *argv,
+		const char __user *const __user *envp),
+	       (filename, argv, envp))
+NKSU_SYMBOL_FN(struct filename *, getname_kernel, (const char *filename), (filename))
+NKSU_SYMBOL_FN(long, sys_wait4,
+	       (pid_t pid, int __user *stat_addr, int options, struct rusage __user *ru),
+	       (pid, stat_addr, options, ru))
+#endif
+NKSU_SYMBOL_VOID_FN(flush_signal_handlers, (struct task_struct * t, int force_default),
+		    (t, force_default))
 
 /* data symbol (pointer, dereferenced by the macro) */
 extern typeof(selinux_state) *nksu_selinux_state;
@@ -234,12 +279,15 @@ extern typeof(selinux_blob_sizes) *nksu_selinux_blob_sizes;
 #endif
 extern typeof(init_nsproxy) *nksu_init_nsproxy;
 
-extern typeof(__set_fixmap) *nksu___set_fixmap;
+NKSU_SYMBOL_VOID_FN(__set_fixmap, (enum fixed_addresses idx, phys_addr_t phys, pgprot_t prot),
+		    (idx, phys, prot))
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
-extern typeof(copy_to_kernel_nofault) *nksu_copy_to_kernel_nofault;
+NKSU_SYMBOL_FN(long, copy_to_kernel_nofault, (void *dst, const void *src, size_t size),
+	       (dst, src, size))
 #else
-extern typeof(probe_kernel_write) *nksu_probe_kernel_write;
-#define copy_to_kernel_nofault(dst, src, size) nksu_probe_kernel_write((dst), (src), (size))
+NKSU_SYMBOL_FN(long, probe_kernel_write, (void *dst, const void *src, size_t size),
+	       (dst, src, size))
+#define copy_to_kernel_nofault(dst, src, size) nksu_probe_kernel_write_fn((dst), (src), (size))
 #endif
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
@@ -430,12 +478,8 @@ NKSU_SYMBOL_VOID_FN(sidtab_destroy, (struct sidtab * s), (s))
 NKSU_SYMBOL_FN(int, sidtab_context_to_sid, (struct sidtab * s, struct context *context, u32 *sid),
 	       (s, context, sid))
 NKSU_SYMBOL_FN(struct sidtab_entry *, sidtab_search_entry, (struct sidtab * s, u32 sid), (s, sid))
-extern typeof(sidtab_search_entry_force) *nksu_sidtab_search_entry_force;
-static inline __nocfi struct sidtab_entry *nksu_sidtab_search_entry_force_fn(struct sidtab *s,
-									     u32 sid)
-{
-	return nksu_sidtab_search_entry_force ? nksu_sidtab_search_entry_force(s, sid) : NULL;
-}
+NKSU_SYMBOL_FN_OPTIONAL(struct sidtab_entry *, sidtab_search_entry_force,
+			(struct sidtab * s, u32 sid), (s, sid), NULL)
 #endif
 
 /*
@@ -527,11 +571,16 @@ NKSU_SYMBOL_VOID_FN(__fput_sync, (struct file * file), (file))
 NKSU_SYMBOL_FN(int, fsnotify_add_mark,
 	       (struct fsnotify_mark * mark, void *obj, unsigned int obj_type, int add_flags),
 	       (mark, obj, obj_type, add_flags))
-#else
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
 NKSU_SYMBOL_FN(int, fsnotify_add_mark,
 	       (struct fsnotify_mark * mark, struct fsnotify_mark_connector **conn,
 		unsigned int obj_type, int add_flags, __kernel_fsid_t *fsid),
 	       (mark, conn, obj_type, add_flags, fsid))
+#else
+NKSU_SYMBOL_FN(int, fsnotify_add_mark,
+	       (struct fsnotify_mark * mark, struct fsnotify_group *group, struct inode *inode,
+		struct vfsmount *mnt, int allow_dups),
+	       (mark, group, inode, mnt, allow_dups))
 #endif
 NKSU_SYMBOL_FN(int, access_process_vm,
 	       (struct task_struct * tsk, unsigned long addr, void *buf, size_t len,
@@ -544,6 +593,46 @@ NKSU_SYMBOL_FN(const struct btf_type *, btf_type_by_id, (const struct btf *btf, 
 	       (btf, type_id))
 NKSU_SYMBOL_FN(const struct btf_type *, btf_type_skip_modifiers,
 	       (const struct btf *btf, u32 id, u32 *res_id), (btf, id, res_id))
+
+/*
+ * Symbols some kernels lack.  Their wrappers check the pointer and either
+ * return a sentinel or do nothing, so callers never need a raw pointer call.
+ */
+NKSU_SYMBOL_FN_OPTIONAL(int, register_kprobe, (struct kprobe * p), (p), -ENOENT)
+NKSU_SYMBOL_VOID_FN_OPTIONAL(unregister_kprobe, (struct kprobe * p), (p))
+NKSU_SYMBOL_FN_OPTIONAL(int, ida_alloc_range,
+			(struct ida * ida, unsigned int min, unsigned int max, gfp_t gfp),
+			(ida, min, max, gfp), -ENOSYS)
+NKSU_SYMBOL_FN_OPTIONAL(int, kallsyms_lookup_size_offset,
+			(unsigned long addr, unsigned long *symbolsize, unsigned long *offset),
+			(addr, symbolsize, offset), -ENOENT)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+NKSU_SYMBOL_FN_OPTIONAL(int, security_bounded_transition, (u32 old_sid, u32 new_sid),
+			(old_sid, new_sid), -ENOENT)
+#else
+NKSU_SYMBOL_FN_OPTIONAL(int, security_bounded_transition,
+			(struct selinux_state * state, u32 old_sid, u32 new_sid),
+			(state, old_sid, new_sid), -ENOENT)
+#endif
+NKSU_SYMBOL_FN_OPTIONAL(bool, current_is_single_threaded, (void), (), false)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+void security_dump_masked_av(struct policydb *policydb, struct context *scontext,
+			     struct context *tcontext, u16 tclass, u32 permissions,
+			     const char *reason);
+NKSU_SYMBOL_VOID_FN_OPTIONAL(security_dump_masked_av,
+			     (struct policydb * policydb, struct context *scontext,
+			      struct context *tcontext, u16 tclass, u32 permissions,
+			      const char *reason),
+			     (policydb, scontext, tcontext, tclass, permissions, reason))
+void context_struct_compute_av(struct policydb *policydb, struct context *scontext,
+			       struct context *tcontext, u16 tclass, struct av_decision *avd,
+			       struct extended_perms *xperms);
+NKSU_SYMBOL_VOID_FN_OPTIONAL(context_struct_compute_av,
+			     (struct policydb * policydb, struct context *scontext,
+			      struct context *tcontext, u16 tclass, struct av_decision *avd,
+			      struct extended_perms *xperms),
+			     (policydb, scontext, tcontext, tclass, avd, xperms))
+#endif
 
 /* Resolve all symbols into the pointers; returns negative errno if any fail. */
 int nksu_symbol_compat_init(void);

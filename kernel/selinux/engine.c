@@ -72,24 +72,12 @@ static int nksu_mls_level_incomp(const struct mls_level *l1, const struct mls_le
 	return !nksu_mls_level_dom(l1, l2) && !nksu_mls_level_dom(l2, l1);
 }
 
-static void (*security_dump_masked_av_fn)(struct policydb *policydb, struct context *scontext,
-					  struct context *tcontext, u16 tclass, u32 permissions,
-					  const char *reason) = NULL;
-static void (*context_struct_compute_av_fn)(struct policydb *policydb, struct context *scontext,
-					    struct context *tcontext, u16 tclass,
-					    struct av_decision *avd,
-					    struct extended_perms *xperms) = NULL;
-
 int nksu_engine_init(void)
 {
-	security_dump_masked_av_fn =
-		(typeof(security_dump_masked_av_fn))NKSU_KSYM_TRY_LOOKUP("security_dump_masked_av");
-	if (!security_dump_masked_av_fn)
+	if (!nksu_security_dump_masked_av)
 		pr_warn("security_dump_masked_av not found\n");
 
-	context_struct_compute_av_fn = (typeof(context_struct_compute_av_fn))NKSU_KSYM_TRY_LOOKUP(
-		"context_struct_compute_av");
-	if (!context_struct_compute_av_fn)
+	if (!nksu_context_struct_compute_av)
 		pr_warn("context_struct_compute_av not found, using local implementation\n");
 
 	return 0;
@@ -315,17 +303,16 @@ static void avd_init(struct selinux_policy *policy, struct av_decision *avd)
 	avd->flags = 0;
 }
 
-static void context_struct_compute_av(struct policydb *policydb, struct context *scontext,
-				      struct context *tcontext, u16 tclass, struct av_decision *avd,
-				      struct extended_perms *xperms);
+static void context_struct_compute_av_local(struct policydb *policydb, struct context *scontext,
+					    struct context *tcontext, u16 tclass,
+					    struct av_decision *avd, struct extended_perms *xperms);
 
 /*
  * security_boundary_permission - drops violated permissions
  * on boundary constraint.
  */
-static void __nocfi type_attribute_bounds_av(struct policydb *policydb, struct context *scontext,
-					     struct context *tcontext, u16 tclass,
-					     struct av_decision *avd)
+static void type_attribute_bounds_av(struct policydb *policydb, struct context *scontext,
+				     struct context *tcontext, u16 tclass, struct av_decision *avd)
 {
 	struct context lo_scontext;
 	struct context lo_tcontext, *tcontextp = tcontext;
@@ -354,7 +341,7 @@ static void __nocfi type_attribute_bounds_av(struct policydb *policydb, struct c
 		tcontextp = &lo_tcontext;
 	}
 
-	context_struct_compute_av(policydb, &lo_scontext, tcontextp, tclass, &lo_avd, NULL);
+	context_struct_compute_av_local(policydb, &lo_scontext, tcontextp, tclass, &lo_avd, NULL);
 
 	masked = ~lo_avd.allowed & avd->allowed;
 
@@ -365,8 +352,8 @@ static void __nocfi type_attribute_bounds_av(struct policydb *policydb, struct c
 	avd->allowed &= ~masked;
 
 	/* audit masked permissions */
-	if (security_dump_masked_av_fn)
-		security_dump_masked_av_fn(policydb, scontext, tcontext, tclass, masked, "bounds");
+	if (nksu_security_dump_masked_av)
+		security_dump_masked_av(policydb, scontext, tcontext, tclass, masked, "bounds");
 }
 
 /*
@@ -553,10 +540,9 @@ static int constraint_expr_eval(struct policydb *policydb, struct context *scont
  * Compute access vectors and extended permissions based on a context
  * structure pair for the permissions in a particular class.
  */
-static void __nocfi context_struct_compute_av(struct policydb *policydb, struct context *scontext,
-					      struct context *tcontext, u16 tclass,
-					      struct av_decision *avd,
-					      struct extended_perms *xperms)
+static void context_struct_compute_av_local(struct policydb *policydb, struct context *scontext,
+					    struct context *tcontext, u16 tclass,
+					    struct av_decision *avd, struct extended_perms *xperms)
 {
 	struct constraint_node *constraint;
 	struct role_allow *ra;
@@ -649,8 +635,8 @@ static void __nocfi context_struct_compute_av(struct policydb *policydb, struct 
 	type_attribute_bounds_av(policydb, scontext, tcontext, tclass, avd);
 }
 
-void __nocfi nksu_engine_compute_av(struct selinux_policy *policy, u32 ssid, u32 tsid, u16 tclass,
-				    struct av_decision *avd)
+void nksu_engine_compute_av(struct selinux_policy *policy, u32 ssid, u32 tsid, u16 tclass,
+			    struct av_decision *avd)
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
@@ -683,10 +669,10 @@ void __nocfi nksu_engine_compute_av(struct selinux_policy *policy, u32 ssid, u32
 		goto out;
 	}
 
-	if (context_struct_compute_av_fn) {
-		context_struct_compute_av_fn(policydb, scontext, tcontext, tclass, avd, NULL);
-	} else {
+	if (nksu_context_struct_compute_av) {
 		context_struct_compute_av(policydb, scontext, tcontext, tclass, avd, NULL);
+	} else {
+		context_struct_compute_av_local(policydb, scontext, tcontext, tclass, avd, NULL);
 	}
 out:
 	return;

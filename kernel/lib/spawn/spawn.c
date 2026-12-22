@@ -124,7 +124,7 @@ static char **nksu_spawn_dup_strv(char *const *src)
 }
 
 /* The task that becomes the userspace program. */
-static int __nocfi nksu_spawn_child(void *data)
+static int nksu_spawn_child(void *data)
 {
 	struct nksu_spawn *work = data;
 	bool wait_proc = work->wait == NKSU_SPAWN_WAIT_PROC;
@@ -168,9 +168,8 @@ static int __nocfi nksu_spawn_child(void *data)
 	ret = kernel_execve(work->path, (const char *const *)work->argv,
 			    (const char *const *)work->envp);
 #else
-	ret = nksu_do_execve(nksu_getname_kernel(work->path),
-			     (const char __user *const __user *)work->argv,
-			     (const char __user *const __user *)work->envp);
+	ret = do_execve(getname_kernel(work->path), (const char __user *const __user *)work->argv,
+			(const char __user *const __user *)work->envp);
 #endif
 out:
 	work->ret = ret;
@@ -193,7 +192,7 @@ out:
 }
 
 /* Supervisor: reaps the helper for WAIT_PROC, otherwise detaches it. */
-static int __nocfi nksu_spawn_supervisor(void *data)
+static int nksu_spawn_supervisor(void *data)
 {
 	struct nksu_spawn *work = data;
 	pid_t pid;
@@ -216,7 +215,7 @@ static int __nocfi nksu_spawn_supervisor(void *data)
 			kernel_wait(pid, &status);
 #else
 			if (nksu_sys_wait4)
-				nksu_sys_wait4(pid, (int __user *)&status, 0, NULL);
+				sys_wait4(pid, (int __user *)&status, 0, NULL);
 #endif
 			if (!work->ret)
 				work->ret = status;
@@ -238,7 +237,7 @@ static int __nocfi nksu_spawn_supervisor(void *data)
 	return 0;
 }
 
-int __nocfi nksu_spawn(const struct nksu_spawn_args *args)
+int nksu_spawn(const struct nksu_spawn_args *args)
 {
 	struct nksu_spawn *work;
 	struct task_struct *tsk;

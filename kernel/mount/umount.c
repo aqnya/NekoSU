@@ -386,9 +386,6 @@ void nksu_umount_schedule(void)
  */
 #if IS_ENABLED(CONFIG_KPROBES)
 
-static typeof(register_kprobe) *nksu_register_kprobe;
-static typeof(unregister_kprobe) *nksu_unregister_kprobe;
-static typeof(ida_alloc_range) *nksu_ida_alloc_range;
 static struct ida *nksu_mnt_id_ida;
 
 static u32 nksu_mnt_id_off;
@@ -470,7 +467,7 @@ static void nksu_skip_current(struct pt_regs *regs, long ret)
  * stable probe point is the ida_alloc_range() call it makes.  Match the IDA
  * object itself: only allocations from mnt_id_ida are redirected.
  */
-static int __nocfi nksu_ida_alloc_pre(struct kprobe *p, struct pt_regs *regs)
+static int nksu_ida_alloc_pre(struct kprobe *p, struct pt_regs *regs)
 {
 	struct task_struct *task = current;
 	struct ida *ida = (struct ida *)nksu_arg0(regs);
@@ -494,7 +491,7 @@ static int __nocfi nksu_ida_alloc_pre(struct kprobe *p, struct pt_regs *regs)
 	 * a duplicate id.
 	 */
 	nksu_task_set_ida_alloc(task);
-	id = nksu_ida_alloc_range(nksu_mnt_id_ida, NKSU_MNT_ID_MIN, INT_MAX - 1, GFP_ATOMIC);
+	id = ida_alloc_range(nksu_mnt_id_ida, NKSU_MNT_ID_MIN, INT_MAX - 1, GFP_ATOMIC);
 	nksu_task_clear_ida_alloc(task);
 	if (id < 0) {
 		pr_warn_ratelimited("high id allocation failed: %d\n", id);
@@ -609,15 +606,8 @@ static struct kprobe *const nksu_show_probes[] = {
 
 static int nksu_resolve_probe_symbols(void)
 {
-	if (!nksu_register_kprobe) {
-		nksu_register_kprobe =
-			(typeof(register_kprobe) *)NKSU_KSYM_LOOKUP("register_kprobe");
-		nksu_unregister_kprobe =
-			(typeof(unregister_kprobe) *)NKSU_KSYM_LOOKUP("unregister_kprobe");
-		nksu_ida_alloc_range =
-			(typeof(ida_alloc_range) *)NKSU_KSYM_LOOKUP("ida_alloc_range");
+	if (!nksu_mnt_id_ida)
 		nksu_mnt_id_ida = (struct ida *)NKSU_KSYM_LOOKUP("mnt_id_ida");
-	}
 
 	if (!nksu_register_kprobe || !nksu_unregister_kprobe || !nksu_ida_alloc_range ||
 	    !nksu_mnt_id_ida) {
@@ -627,13 +617,13 @@ static int nksu_resolve_probe_symbols(void)
 	return 0;
 }
 
-static int __nocfi nksu_register_one(struct kprobe *kp, const char *name, bool required)
+static int nksu_register_one(struct kprobe *kp, const char *name, bool required)
 {
 	int ret;
 
 	/* A probe that once failed registration keeps a stale .addr. */
 	kp->addr = NULL;
-	ret = nksu_register_kprobe(kp);
+	ret = register_kprobe(kp);
 	if (ret) {
 		if (required)
 			pr_err("register_kprobe(%s) failed: %d\n", name, ret);
@@ -708,7 +698,7 @@ static int nksu_mount_probes_register_locked(void)
 	return 0;
 }
 
-static void __nocfi nksu_mount_probes_exit(void)
+static void nksu_mount_probes_exit(void)
 {
 	int i;
 
@@ -718,19 +708,19 @@ static void __nocfi nksu_mount_probes_exit(void)
 		return;
 
 	if (nksu_ida_probe_ready) {
-		nksu_unregister_kprobe(&nksu_kp_ida_alloc);
+		unregister_kprobe(&nksu_kp_ida_alloc);
 		nksu_ida_probe_ready = false;
 	}
 	if (nksu_clone_probe_ready) {
-		nksu_unregister_kprobe(&nksu_kp_clone_mnt);
+		unregister_kprobe(&nksu_kp_clone_mnt);
 		nksu_clone_probe_ready = false;
 	}
 	if (nksu_copy_ns_probe_ready) {
-		nksu_unregister_kprobe(&nksu_kp_copy_mnt_ns);
+		unregister_kprobe(&nksu_kp_copy_mnt_ns);
 		nksu_copy_ns_probe_ready = false;
 	}
 	if (nksu_install_ns_probe_ready) {
-		nksu_unregister_kprobe(&nksu_kp_mntns_install);
+		unregister_kprobe(&nksu_kp_mntns_install);
 		nksu_install_ns_probe_ready = false;
 	}
 	nksu_mnt_ns_hooks_ready = false;
@@ -738,7 +728,7 @@ static void __nocfi nksu_mount_probes_exit(void)
 	for (i = 0; i < ARRAY_SIZE(nksu_show_probes); i++) {
 		if (!nksu_show_probe_ready[i])
 			continue;
-		nksu_unregister_kprobe(nksu_show_probes[i]);
+		unregister_kprobe(nksu_show_probes[i]);
 		nksu_show_probe_ready[i] = false;
 	}
 	nksu_mount_probes_ready = false;
@@ -754,7 +744,7 @@ static int nksu_mount_probes_register_locked(void)
 	return -EOPNOTSUPP;
 }
 
-static void __nocfi nksu_mount_probes_exit(void)
+static void nksu_mount_probes_exit(void)
 {
 }
 

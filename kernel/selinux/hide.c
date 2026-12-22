@@ -132,6 +132,16 @@ static int (*orig_status_open)(struct inode *, struct file *);
 static ssize_t (**policy_read_slot)(struct file *, char __user *, size_t, loff_t *);
 static ssize_t (*orig_policy_read)(struct file *, char __user *, size_t, loff_t *);
 
+NKSU_NOCFI_FN(int, nksu_call_status_open, (struct inode * inode, struct file *filp),
+	      (orig_status_open(inode, filp)))
+NKSU_NOCFI_FN(ssize_t, nksu_call_context_write, (struct file * file, char *buf, size_t size),
+	      (orig_context_write(file, buf, size)))
+NKSU_NOCFI_FN(ssize_t, nksu_call_access_write, (struct file * file, char *buf, size_t size),
+	      (orig_access_write(file, buf, size)))
+NKSU_NOCFI_FN(ssize_t, nksu_call_policy_read,
+	      (struct file * file, char __user *buf, size_t count, loff_t *ppos),
+	      (orig_policy_read(file, buf, count, ppos)))
+
 static struct page *fake_status;
 
 /* Serialised clean policy, captured once when the feature is first enabled. */
@@ -191,13 +201,13 @@ out:
 	mutex_unlock(&NKSU_STATUS_LOCK_OBJ);
 }
 
-static int __nocfi nksu_status_open(struct inode *inode, struct file *filp)
+static int nksu_status_open(struct inode *inode, struct file *filp)
 {
 	void *page;
 	int ret;
 
 	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
-		return orig_status_open(inode, filp);
+		return nksu_call_status_open(inode, filp);
 
 	mutex_lock(&NKSU_STATUS_LOCK_OBJ);
 	page = fake_status;
@@ -212,7 +222,7 @@ static int __nocfi nksu_status_open(struct inode *inode, struct file *filp)
 	 * Run it first so the page exists, then build our snapshot and serve
 	 * that snapshot to this opener too.
 	 */
-	ret = orig_status_open(inode, filp);
+	ret = nksu_call_status_open(inode, filp);
 	if (!ret) {
 		nksu_fake_status_prepare();
 		mutex_lock(&NKSU_STATUS_LOCK_OBJ);
@@ -265,28 +275,20 @@ static void nksu_clean_compute_av(u32 ssid, u32 tsid, u16 tclass, struct av_deci
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
 #define NKSU_AVC_HAS_PERM(...) avc_has_perm(__VA_ARGS__)
-#define NKSU_BOUNDED_TRANSITION(old, new) nksu_bounded_transition_fn(old, new)
+#define NKSU_BOUNDED_TRANSITION(old, new) security_bounded_transition(old, new)
 #else
 #define NKSU_AVC_HAS_PERM(...) avc_has_perm(&selinux_state, __VA_ARGS__)
-#define NKSU_BOUNDED_TRANSITION(old, new) nksu_bounded_transition_fn(&selinux_state, old, new)
+#define NKSU_BOUNDED_TRANSITION(old, new) security_bounded_transition(&selinux_state, old, new)
 #endif
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
-static int (*nksu_bounded_transition_fn)(u32 old_sid, u32 new_sid);
-#else
-static int (*nksu_bounded_transition_fn)(nksu_fake_state_t *state, u32 old_sid, u32 new_sid);
-#endif
-
-static bool (*nksu_current_is_single_threaded_fn)(void);
-
-static ssize_t __nocfi nksu_write_context(struct file *file, char *buf, size_t size)
+static ssize_t nksu_write_context(struct file *file, char *buf, size_t size)
 {
 	char *canon = NULL;
 	u32 sid, len;
 	ssize_t length;
 
 	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
-		return orig_context_write(file, buf, size);
+		return nksu_call_context_write(file, buf, size);
 
 	length = NKSU_AVC_HAS_PERM(nksu_current_sid(), SECINITSID_SECURITY, SECCLASS_SECURITY,
 				   SECURITY__CHECK_CONTEXT, NULL);
@@ -312,7 +314,7 @@ out:
 	return length;
 }
 
-static ssize_t __nocfi nksu_write_access(struct file *file, char *buf, size_t size)
+static ssize_t nksu_write_access(struct file *file, char *buf, size_t size)
 {
 	char *scon = NULL, *tcon = NULL;
 	u32 ssid, tsid;
@@ -321,7 +323,7 @@ static ssize_t __nocfi nksu_write_access(struct file *file, char *buf, size_t si
 	ssize_t length;
 
 	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
-		return orig_access_write(file, buf, size);
+		return nksu_call_access_write(file, buf, size);
 
 	length = NKSU_AVC_HAS_PERM(nksu_current_sid(), SECINITSID_SECURITY, SECCLASS_SECURITY,
 				   SECURITY__COMPUTE_AV, NULL);
@@ -361,15 +363,14 @@ out:
 
 /* ---- selinuxfs policy read handler ---- */
 
-static ssize_t __nocfi nksu_read_policy(struct file *file, char __user *buf, size_t count,
-					loff_t *ppos)
+static ssize_t nksu_read_policy(struct file *file, char __user *buf, size_t count, loff_t *ppos)
 {
 	void *data;
 	size_t len;
 	ssize_t ret;
 
 	if (likely(current_uid().val < NKSU_APP_UID_MIN || !READ_ONCE(nksu_hide_running)))
-		return orig_policy_read(file, buf, count, ppos);
+		return nksu_call_policy_read(file, buf, count, ppos);
 
 	ret = NKSU_AVC_HAS_PERM(nksu_current_sid(), SECINITSID_SECURITY, SECCLASS_SECURITY,
 				SECURITY__READ_POLICY, NULL);
@@ -504,12 +505,15 @@ static u32 nksu_ptrace_parent_sid(void)
 	return sid;
 }
 
-static int __nocfi nksu_setprocattr(NKSU_SETPROC_PARAMS);
+static int nksu_setprocattr(NKSU_SETPROC_PARAMS);
 
 static struct nksu_lsm_hook nksu_setprocattr_hook =
 	NKSU_LSM_HOOK_INIT(setprocattr, "selinux_setprocattr", nksu_setprocattr);
 
-static int __nocfi nksu_setprocattr(NKSU_SETPROC_PARAMS)
+NKSU_NOCFI_FN(int, nksu_call_setprocattr_orig, (NKSU_SETPROC_PARAMS),
+	      (((nksu_setprocattr_fn)nksu_setprocattr_hook.original)(NKSU_SETPROC_ARGS)))
+
+static int nksu_setprocattr(NKSU_SETPROC_PARAMS)
 {
 	struct task_security_struct *tsec;
 	struct cred *new;
@@ -564,9 +568,9 @@ static int __nocfi nksu_setprocattr(NKSU_SETPROC_PARAMS)
 	if (sid == 0)
 		goto abort_change;
 
-	if (!nksu_current_is_single_threaded_fn || !nksu_current_is_single_threaded_fn()) {
+	if (!current_is_single_threaded()) {
 		/* Multi-threaded (or undetectable): enforce bounded transition. */
-		if (nksu_bounded_transition_fn) {
+		if (nksu_security_bounded_transition) {
 			error = NKSU_BOUNDED_TRANSITION(tsec->sid, sid);
 			if (error)
 				goto abort_change;
@@ -593,7 +597,7 @@ abort_change:
 	return error;
 
 call_orig:
-	return ((nksu_setprocattr_fn)nksu_setprocattr_hook.original)(NKSU_SETPROC_ARGS);
+	return nksu_call_setprocattr_orig(NKSU_SETPROC_ARGS);
 }
 
 /* ---- hook installation and teardown ---- */
@@ -700,15 +704,10 @@ static int nksu_hide_enable(void)
 	fake_state.ss = &fake_ss;
 #endif
 
-	nksu_bounded_transition_fn = (typeof(nksu_bounded_transition_fn))NKSU_KSYM_TRY_LOOKUP(
-		"security_bounded_transition");
-	if (!nksu_bounded_transition_fn)
+	if (!nksu_security_bounded_transition)
 		pr_warn("security_bounded_transition not found\n");
 
-	nksu_current_is_single_threaded_fn =
-		(typeof(nksu_current_is_single_threaded_fn))NKSU_KSYM_TRY_LOOKUP(
-			"current_is_single_threaded");
-	if (!nksu_current_is_single_threaded_fn)
+	if (!nksu_current_is_single_threaded)
 		pr_warn("current_is_single_threaded not found\n");
 
 	ret = nksu_clean_policy_prepare();

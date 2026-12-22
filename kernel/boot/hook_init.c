@@ -414,8 +414,6 @@ static void watch_exec(struct pt_regs *regs, unsigned int argv_argno)
 #error "unsupported arch"
 #endif
 
-static typeof(register_kprobe) *nksu_register_kprobe;
-static typeof(unregister_kprobe) *nksu_unregister_kprobe;
 /* set when the probes sit on the pt_regs-taking wrappers */
 static bool nksu_exec_entry_ptregs;
 
@@ -436,7 +434,7 @@ static struct pt_regs *nksu_exec_regs(struct pt_regs *regs)
 	return regs;
 }
 
-static int __nocfi nksu_execve_pre(struct kprobe *p, struct pt_regs *regs)
+static int nksu_execve_pre(struct kprobe *p, struct pt_regs *regs)
 {
 	struct pt_regs *sysregs = nksu_exec_regs(regs);
 
@@ -446,7 +444,7 @@ static int __nocfi nksu_execve_pre(struct kprobe *p, struct pt_regs *regs)
 	return 0;
 }
 
-static int __nocfi nksu_execveat_pre(struct kprobe *p, struct pt_regs *regs)
+static int nksu_execveat_pre(struct kprobe *p, struct pt_regs *regs)
 {
 	struct pt_regs *sysregs = nksu_exec_regs(regs);
 
@@ -469,16 +467,10 @@ static struct kprobe nksu_kp_execveat = {
 static bool temp_syscall_loaded;
 static bool execveat_probe_armed;
 
-int __nocfi load_temp_syscall(void)
+int load_temp_syscall(void)
 {
 	int ret;
 
-	if (!nksu_register_kprobe) {
-		nksu_register_kprobe =
-			(typeof(register_kprobe) *)NKSU_KSYM_LOOKUP("register_kprobe");
-		nksu_unregister_kprobe =
-			(typeof(unregister_kprobe) *)NKSU_KSYM_LOOKUP("unregister_kprobe");
-	}
 	if (!nksu_register_kprobe || !nksu_unregister_kprobe) {
 		pr_err("unresolved register_kprobe/unregister_kprobe\n");
 		return -ENOENT;
@@ -500,7 +492,7 @@ int __nocfi load_temp_syscall(void)
 
 	/* A probe that once failed registration keeps a stale .addr. */
 	nksu_kp_execve.addr = NULL;
-	ret = nksu_register_kprobe(&nksu_kp_execve);
+	ret = register_kprobe(&nksu_kp_execve);
 	if (ret) {
 		pr_err("register_kprobe(%s) failed: %d\n", NKSU_EXECVE_SYMBOL, ret);
 		return ret;
@@ -512,7 +504,7 @@ int __nocfi load_temp_syscall(void)
 	 * detection intact.
 	 */
 	nksu_kp_execveat.addr = NULL;
-	ret = nksu_register_kprobe(&nksu_kp_execveat);
+	ret = register_kprobe(&nksu_kp_execveat);
 	if (ret)
 		pr_warn("register_kprobe(%s) failed: %d (execveat not watched)\n",
 			NKSU_EXECVEAT_SYMBOL, ret);
@@ -528,7 +520,7 @@ int __nocfi load_temp_syscall(void)
  * Remove the exec probes and release the staged wrapper.  Called once, at the
  * zygote stage (or on the unload/error path); the flags keep it idempotent.
  */
-static void __nocfi unload_temp_syscall(void)
+static void unload_temp_syscall(void)
 {
 	if (temp_syscall_loaded) {
 		temp_syscall_loaded = false;
@@ -536,9 +528,9 @@ static void __nocfi unload_temp_syscall(void)
 		nksu_init_rc_exit();
 
 		if (nksu_unregister_kprobe) {
-			nksu_unregister_kprobe(&nksu_kp_execve);
+			unregister_kprobe(&nksu_kp_execve);
 			if (execveat_probe_armed)
-				nksu_unregister_kprobe(&nksu_kp_execveat);
+				unregister_kprobe(&nksu_kp_execveat);
 		}
 		execveat_probe_armed = false;
 	}
@@ -561,13 +553,13 @@ static void __nocfi unload_temp_syscall(void)
  * before the tracepoint flag exists, so fail the load (fast-fail) instead of
  * booting with no stage detection.
  */
-int __nocfi load_temp_syscall(void)
+int load_temp_syscall(void)
 {
 	pr_err("boot exec watcher needs CONFIG_KPROBES\n");
 	return -EOPNOTSUPP;
 }
 
-static void __nocfi unload_temp_syscall(void)
+static void unload_temp_syscall(void)
 {
 	kvfree(nksu_wrapper_data);
 	nksu_wrapper_data = NULL;

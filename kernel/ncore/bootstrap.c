@@ -431,10 +431,10 @@ static int pkgwatch_observer_init(void)
 	fsnotify_init_mark(mark, pkgwatch_free_mark);
 #endif
 	mark->mask = PKGWATCH_MASK;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
 	ret = nksu_fsnotify_add_inode_mark(mark, d_inode(kpath.dentry), 0);
 #else
-	ret = nksu_fsnotify_add_mark(mark, pkgwatch_group, d_inode(kpath.dentry), NULL, 0);
+	ret = fsnotify_add_mark(mark, pkgwatch_group, d_inode(kpath.dentry), NULL, 0);
 #endif
 	path_put(&kpath);
 	if (ret) {

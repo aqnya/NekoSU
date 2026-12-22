@@ -10,6 +10,7 @@
 #define NKSU_KERNEL_COMPAT_H
 
 #include <linux/version.h>
+#include <linux/compiler.h>
 #include <linux/types.h>
 #include <linux/kernel.h>
 #include <linux/sched.h>
@@ -18,6 +19,18 @@
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <asm/ptrace.h>
+
+/*
+ * Wrapper for an indirect call through a runtime function pointer that is not
+ * part of the symbol compat table (e.g. a saved original f_op handler, or the
+ * recovered kallsyms_lookup_name).  Keeping __nocfi in these tiny helpers
+ * means the callers stay CFI-checked.
+ */
+#define NKSU_NOCFI_FN(_ret, _name, _params, _args) \
+	static inline __nocfi _ret _name _params   \
+	{                                          \
+		return _args;                      \
+	}
 
 /*
  * task_work_add() used a bool "notify" argument before 5.8; TWA_RESUME is the

@@ -10,8 +10,8 @@
  * with kallsyms_lookup_size_offset().
  *
  * The LSM hook path calls kallsyms_lookup_size_offset() through a resolved
- * pointer and patches RO data through a fixmap; nksu_lsm_hook() is __nocfi so
- * only that indirect call drops the CFI check.
+ * pointer and patches RO data through a fixmap; the compat wrapper keeps the
+ * indirect call out of CFI-checked code.
  */
 #include "klog.h"
 #include <asm/barrier.h>
@@ -33,6 +33,8 @@
 #include "hook/lsm_hook.h"
 #include "hook/patch.h"
 #include "lib/symbol/symbol.h"
+/* Last: redirects unexported symbols through resolved pointers. */
+#include "lib/symbol/symbol_compat.h"
 
 static DEFINE_MUTEX(nksu_lsm_hook_lock);
 
@@ -56,7 +58,7 @@ static int nksu_lsm_update_scall(struct lsm_static_call *scall, void *value)
 }
 #endif
 
-int __nocfi nksu_lsm_hook(struct nksu_lsm_hook *hook)
+int nksu_lsm_hook(struct nksu_lsm_hook *hook)
 {
 	int ret = 0;
 	struct security_hook_list *entry = NULL;
@@ -113,10 +115,6 @@ int __nocfi nksu_lsm_hook(struct nksu_lsm_hook *hook)
 		struct lsm_static_call *selected_scall = NULL;
 		void **selected_slot = NULL;
 		void *selected_origin = NULL;
-		int (*lookup_size)(unsigned long, unsigned long *, unsigned long *) = NULL;
-
-		lookup_size =
-			(typeof(lookup_size))NKSU_KSYM_TRY_LOOKUP("kallsyms_lookup_size_offset");
 
 		scalls_addr = NKSU_KSYM_LOOKUP("static_calls_table");
 		if (!scalls_addr) {
@@ -126,8 +124,8 @@ int __nocfi nksu_lsm_hook(struct nksu_lsm_hook *hook)
 		}
 
 		sym_size = sizeof(struct lsm_static_calls_table);
-		if (lookup_size)
-			lookup_size(scalls_addr, &sym_size, NULL);
+		if (nksu_kallsyms_lookup_size_offset)
+			kallsyms_lookup_size_offset(scalls_addr, &sym_size, NULL);
 		else
 			pr_warn("no kallsyms_lookup_size_offset\n");
 

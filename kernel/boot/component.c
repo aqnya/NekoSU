@@ -61,7 +61,7 @@ static unsigned long nksu_ready;
  * is torn down, so a retry starts from a clean stage.  The table is grouped by
  * stage, which lets the loop stop at the next stage boundary.
  */
-int __nocfi nksu_components_init(enum nksu_init_stage stage)
+int nksu_components_init(enum nksu_init_stage stage)
 {
 	unsigned int i, start;
 	int ret;
@@ -106,7 +106,7 @@ int nksu_components_init_all(void)
 	return 0;
 }
 
-void __nocfi nksu_components_exit_from(enum nksu_init_stage stage)
+void nksu_components_exit_from(enum nksu_init_stage stage)
 {
 	enum nksu_init_stage s;
 	unsigned int i;

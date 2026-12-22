@@ -374,7 +374,7 @@ static void nksu_path_unhook_all(void)
 #endif
 }
 
-int __nocfi nksu_path_init(void)
+int nksu_path_init(void)
 {
 	int ret;
 

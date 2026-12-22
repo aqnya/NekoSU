@@ -622,7 +622,7 @@ static int nksu_hashtab_insert(struct hashtab *h, void *key, void *datum,
 		cur = cur->next;
 	}
 
-	return nksu___hashtab_insert(h, prev ? &prev->next : &h->htable[hvalue], key, datum);
+	return __hashtab_insert(h, prev ? &prev->next : &h->htable[hvalue], key, datum);
 }
 
 static int rule_add_filename_trans(struct policydb *db, const char *s, const char *t, const char *c,
@@ -725,8 +725,8 @@ static int rule_add_filename_trans(struct policydb *db, const char *s, const cha
 }
 #else
 /*
- * 4.9 keeps filename transitions in a plain hashtab keyed by the full
- * (stype, ttype, tclass, name) tuple with a single otype datum.
+ * Pre-5.9 kernels keep filename transitions in a plain hashtab keyed by the
+ * full (stype, ttype, tclass, name) tuple with a single otype datum.
  */
 static int rule_add_filename_trans(struct policydb *db, const char *s, const char *t, const char *c,
 				   const char *d, const char *o)
@@ -760,7 +760,7 @@ static int rule_add_filename_trans(struct policydb *db, const char *s, const cha
 		return -ENOMEM;
 	}
 
-	datum = nksu_hashtab_search(db->filename_trans, key);
+	datum = hashtab_search(db->filename_trans, key);
 	if (datum) {
 		datum->otype = def->value;
 		kfree(key->name);
@@ -776,7 +776,7 @@ static int rule_add_filename_trans(struct policydb *db, const char *s, const cha
 	}
 	datum->otype = def->value;
 
-	rc = nksu_hashtab_insert(db->filename_trans, key, datum);
+	rc = hashtab_insert(db->filename_trans, key, datum);
 	if (rc) {
 		kfree(datum);
 		kfree(key->name);

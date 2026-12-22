@@ -31,7 +31,8 @@ typeof(sidtab_destroy) *nksu_sidtab_destroy;
 typeof(sidtab_context_to_sid) *nksu_sidtab_context_to_sid;
 typeof(sidtab_search_entry) *nksu_sidtab_search_entry;
 typeof(sidtab_search_entry_force) *nksu_sidtab_search_entry_force;
-#else
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
 typeof(hashtab_search) *nksu_hashtab_search;
 typeof(hashtab_insert) *nksu_hashtab_insert;
 #endif
@@ -137,8 +138,16 @@ typeof(btf_name_by_offset) *nksu_btf_name_by_offset;
 typeof(btf_find_by_name_kind) *nksu_btf_find_by_name_kind;
 typeof(btf_type_by_id) *nksu_btf_type_by_id;
 typeof(btf_type_skip_modifiers) *nksu_btf_type_skip_modifiers;
+typeof(register_kprobe) *nksu_register_kprobe;
+typeof(unregister_kprobe) *nksu_unregister_kprobe;
+typeof(ida_alloc_range) *nksu_ida_alloc_range;
+typeof(kallsyms_lookup_size_offset) *nksu_kallsyms_lookup_size_offset;
+typeof(security_bounded_transition) *nksu_security_bounded_transition;
+typeof(current_is_single_threaded) *nksu_current_is_single_threaded;
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+typeof(security_dump_masked_av) *nksu_security_dump_masked_av;
+typeof(context_struct_compute_av) *nksu_context_struct_compute_av;
 typeof(mls_compute_context_len) *nksu_mls_compute_context_len;
 typeof(mls_sid_to_context) *nksu_mls_sid_to_context;
 typeof(mls_context_to_sid) *nksu_mls_context_to_sid;
@@ -162,6 +171,8 @@ typeof(cond_compute_av) *nksu_cond_compute_av;
 		}                                           \
 	} while (0)
 
+#define NKSU_RESOLVE_OPTIONAL(ptr, sym) ((ptr) = (typeof(ptr))NKSU_KSYM_TRY_LOOKUP(sym))
+
 /*
  * fsnotify_add_inode_mark() is a header inline forwarding to fsnotify_add_mark(),
  * so the call is written out here to keep the relocation out of the module.
@@ -171,18 +182,17 @@ typeof(cond_compute_av) *nksu_cond_compute_av;
  *   <= 6.9  fsnotify_add_mark(mark, &inode->i_fsnotify_marks, type, flags, NULL)
  *   >= 6.10 fsnotify_add_mark(mark, inode, type, flags)
  */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
-int __nocfi nksu_fsnotify_add_inode_mark(struct fsnotify_mark *mark, struct inode *inode,
-					 int add_flags)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
+int nksu_fsnotify_add_inode_mark(struct fsnotify_mark *mark, struct inode *inode, int add_flags)
 {
 	if (!nksu_fsnotify_add_mark)
 		return -ENOSYS;
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
-	return nksu_fsnotify_add_mark(mark, inode, FSNOTIFY_OBJ_TYPE_INODE, add_flags);
+	return nksu_fsnotify_add_mark_fn(mark, inode, FSNOTIFY_OBJ_TYPE_INODE, add_flags);
 #else
-	return nksu_fsnotify_add_mark(mark, &inode->i_fsnotify_marks, FSNOTIFY_OBJ_TYPE_INODE,
-				      add_flags, NULL);
+	return nksu_fsnotify_add_mark_fn(mark, &inode->i_fsnotify_marks, FSNOTIFY_OBJ_TYPE_INODE,
+					 add_flags, NULL);
 #endif
 }
 #endif
@@ -271,7 +281,8 @@ int nksu_symbol_compat_init(void)
 	nksu_sidtab_search_entry_force =
 		(typeof(nksu_sidtab_search_entry_force))NKSU_KSYM_TRY_LOOKUP(
 			"sidtab_search_entry_force");
-#else
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
 	NKSU_RESOLVE(nksu_hashtab_search, "hashtab_search");
 	NKSU_RESOLVE(nksu_hashtab_insert, "hashtab_insert");
 #endif
@@ -321,7 +332,16 @@ int nksu_symbol_compat_init(void)
 	NKSU_RESOLVE(nksu_btf_type_by_id, "btf_type_by_id");
 	NKSU_RESOLVE(nksu_btf_type_skip_modifiers, "btf_type_skip_modifiers");
 
+	NKSU_RESOLVE_OPTIONAL(nksu_register_kprobe, "register_kprobe");
+	NKSU_RESOLVE_OPTIONAL(nksu_unregister_kprobe, "unregister_kprobe");
+	NKSU_RESOLVE_OPTIONAL(nksu_ida_alloc_range, "ida_alloc_range");
+	NKSU_RESOLVE_OPTIONAL(nksu_kallsyms_lookup_size_offset, "kallsyms_lookup_size_offset");
+	NKSU_RESOLVE_OPTIONAL(nksu_security_bounded_transition, "security_bounded_transition");
+	NKSU_RESOLVE_OPTIONAL(nksu_current_is_single_threaded, "current_is_single_threaded");
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+	NKSU_RESOLVE_OPTIONAL(nksu_security_dump_masked_av, "security_dump_masked_av");
+	NKSU_RESOLVE_OPTIONAL(nksu_context_struct_compute_av, "context_struct_compute_av");
 	NKSU_RESOLVE(nksu_mls_compute_context_len, "mls_compute_context_len");
 	NKSU_RESOLVE(nksu_mls_sid_to_context, "mls_sid_to_context");
 	NKSU_RESOLVE(nksu_mls_context_to_sid, "mls_context_to_sid");
@@ -418,7 +438,8 @@ void nksu_symbol_compat_exit(void)
 	nksu_sidtab_context_to_sid = NULL;
 	nksu_sidtab_search_entry = NULL;
 	nksu_sidtab_search_entry_force = NULL;
-#else
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
 	nksu_hashtab_search = NULL;
 	nksu_hashtab_insert = NULL;
 #endif
@@ -465,7 +486,15 @@ void nksu_symbol_compat_exit(void)
 	nksu_btf_find_by_name_kind = NULL;
 	nksu_btf_type_by_id = NULL;
 	nksu_btf_type_skip_modifiers = NULL;
+	nksu_register_kprobe = NULL;
+	nksu_unregister_kprobe = NULL;
+	nksu_ida_alloc_range = NULL;
+	nksu_kallsyms_lookup_size_offset = NULL;
+	nksu_security_bounded_transition = NULL;
+	nksu_current_is_single_threaded = NULL;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+	nksu_security_dump_masked_av = NULL;
+	nksu_context_struct_compute_av = NULL;
 	nksu_mls_compute_context_len = NULL;
 	nksu_mls_sid_to_context = NULL;
 	nksu_mls_context_to_sid = NULL;

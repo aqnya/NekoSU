@@ -156,10 +156,12 @@ static int ksym_resolve_lookup_name(void)
  *     CFI failure (target: kallsyms_lookup_name+0x0/0x1a4)
  *      nksu_ksym_lookup+0x14c/0x1d4 [nksu]
  *
- * Opt this function out of CFI so the indirect call is not checked, like the
- * other kallsyms-resolved calls in symbol_compat.c.
+ * Call it through a nocfi wrapper so nksu_ksym_lookup() itself stays
+ * CFI-checked.
  */
-unsigned long __nocfi nksu_ksym_lookup(const char *name)
+NKSU_NOCFI_FN(unsigned long, ksym_call_lookup_name, (const char *name), (ksym_lookup_name(name)))
+
+unsigned long nksu_ksym_lookup(const char *name)
 {
 	unsigned long addr;
 	struct ksym_entry *e;
@@ -175,7 +177,7 @@ unsigned long __nocfi nksu_ksym_lookup(const char *name)
 
 	/* kallsyms_lookup_name(), recovered through a kprobe. */
 	if (ksym_resolve_lookup_name() == 0) {
-		addr = ksym_lookup_name(name);
+		addr = ksym_call_lookup_name(name);
 		if (addr) {
 			ksym_cache_add_locked(name, addr);
 			return addr;

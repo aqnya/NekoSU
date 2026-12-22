@@ -98,7 +98,7 @@ struct nksu_patch_info {
 	int result;
 };
 
-static __nocfi int nksu_do_patch(struct nksu_patch_info *p)
+static int nksu_do_patch(struct nksu_patch_info *p)
 {
 	unsigned long addr = (unsigned long)p->dst;
 	unsigned long phy;

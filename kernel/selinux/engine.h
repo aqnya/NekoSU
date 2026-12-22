@@ -14,8 +14,8 @@
 struct selinux_policy;
 struct av_decision;
 
-/* Resolve the optional context_struct_compute_av()/security_dump_masked_av()
- * fallbacks.  Idempotent. */
+/* Report whether the optional context_struct_compute_av()/
+ * security_dump_masked_av() fallbacks were resolved.  Idempotent. */
 int nksu_engine_init(void);
 
 int nksu_engine_context_to_sid(struct selinux_policy *policy, const char *scontext,
