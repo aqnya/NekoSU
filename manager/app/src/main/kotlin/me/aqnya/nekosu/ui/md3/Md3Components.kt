@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -33,11 +34,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -84,10 +88,26 @@ internal fun md3GroupItemShape(
     innerCorner: Dp = 4.dp,
 ): Shape =
     when {
-        count <= 1 -> RoundedCornerShape(outerCorner)
-        index == 0 -> RoundedCornerShape(topStart = outerCorner, topEnd = outerCorner, bottomStart = innerCorner, bottomEnd = innerCorner)
-        index == count - 1 -> RoundedCornerShape(topStart = innerCorner, topEnd = innerCorner, bottomStart = outerCorner, bottomEnd = outerCorner)
-        else -> RoundedCornerShape(innerCorner)
+        count <= 1 -> {
+            RoundedCornerShape(outerCorner)
+        }
+
+        index == 0 -> {
+            RoundedCornerShape(topStart = outerCorner, topEnd = outerCorner, bottomStart = innerCorner, bottomEnd = innerCorner)
+        }
+
+        index == count - 1 -> {
+            RoundedCornerShape(
+                topStart = innerCorner,
+                topEnd = innerCorner,
+                bottomStart = outerCorner,
+                bottomEnd = outerCorner,
+            )
+        }
+
+        else -> {
+            RoundedCornerShape(innerCorner)
+        }
     }
 
 @Composable
@@ -308,6 +328,22 @@ internal fun Md3SearchField(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
+    val fieldState = rememberTextFieldState(query)
+    val latestQuery by rememberUpdatedState(query)
+    val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(query) {
+        if (fieldState.text.toString() != query) {
+            fieldState.edit {
+                replace(0, length, query)
+                placeCursorAtEnd()
+            }
+        }
+    }
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }.collect { text ->
+            if (text != latestQuery) latestOnQueryChange(text)
+        }
+    }
     Surface(
         modifier = modifier.fillMaxWidth().height(48.dp),
         shape = CircleShape,
@@ -338,8 +374,7 @@ internal fun Md3SearchField(
                     )
                 }
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
+                    state = fieldState,
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
                     cursorBrush = SolidColor(cs.primary),
@@ -585,10 +620,11 @@ internal fun Md3AppIconBadge(
         Text(
             text = label.take(1),
             color = Color.White,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = (size.value * 0.42f).sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
+            style =
+                MaterialTheme.typography.titleMedium.copy(
+                    fontSize = (size.value * 0.42f).sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
         )
     }
 }

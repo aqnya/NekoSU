@@ -21,9 +21,10 @@ object NcoreBoot {
     private const val RESETPROP_INSTALL_PATH = "/data/adb/nksu/bin/resetprop"
 
     internal fun bundledNcorePath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, NCORE_LIB_NAME)
+
     internal fun bundledSuPath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, SU_LIB_NAME)
-    internal fun bundledResetpropPath(context: Context): File =
-        File(context.applicationInfo.nativeLibraryDir, RESETPROP_LIB_NAME)
+
+    internal fun bundledResetpropPath(context: Context): File = File(context.applicationInfo.nativeLibraryDir, RESETPROP_LIB_NAME)
 
     internal fun shouldInstall(
         cachedVersion: Long,

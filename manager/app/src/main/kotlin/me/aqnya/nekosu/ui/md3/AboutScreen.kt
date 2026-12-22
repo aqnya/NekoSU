@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -48,17 +48,17 @@ internal fun Md3AboutScreen(
     val versionName by viewModel.versionName.collectAsState()
     val unknown = stringResource(R.string.about_unknown_version)
     val cs = MaterialTheme.colorScheme
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
+            TopAppBar(
                 title = { Text(stringResource(R.string.about), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = { Md3BackButton(onClick = onBack) },
                 scrollBehavior = scrollBehavior,
                 colors =
-                    TopAppBarDefaults.largeTopAppBarColors(
+                    TopAppBarDefaults.topAppBarColors(
                         containerColor = cs.background,
                         scrolledContainerColor = cs.surfaceContainer,
                     ),
@@ -116,14 +116,22 @@ internal fun Md3AboutScreen(
                         Md3PreferenceRow(
                             title = stringResource(R.string.home_manager_version),
                             value = versionName ?: unknown,
-                            leading = { Md3IconBadge(Md3Icons.Info, containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer) },
+                            leading = {
+                                Md3IconBadge(Md3Icons.Info, containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer)
+                            },
                         )
                     }
                     Md3GroupItem(index = 1, count = 2) {
                         Md3PreferenceRow(
                             title = stringResource(R.string.about_license),
                             value = stringResource(R.string.about_license_value),
-                            leading = { Md3IconBadge(Md3Icons.Description, containerColor = cs.surfaceContainerHighest, contentColor = cs.onSurfaceVariant) },
+                            leading = {
+                                Md3IconBadge(
+                                    Md3Icons.Description,
+                                    containerColor = cs.surfaceContainerHighest,
+                                    contentColor = cs.onSurfaceVariant,
+                                )
+                            },
                         )
                     }
                 }
@@ -136,7 +144,9 @@ internal fun Md3AboutScreen(
                         Md3PreferenceRow(
                             title = stringResource(R.string.about_repository),
                             subtitle = stringResource(R.string.about_repository_summary),
-                            leading = { Md3IconBadge(Md3Icons.Code, containerColor = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) },
+                            leading = {
+                                Md3IconBadge(Md3Icons.Code, containerColor = cs.secondaryContainer, contentColor = cs.onSecondaryContainer)
+                            },
                             chevron = true,
                             onClick = { md3OpenUrl(context, MD3_REPO_URL) },
                         )
@@ -145,7 +155,13 @@ internal fun Md3AboutScreen(
                         Md3PreferenceRow(
                             title = stringResource(R.string.about_open_source),
                             subtitle = stringResource(R.string.about_open_source_summary),
-                            leading = { Md3IconBadge(Md3Icons.AutoAwesome, containerColor = cs.tertiaryContainer, contentColor = cs.onTertiaryContainer) },
+                            leading = {
+                                Md3IconBadge(
+                                    Md3Icons.AutoAwesome,
+                                    containerColor = cs.tertiaryContainer,
+                                    contentColor = cs.onTertiaryContainer,
+                                )
+                            },
                             chevron = true,
                             onClick = onOpenOpenSource,
                         )

@@ -36,10 +36,10 @@ import me.aqnya.nekosu.data.AppListAccess
 import me.aqnya.nekosu.data.AppSort
 import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
-import me.aqnya.nekosu.ui.viewmodel.SuperUserViewModel
-import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.AppIcon
 import me.aqnya.nekosu.ui.mochi.TileColors
+import me.aqnya.nekosu.ui.viewmodel.SuperUserViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupDropdownItem
 import ui.feice.mochi.basic.MochiButton

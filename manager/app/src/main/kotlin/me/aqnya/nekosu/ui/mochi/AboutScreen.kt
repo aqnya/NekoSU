@@ -12,9 +12,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.ui.mochi.Tile
+import me.aqnya.nekosu.ui.mochi.TileColors
 import me.aqnya.nekosu.ui.viewmodel.AboutViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
-import me.aqnya.nekosu.ui.mochi.TileColors
 import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection

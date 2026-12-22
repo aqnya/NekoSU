@@ -58,9 +58,13 @@ class AppProfileRouteViewModel(
         InstalledAppsRepository.apps
             .map { apps ->
                 when {
-                    apps == null -> AppProfileRouteState.Loading
+                    apps == null -> {
+                        AppProfileRouteState.Loading
+                    }
+
                     else -> {
-                        groupApps(apps).firstOrNull { it.uid == uid }
+                        groupApps(apps)
+                            .firstOrNull { it.uid == uid }
                             ?.let { AppProfileRouteState.Found(it) }
                             ?: AppProfileRouteState.Missing
                     }

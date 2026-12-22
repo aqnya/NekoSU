@@ -37,11 +37,11 @@ import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.DeviceInfo
 import me.aqnya.nekosu.data.NekoStatus
 import me.aqnya.nekosu.ui.common.RootTabKey
-import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
-import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.TileColors
 import me.aqnya.nekosu.ui.mochi.rememberTileTone
 import me.aqnya.nekosu.ui.mochi.shortKernelVersion
+import me.aqnya.nekosu.ui.viewmodel.HomeViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.content.MochiCounterText
 import ui.feice.mochi.effect.elastic.mochiPressDeform

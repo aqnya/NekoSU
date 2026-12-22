@@ -31,12 +31,12 @@ import me.aqnya.nekosu.data.registry.ModuleInstallService
 import me.aqnya.nekosu.data.registry.ModuleRepoSource
 import me.aqnya.nekosu.data.registry.RepoModule
 import me.aqnya.nekosu.data.registry.RepoRelease
-import me.aqnya.nekosu.ui.viewmodel.InstallPhase
-import me.aqnya.nekosu.ui.viewmodel.ModuleRepoDetailViewModel
-import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.RepoIcon
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
+import me.aqnya.nekosu.ui.viewmodel.InstallPhase
+import me.aqnya.nekosu.ui.viewmodel.ModuleRepoDetailViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
 import ui.feice.mochi.basic.MochiButton

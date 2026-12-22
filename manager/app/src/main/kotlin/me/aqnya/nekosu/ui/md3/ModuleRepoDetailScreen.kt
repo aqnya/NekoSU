@@ -233,10 +233,18 @@ internal fun Md3ModuleRepoDetailScreen(
                     val rows =
                         buildList<@Composable () -> Unit> {
                             add {
-                                Md3InfoListRow(stringResource(R.string.repo_version), "v${module.version} (${module.versionCode})", Md3Icons.Tag)
+                                Md3InfoListRow(
+                                    stringResource(R.string.repo_version),
+                                    "v${module.version} (${module.versionCode})",
+                                    Md3Icons.Tag,
+                                )
                             }
                             add {
-                                Md3InfoListRow(stringResource(R.string.repo_published), md3FormatDate(module.releaseEpochMillis), Md3Icons.CalendarToday)
+                                Md3InfoListRow(
+                                    stringResource(R.string.repo_published),
+                                    md3FormatDate(module.releaseEpochMillis),
+                                    Md3Icons.CalendarToday,
+                                )
                             }
                             module.stars?.let { stars ->
                                 add { Md3InfoListRow(stringResource(R.string.repo_stars), stars.toString(), Md3Icons.Star) }
@@ -249,7 +257,13 @@ internal fun Md3ModuleRepoDetailScreen(
                                     Md3PreferenceRow(
                                         title = stringResource(R.string.repo_homepage),
                                         subtitle = md3HostOf(url),
-                                        leading = { Md3IconBadge(Md3Icons.Link, containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer) },
+                                        leading = {
+                                            Md3IconBadge(
+                                                Md3Icons.Link,
+                                                containerColor = cs.primaryContainer,
+                                                contentColor = cs.onPrimaryContainer,
+                                            )
+                                        },
                                         chevron = true,
                                         onClick = { open(url) },
                                     )
@@ -260,7 +274,13 @@ internal fun Md3ModuleRepoDetailScreen(
                                     Md3PreferenceRow(
                                         title = stringResource(R.string.repo_source),
                                         subtitle = current.sourceName ?: md3HostOf(url),
-                                        leading = { Md3IconBadge(Md3Icons.Code, containerColor = cs.surfaceContainerHighest, contentColor = cs.onSurfaceVariant) },
+                                        leading = {
+                                            Md3IconBadge(
+                                                Md3Icons.Code,
+                                                containerColor = cs.surfaceContainerHighest,
+                                                contentColor = cs.onSurfaceVariant,
+                                            )
+                                        },
                                         chevron = true,
                                         onClick = { open(url) },
                                     )
@@ -271,7 +291,13 @@ internal fun Md3ModuleRepoDetailScreen(
                                     Md3PreferenceRow(
                                         title = stringResource(R.string.repo_support),
                                         subtitle = md3HostOf(url),
-                                        leading = { Md3IconBadge(Md3Icons.HelpOutline, containerColor = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) },
+                                        leading = {
+                                            Md3IconBadge(
+                                                Md3Icons.HelpOutline,
+                                                containerColor = cs.secondaryContainer,
+                                                contentColor = cs.onSecondaryContainer,
+                                            )
+                                        },
                                         chevron = true,
                                         onClick = { open(url) },
                                     )

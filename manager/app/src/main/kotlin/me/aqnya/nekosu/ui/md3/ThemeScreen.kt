@@ -368,8 +368,20 @@ private fun Md3ThemePreviewCard() {
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Box(Modifier.width(96.dp).height(10.dp).clip(CircleShape).background(cs.onPrimaryContainer.copy(alpha = 0.8f)))
-                        Box(Modifier.width(140.dp).height(7.dp).clip(CircleShape).background(cs.onPrimaryContainer.copy(alpha = 0.35f)))
+                        Box(
+                            Modifier
+                                .width(96.dp)
+                                .height(10.dp)
+                                .clip(CircleShape)
+                                .background(cs.onPrimaryContainer.copy(alpha = 0.8f)),
+                        )
+                        Box(
+                            Modifier
+                                .width(140.dp)
+                                .height(7.dp)
+                                .clip(CircleShape)
+                                .background(cs.onPrimaryContainer.copy(alpha = 0.35f)),
+                        )
                     }
                 }
             }

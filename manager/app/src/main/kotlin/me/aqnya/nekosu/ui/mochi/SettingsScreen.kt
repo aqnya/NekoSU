@@ -16,10 +16,10 @@ import me.aqnya.nekosu.data.AppLanguage
 import me.aqnya.nekosu.data.LogAction
 import me.aqnya.nekosu.data.LogExportState
 import me.aqnya.nekosu.data.NekoStatus
-import me.aqnya.nekosu.ui.viewmodel.SettingsViewModel
-import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
+import me.aqnya.nekosu.ui.viewmodel.SettingsViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole

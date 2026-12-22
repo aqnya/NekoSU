@@ -160,7 +160,10 @@ class ModuleRepoLookupViewModel(
             }
             _state.value =
                 try {
-                    repository.catalog().modules.firstOrNull { it.id == moduleId }
+                    repository
+                        .catalog()
+                        .modules
+                        .firstOrNull { it.id == moduleId }
                         ?.let { RepoModuleLookupState.Found(it) }
                         ?: RepoModuleLookupState.Missing
                 } catch (e: CancellationException) {

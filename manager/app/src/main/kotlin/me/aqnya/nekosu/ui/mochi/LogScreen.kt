@@ -57,7 +57,10 @@ fun LogScreen(
         viewModel.results.collect { result ->
             val message =
                 when (result) {
-                    is LogSaveResult.Success -> context.getString(R.string.log_screen_saved, result.path)
+                    is LogSaveResult.Success -> {
+                        context.getString(R.string.log_screen_saved, result.path)
+                    }
+
                     is LogSaveResult.Failure -> {
                         context.getString(
                             R.string.log_screen_save_failed,

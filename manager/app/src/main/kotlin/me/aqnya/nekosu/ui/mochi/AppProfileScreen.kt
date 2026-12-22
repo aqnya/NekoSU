@@ -31,11 +31,11 @@ import me.aqnya.nekosu.data.SuGroups
 import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.data.isValidSelinuxContext
 import me.aqnya.nekosu.ui.common.rememberHideKeyboard
-import me.aqnya.nekosu.ui.viewmodel.AppProfileViewModel
-import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import me.aqnya.nekosu.ui.mochi.AppIcon
 import me.aqnya.nekosu.ui.mochi.Tile
 import me.aqnya.nekosu.ui.mochi.TileColors
+import me.aqnya.nekosu.ui.viewmodel.AppProfileViewModel
+import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiButtonDefaults
