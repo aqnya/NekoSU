@@ -135,28 +135,28 @@ private fun Md3StatusCard(
 
     val targetContainer =
         when (status.phase) {
-            NekoStatus.Phase.Active -> cs.primaryContainer
+            NekoStatus.Phase.Active -> cs.secondaryContainer
             NekoStatus.Phase.Detached -> sem.warningContainer
             NekoStatus.Phase.Absent -> cs.errorContainer
             NekoStatus.Phase.Checking -> cs.surfaceContainerHigh
         }
     val targetContent =
         when (status.phase) {
-            NekoStatus.Phase.Active -> cs.onPrimaryContainer
+            NekoStatus.Phase.Active -> cs.onSecondaryContainer
             NekoStatus.Phase.Detached -> sem.onWarningContainer
             NekoStatus.Phase.Absent -> cs.onErrorContainer
             NekoStatus.Phase.Checking -> cs.onSurface
         }
     val targetIconBg =
         when (status.phase) {
-            NekoStatus.Phase.Active -> cs.primary
+            NekoStatus.Phase.Active -> cs.secondary
             NekoStatus.Phase.Detached -> sem.warning
             NekoStatus.Phase.Absent -> cs.error
             NekoStatus.Phase.Checking -> cs.surfaceContainerHighest
         }
     val targetIconTint =
         when (status.phase) {
-            NekoStatus.Phase.Active -> cs.onPrimary
+            NekoStatus.Phase.Active -> cs.secondary
             NekoStatus.Phase.Detached -> sem.onWarning
             NekoStatus.Phase.Absent -> cs.onError
             NekoStatus.Phase.Checking -> cs.onSurfaceVariant
@@ -215,7 +215,16 @@ private fun Md3StatusCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Box(
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(iconBg),
+                modifier =
+                    Modifier
+                        .size(40.dp)
+                        .then(
+                            if (status.phase == NekoStatus.Phase.Active) {
+                                Modifier
+                            } else {
+                                Modifier.clip(CircleShape).background(iconBg)
+                            },
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 when (status.phase) {
