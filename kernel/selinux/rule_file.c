@@ -1,24 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
- * Decoder for the sepolicy batch the daemon sends through IOC_SET_SEPOLICY.
+ * Decoder for the sepolicy batch sent through IOC_SET_SEPOLICY.
  *
- * The wire format is the same as KernelSU's (uapi/selinux.h): a stream of
- * { cmd, subcmd } headers, each followed by N length-prefixed arguments where a
- * zero length encodes the wildcard.  Every decoded command is dispatched to
- * the NekoSU rule engine (kernel/selinux/rule.c).
+ * Wire format (shared with KernelSU, see uapi/selinux.h):
+ *   sequence of { u32 cmd; u32 subcmd; }
+ *   each followed by N arguments, each encoded as
+ *   { u32 len; u8 bytes[len]; u8 '\0'; }
+ * where len == 0 encodes the wildcard / ALL argument.
+ *
+ * Every decoded command is dispatched to the rule engine in rule.c.
  */
 
 #include "klog.h"
+
 #include <linux/build_bug.h>
+#include <linux/errno.h>
+#include <linux/file.h>
+#include <linux/fs.h>
 #include <linux/kernel.h>
+#include <linux/limits.h>
+#include <linux/mm.h>
 #include <linux/slab.h>
 #include <linux/string.h>
-#include <linux/errno.h>
 #include <linux/uaccess.h>
-#include <linux/mm.h>
-#include <linux/fs.h>
-#include <linux/file.h>
-#include <linux/limits.h>
 
 #include "selinux/rule.h"
 #include <uapi/selinux.h>
@@ -29,7 +33,7 @@ struct nksu_sepol_cmd {
 	u32 subcmd;
 };
 
-/* The batch header must be a bare { u32, u32 } pair (C11 static assert). */
+/* The batch header must be exactly two u32s (no padding). */
 _Static_assert(sizeof(struct nksu_sepol_cmd) == 2 * sizeof(u32),
 	       "sepolicy command header must be two u32s");
 
@@ -43,6 +47,15 @@ static size_t cursor_remaining(const struct nksu_sepol_cursor *c)
 	return (size_t)(c->end - c->cur);
 }
 
+static int read_u32(struct nksu_sepol_cursor *c, u32 *out)
+{
+	if (cursor_remaining(c) < sizeof(*out))
+		return -EINVAL;
+	memcpy(out, c->cur, sizeof(*out));
+	c->cur += sizeof(*out);
+	return 0;
+}
+
 static int read_cmd(struct nksu_sepol_cursor *c, struct nksu_sepol_cmd *out)
 {
 	if (cursor_remaining(c) < sizeof(*out))
@@ -52,26 +65,29 @@ static int read_cmd(struct nksu_sepol_cursor *c, struct nksu_sepol_cmd *out)
 	return 0;
 }
 
-/* Returns the string (or NULL for the wildcard ALL). */
+/*
+ * Read a length-prefixed NUL-terminated string.  A zero length is the wire
+ * encoding for the wildcard and returns *out == NULL.
+ */
 static int read_string(struct nksu_sepol_cursor *c, const char **out)
 {
+	size_t remaining;
 	u32 len;
 	const char *str;
 
-	if (cursor_remaining(c) < sizeof(len))
+	if (read_u32(c, &len))
 		return -EINVAL;
-	memcpy(&len, c->cur, sizeof(len));
-	c->cur += sizeof(len);
 
-	if (len >= cursor_remaining(c))
+	remaining = cursor_remaining(c);
+	if ((size_t)len >= remaining)
 		return -EINVAL;
 
 	str = (const char *)c->cur;
-	if (memchr(str, '\0', len) != NULL || str[len] != '\0')
+	if (memchr(str, '\0', len) || str[len] != '\0')
 		return -EINVAL;
 
-	c->cur += len + 1;
-	*out = (len == 0) ? NULL : str;
+	c->cur += (size_t)len + 1;
+	*out = len ? str : NULL;
 	return 0;
 }
 
@@ -99,9 +115,9 @@ static int expected_argc(u32 cmd)
 	}
 }
 
-static int require(const char *v)
+static int require_arg(const char *arg)
 {
-	return v ? 0 : -EINVAL;
+	return arg ? 0 : -EINVAL;
 }
 
 static int apply_one(const struct nksu_sepol_cmd *h, const char *const *a)
@@ -117,11 +133,12 @@ static int apply_one(const struct nksu_sepol_cmd *h, const char *const *a)
 			return sepolicy_add_rule(a[0], a[1], a[2], a[3], AVTAB_AUDITALLOW, false);
 		case NKSU_SEPOLICY_SUBCMD_NORMAL_PERM_DONTAUDIT:
 			return sepolicy_add_rule(a[0], a[1], a[2], a[3], AVTAB_AUDITDENY, true);
+		default:
+			return -EINVAL;
 		}
-		return -EINVAL;
 
 	case NKSU_SEPOLICY_CMD_XPERM:
-		if (require(a[3]) || require(a[4]))
+		if (require_arg(a[3]) || require_arg(a[4]))
 			return -EINVAL;
 		switch (h->subcmd) {
 		case NKSU_SEPOLICY_SUBCMD_XPERM_ALLOW:
@@ -133,11 +150,12 @@ static int apply_one(const struct nksu_sepol_cmd *h, const char *const *a)
 		case NKSU_SEPOLICY_SUBCMD_XPERM_DONTAUDIT:
 			return sepolicy_add_xperm(a[0], a[1], a[2], a[4], AVTAB_XPERMS_DONTAUDIT,
 						  false);
+		default:
+			return -EINVAL;
 		}
-		return -EINVAL;
 
 	case NKSU_SEPOLICY_CMD_TYPE_STATE:
-		if (require(a[0]))
+		if (require_arg(a[0]))
 			return -EINVAL;
 		if (h->subcmd == NKSU_SEPOLICY_SUBCMD_TYPE_STATE_PERMISSIVE)
 			return sepolicy_set_permissive(a[0]);
@@ -146,29 +164,38 @@ static int apply_one(const struct nksu_sepol_cmd *h, const char *const *a)
 		return -EINVAL;
 
 	case NKSU_SEPOLICY_CMD_TYPE:
-		if (require(a[0]) || require(a[1]))
+		if (require_arg(a[0]) || require_arg(a[1]))
 			return -EINVAL;
-		if (sepolicy_add_type(a[0]))
-			return -EINVAL;
-		return sepolicy_add_typeattribute(a[0], a[1]);
+		/* Add the type, then attach its attribute; if only the attribute
+		 * attach fails the batch reports the error to userspace.
+		 */
+		{
+			int ret = sepolicy_add_type(a[0]);
+
+			if (ret)
+				return ret;
+			return sepolicy_add_typeattribute(a[0], a[1]);
+		}
 
 	case NKSU_SEPOLICY_CMD_TYPE_ATTR:
-		if (require(a[0]) || require(a[1]))
+		if (require_arg(a[0]) || require_arg(a[1]))
 			return -EINVAL;
 		return sepolicy_add_typeattribute(a[0], a[1]);
 
 	case NKSU_SEPOLICY_CMD_ATTR:
-		if (require(a[0]))
+		if (require_arg(a[0]))
 			return -EINVAL;
 		return sepolicy_add_attribute(a[0]);
 
 	case NKSU_SEPOLICY_CMD_TYPE_TRANSITION:
-		if (require(a[0]) || require(a[1]) || require(a[2]) || require(a[3]))
+		if (require_arg(a[0]) || require_arg(a[1]) || require_arg(a[2]) ||
+		    require_arg(a[3]))
 			return -EINVAL;
 		return sepolicy_add_type_transition(a[0], a[1], a[2], a[3], a[4]);
 
 	case NKSU_SEPOLICY_CMD_TYPE_CHANGE:
-		if (require(a[0]) || require(a[1]) || require(a[2]) || require(a[3]))
+		if (require_arg(a[0]) || require_arg(a[1]) || require_arg(a[2]) ||
+		    require_arg(a[3]))
 			return -EINVAL;
 		if (h->subcmd == NKSU_SEPOLICY_SUBCMD_TYPE_CHANGE_CHANGE)
 			return sepolicy_add_type_change(a[0], a[1], a[2], a[3]);
@@ -177,7 +204,7 @@ static int apply_one(const struct nksu_sepol_cmd *h, const char *const *a)
 		return -EINVAL;
 
 	case NKSU_SEPOLICY_CMD_GENFSCON:
-		if (require(a[0]) || require(a[1]) || require(a[2]))
+		if (require_arg(a[0]) || require_arg(a[1]) || require_arg(a[2]))
 			return -EINVAL;
 		return sepolicy_add_genfscon(a[0], a[1], a[2]);
 
@@ -189,6 +216,7 @@ static int apply_one(const struct nksu_sepol_cmd *h, const char *const *a)
 int sepolicy_apply_batch(const void __user *user_data, size_t data_len)
 {
 	struct nksu_sepol_cursor cursor;
+	struct nksu_sepol_cmd header;
 	u8 *payload;
 	int applied = 0, first_error = 0, ret = 0;
 
@@ -210,33 +238,39 @@ int sepolicy_apply_batch(const void __user *user_data, size_t data_len)
 
 	sepolicy_batch_begin();
 	while (cursor.cur < cursor.end) {
-		struct nksu_sepol_cmd h;
-		const char *args[NKSU_SEPOLICY_MAX_ARGS] = { 0 };
+		const char *args[NKSU_SEPOLICY_MAX_ARGS] = {};
 		int argc, i;
 
-		ret = read_cmd(&cursor, &h);
-		if (ret)
+		ret = read_cmd(&cursor, &header);
+		if (ret) {
+			pr_err("sepolicy batch: truncated command header\n");
 			break;
+		}
 
-		argc = expected_argc(h.cmd);
+		argc = expected_argc(header.cmd);
 		if (argc < 0 || argc > NKSU_SEPOLICY_MAX_ARGS) {
+			pr_err("sepolicy batch: unknown command %u\n", header.cmd);
 			ret = -EINVAL;
 			break;
 		}
 
 		for (i = 0; i < argc; i++) {
 			ret = read_string(&cursor, &args[i]);
-			if (ret)
+			if (ret) {
+				pr_err("sepolicy batch: malformed argument %d of cmd %u/%u\n", i,
+				       header.cmd, header.subcmd);
 				break;
+			}
 		}
 		if (ret)
 			break;
 
-		ret = apply_one(&h, args);
+		ret = apply_one(&header, args);
 		if (!ret) {
 			applied++;
 		} else {
-			pr_err("[selinux]: batch cmd %u/%u failed: %d\n", h.cmd, h.subcmd, ret);
+			pr_err("sepolicy batch: cmd %u/%u failed: %d\n", header.cmd, header.subcmd,
+			       ret);
 			if (!first_error)
 				first_error = ret;
 			ret = 0;

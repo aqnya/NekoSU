@@ -25,6 +25,12 @@ typeof(selinux_status_update_policyload) *nksu_selinux_status_update_policyload;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 typeof(symtab_search) *nksu_symtab_search;
 typeof(symtab_insert) *nksu_symtab_insert;
+typeof(sidtab_init) *nksu_sidtab_init;
+typeof(sidtab_set_initial) *nksu_sidtab_set_initial;
+typeof(sidtab_destroy) *nksu_sidtab_destroy;
+typeof(sidtab_context_to_sid) *nksu_sidtab_context_to_sid;
+typeof(sidtab_search_entry) *nksu_sidtab_search_entry;
+typeof(sidtab_search_entry_force) *nksu_sidtab_search_entry_force;
 #else
 typeof(hashtab_search) *nksu_hashtab_search;
 typeof(hashtab_insert) *nksu_hashtab_insert;
@@ -137,8 +143,6 @@ typeof(mls_compute_context_len) *nksu_mls_compute_context_len;
 typeof(mls_sid_to_context) *nksu_mls_sid_to_context;
 typeof(mls_context_to_sid) *nksu_mls_context_to_sid;
 typeof(policydb_context_isvalid) *nksu_policydb_context_isvalid;
-typeof(sidtab_context_to_sid) *nksu_sidtab_context_to_sid;
-typeof(sidtab_search_entry) *nksu_sidtab_search_entry;
 #if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
 typeof(sidtab_sid2str_get) *nksu_sidtab_sid2str_get;
 typeof(sidtab_sid2str_put) *nksu_sidtab_sid2str_put;
@@ -258,6 +262,15 @@ int nksu_symbol_compat_init(void)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 	NKSU_RESOLVE(nksu_symtab_search, "symtab_search");
 	NKSU_RESOLVE(nksu_symtab_insert, "symtab_insert");
+	NKSU_RESOLVE(nksu_sidtab_init, "sidtab_init");
+	NKSU_RESOLVE(nksu_sidtab_set_initial, "sidtab_set_initial");
+	NKSU_RESOLVE(nksu_sidtab_destroy, "sidtab_destroy");
+	NKSU_RESOLVE(nksu_sidtab_context_to_sid, "sidtab_context_to_sid");
+	NKSU_RESOLVE(nksu_sidtab_search_entry, "sidtab_search_entry");
+	/* Optional: needed only to clone policies holding uninterpreted contexts. */
+	nksu_sidtab_search_entry_force =
+		(typeof(nksu_sidtab_search_entry_force))NKSU_KSYM_TRY_LOOKUP(
+			"sidtab_search_entry_force");
 #else
 	NKSU_RESOLVE(nksu_hashtab_search, "hashtab_search");
 	NKSU_RESOLVE(nksu_hashtab_insert, "hashtab_insert");
@@ -313,8 +326,6 @@ int nksu_symbol_compat_init(void)
 	NKSU_RESOLVE(nksu_mls_sid_to_context, "mls_sid_to_context");
 	NKSU_RESOLVE(nksu_mls_context_to_sid, "mls_context_to_sid");
 	NKSU_RESOLVE(nksu_policydb_context_isvalid, "policydb_context_isvalid");
-	NKSU_RESOLVE(nksu_sidtab_context_to_sid, "sidtab_context_to_sid");
-	NKSU_RESOLVE(nksu_sidtab_search_entry, "sidtab_search_entry");
 #if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
 	NKSU_RESOLVE(nksu_sidtab_sid2str_get, "sidtab_sid2str_get");
 	NKSU_RESOLVE(nksu_sidtab_sid2str_put, "sidtab_sid2str_put");
@@ -401,6 +412,12 @@ void nksu_symbol_compat_exit(void)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 	nksu_symtab_search = NULL;
 	nksu_symtab_insert = NULL;
+	nksu_sidtab_init = NULL;
+	nksu_sidtab_set_initial = NULL;
+	nksu_sidtab_destroy = NULL;
+	nksu_sidtab_context_to_sid = NULL;
+	nksu_sidtab_search_entry = NULL;
+	nksu_sidtab_search_entry_force = NULL;
 #else
 	nksu_hashtab_search = NULL;
 	nksu_hashtab_insert = NULL;
@@ -453,8 +470,6 @@ void nksu_symbol_compat_exit(void)
 	nksu_mls_sid_to_context = NULL;
 	nksu_mls_context_to_sid = NULL;
 	nksu_policydb_context_isvalid = NULL;
-	nksu_sidtab_context_to_sid = NULL;
-	nksu_sidtab_search_entry = NULL;
 #if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
 	nksu_sidtab_sid2str_get = NULL;
 	nksu_sidtab_sid2str_put = NULL;

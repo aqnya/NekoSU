@@ -20,7 +20,7 @@
  *   sepolicy_add_type_transition type_transition (obj = filename or NULL)
  *   sepolicy_add_type_change     type_change
  *   sepolicy_add_type_member     type_member
- *   sepolicy_add_genfscon        genfscon (currently a no-op)
+ *   sepolicy_add_genfscon        unsupported (-EOPNOTSUPP)
  *   sepolicy_add_domain          new domain type (type + domain attribute)
  */
 

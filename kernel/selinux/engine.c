@@ -90,7 +90,7 @@ int nksu_engine_init(void)
 	context_struct_compute_av_fn = (typeof(context_struct_compute_av_fn))NKSU_KSYM_TRY_LOOKUP(
 		"context_struct_compute_av");
 	if (!context_struct_compute_av_fn)
-		pr_warn("context_struct_compute_av not found\n");
+		pr_warn("context_struct_compute_av not found, using local implementation\n");
 
 	return 0;
 }
@@ -179,7 +179,7 @@ int nksu_engine_context_to_sid(struct selinux_policy *policy, const char *sconte
 {
 	struct policydb *policydb;
 	struct sidtab *sidtab;
-	char *scontext2, *str = NULL;
+	char *scontext2;
 	struct context context;
 	int rc = 0;
 
@@ -200,12 +200,9 @@ int nksu_engine_context_to_sid(struct selinux_policy *policy, const char *sconte
 	if (rc)
 		goto out;
 	rc = sidtab_context_to_sid(sidtab, &context, sid);
-	if (rc)
-		goto out;
 	nksu_context_destroy(&context);
 out:
 	kfree(scontext2);
-	kfree(str);
 	return rc;
 }
 

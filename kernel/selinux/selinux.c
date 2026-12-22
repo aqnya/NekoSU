@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
- * nksu SELinux entry point — wait for policy, dup it, inject our domain,
- * load rules, go.
+ * NekoSU SELinux entry point and credential helpers.
  *
- * On most Android kernels SELinux policy loads after kernel modules probe,
- * so we spawn a kthread to poll selinux_state.policy until it's ready.
+ * Android loads the SELinux policy during init's selinux_setup stage, which
+ * can happen after the module has probed.  When policy is not ready yet the
+ * hook starts a single kthread that waits (bounded) for the initial load and
+ * then installs NekoSU's domain and rules.
  */
 
 #include "klog.h"
@@ -12,38 +13,41 @@
 #include "lib/btf/btf_parser.h"
 
 #include "security.h"
-#include "ss/symtab.h"
-#include "ss/policydb.h"
 #include "ss/ebitmap.h"
+#include "ss/policydb.h"
 #include "ss/services.h"
+#include "ss/symtab.h"
 #include "objsec.h"
 
 #include <linux/btf.h>
 #include <linux/capability.h>
 #include <linux/cred.h>
-#include <linux/rcupdate.h>
+#include <linux/delay.h>
+#include <linux/err.h>
+#include <linux/fs.h>
+#include <linux/key.h>
 #include <linux/kernel.h>
 #include <linux/kthread.h>
+#include <linux/magic.h>
+#include <linux/mount.h>
 #include <linux/mutex.h>
+#include <linux/rcupdate.h>
+#include <linux/sched.h>
 #include <linux/string.h>
 #include <linux/wait.h>
-#include <linux/delay.h>
-#include <linux/fs.h>
-#include <linux/file.h>
-#include <linux/key.h>
-#include <linux/mount.h>
 #include <linux/xattr.h>
-#include <linux/magic.h>
 
-#include "selinux/selinux.h"
-#include "selinux/rule.h"
 #include "selinux/policy.h"
+#include "selinux/rule.h"
+#include "selinux/selinux.h"
+
+/* Last: redirects unexported symbols through the compat layer. */
 #include "lib/symbol/symbol_compat.h"
 
 static struct task_struct *nksu_init_thread;
 static DECLARE_WAIT_QUEUE_HEAD(nksu_selinux_wq);
 
-/* toggle enforcing / permissive */
+/* ---- enforcing / permissive ---- */
 
 void setenforce(bool status)
 {
@@ -61,20 +65,20 @@ bool getenforce(void)
 #endif
 }
 
+/* ---- SELinux LSM blob access ---- */
+
 /*
- * SELinux stores its structs at an LSM offset inside cred->security /
- * inode->i_security, not at the start.  The kernel's selinux_cred() /
- * selinux_inode() accessors add selinux_blob_sizes.lbs_*, but using them
- * directly would create a relocation against the unexported
- * selinux_blob_sizes and the module would fail to load.
+ * SELinux stores its per-object structs at an LSM blob offset inside
+ * cred->security / inode->i_security, not at the start.  The kernel's
+ * selinux_cred()/selinux_inode() helpers add selinux_blob_sizes.lbs_*, but
+ * referencing that symbol directly creates a relocation against an
+ * unexported member and makes the module fail to load.
  *
- * lbs_cred/lbs_inode are values, not structure layouts: the LSM core
- * rewrites them at boot with each module's offset inside the combined blob
- * (and reserves an rcu_head before the first inode blob, so lbs_inode is not
- * 0).  BTF only tells us where the field sits inside struct lsm_blob_sizes,
- * so read the value stored there through the resolved symbol.  Using the BTF
- * field offset as the blob offset corrupts the neighbouring object; for
- * inode_security_struct that means writing ->sid into ->list.
+ * lbs_cred/lbs_inode are values, not structure layouts: the LSM core rewrites
+ * them at boot with each module's offset inside the combined blob (and
+ * reserves an rcu_head before the first inode blob, so lbs_inode is not 0).
+ * BTF only tells us where the field sits inside struct lsm_blob_sizes, so read
+ * the value stored there through the resolved symbol.
  */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0)
 static bool nksu_blob_sizes_resolved;
@@ -118,8 +122,8 @@ static int nksu_blob_sizes_resolve(void)
 
 	nksu_lbs_cred_off = cred_off;
 	nksu_lbs_inode_off = inode_off;
-
 	WRITE_ONCE(nksu_blob_sizes_resolved, true);
+
 	if (ret)
 		pr_info("SELinux blob offsets: cred=%u inode=%u (header layout)\n", cred_off,
 			inode_off);
@@ -131,7 +135,7 @@ static int nksu_blob_sizes_resolve(void)
 
 struct task_security_struct *nksu_cred_security(const struct cred *cred)
 {
-	if (unlikely(!nksu_blob_sizes_resolved))
+	if (unlikely(!READ_ONCE(nksu_blob_sizes_resolved)))
 		return ERR_PTR(-EAGAIN);
 
 	return (struct task_security_struct *)((char *)cred->security + nksu_lbs_cred_off);
@@ -139,7 +143,7 @@ struct task_security_struct *nksu_cred_security(const struct cred *cred)
 
 static struct inode_security_struct *nksu_inode_security(const struct inode *inode)
 {
-	if (unlikely(!nksu_blob_sizes_resolved))
+	if (unlikely(!READ_ONCE(nksu_blob_sizes_resolved)))
 		return ERR_PTR(-EAGAIN);
 
 	return (struct inode_security_struct *)((char *)inode->i_security + nksu_lbs_inode_off);
@@ -156,26 +160,21 @@ static struct inode_security_struct *nksu_inode_security(const struct inode *ino
 }
 #endif
 
-/*
- * The kernel's current_sid() (objsec.h) is an inline that goes through
- * selinux_cred(), so its expansion references selinux_blob_sizes.  A file that
- * uses it before symbol_compat.h is in scope gets a relocation against that
- * unexported data symbol and the module fails to load, so hide.c asks here.
-*/
 u32 nksu_current_sid(void)
 {
 	struct task_security_struct *tsec = nksu_cred_security(current_cred());
+
 	if (IS_ERR(tsec))
 		return SECSID_NULL;
-
 	return tsec->sid;
 }
 
+/* ---- domain resolution and credential switching ---- */
+
 /*
- * Domain name -> SID cache.  security_context_to_sid() parses the context
- * string and runs on every privilege escalation and helper spawn; the policy
- * is fixed after boot, so a resolved SID stays valid.  A small direct-mapped
- * cache avoids the repeated parse.
+ * Domain name -> SID cache.  The policy is fixed after boot, so a resolved
+ * SID stays valid; a tiny direct-mapped cache avoids reparsing the context on
+ * every privileged operation and helper spawn.
  */
 #define NKSU_DOMAIN_CACHE 8
 #define NKSU_DOMAIN_MAX 64
@@ -190,21 +189,17 @@ static unsigned int domain_cache_next;
 static DEFINE_MUTEX(domain_cache_lock);
 
 /*
- * The kernel's fallback path before the initial policy load maps every
- * context to SECINITSID_KERNEL and still reports success.  Calling that from
- * an early exec/fork task_work used to cache SID 1 for DOMAIN_CTX forever,
- * making all later manager and profile file accesses run as u:r:kernel:s0.
- * Refuse to resolve (and therefore cache) anything until the policy is live.
+ * The kernel's pre-policy fallback maps every context to SECINITSID_KERNEL
+ * and still reports success.  Refuse to resolve (and therefore cache)
+ * anything until the initial policy is live.
  */
 static bool policy_ready(void)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
-	/* selinux_initialized() is a header inline that references selinux_state. */
 	return smp_load_acquire(&selinux_state.initialized);
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 	return READ_ONCE(selinux_state.policy) != NULL;
 #else
-	/* 4.9 / 5.x-ss: `initialized` is set once the policy is loaded. */
 	return READ_ONCE(selinux_state.initialized);
 #endif
 }
@@ -230,7 +225,12 @@ static int context_to_sid(const char *context, u32 *sid)
 
 static int resolve_domain_sid(const char *domain, u32 *sid)
 {
+	size_t len;
 	int i, rc;
+
+	len = strnlen(domain, NKSU_DOMAIN_MAX);
+	if (!len || len >= NKSU_DOMAIN_MAX)
+		return -ENAMETOOLONG;
 
 	scoped_guard(nksu_mutex, &domain_cache_lock)
 	{
@@ -257,51 +257,53 @@ static int resolve_domain_sid(const char *domain, u32 *sid)
 }
 
 /*
- * Switch a cred's security context to the given domain.
- * Old SID is saved in ->osid so we can restore it later.
- * See selinux_bprm_committing_creds() for the canonical pattern.
+ * Switch a cred's security context to the given domain.  The old SID is
+ * saved in ->osid as selinux_bprm_committing_creds() does.
  */
 int set_domain(const char *domain, struct cred *new_cred)
 {
+	struct task_security_struct *tsec;
 	u32 newsid;
-	int rc = resolve_domain_sid(domain, &newsid);
+	int rc;
 
+	if (!domain || !*domain)
+		return -EINVAL;
+
+	rc = resolve_domain_sid(domain, &newsid);
 	if (rc) {
 		pr_err("failed to get SID for %s: %d\n", domain, rc);
 		return rc;
 	}
 
-	if (new_cred->security) {
-		struct task_security_struct *tsec = nksu_cred_security(new_cred);
+	if (!new_cred->security)
+		return -EPERM;
 
-		if (IS_ERR(tsec)) {
-			pr_err("failed to get cred security structure: %ld\n", PTR_ERR(tsec));
-			return PTR_ERR(tsec);
-		}
-
-		tsec->osid = tsec->sid;
-		tsec->sid = newsid;
-		tsec->exec_sid = 0;
-		tsec->create_sid = 0;
-		tsec->keycreate_sid = 0;
-		tsec->sockcreate_sid = 0;
-		return 0;
+	tsec = nksu_cred_security(new_cred);
+	if (IS_ERR(tsec)) {
+		pr_err("failed to get cred security structure: %ld\n", PTR_ERR(tsec));
+		return PTR_ERR(tsec);
 	}
 
-	return -EPERM;
+	tsec->osid = tsec->sid;
+	tsec->sid = newsid;
+	tsec->exec_sid = 0;
+	tsec->create_sid = 0;
+	tsec->keycreate_sid = 0;
+	tsec->sockcreate_sid = 0;
+	return 0;
 }
 
-/* Cached nksu-domain cred, built on first use by nksu_borrow_creds_begin(). */
+/* ---- borrowed credentials ---- */
+
 static struct cred *nksu_domain_cred;
 static DEFINE_MUTEX(nksu_domain_cred_lock);
 
 /*
  * 4.9's fscrypt looks the master key up in the credentials' keyrings.  The
- * cached cred may be built in a kernel thread (ncore bootstrap / profile load),
- * where the session keyring is NULL, so file I/O would then fail with
- * -ENOKEY even after the user has unlocked /data.  Android installs the
- * fscrypt keys into init's session keyring, so adopt that keyring (and its
- * subscribed user keyring) for the cached cred.
+ * cached cred may be built in a kernel thread (bootstrap / profile load),
+ * where the session keyring is NULL, so file I/O would fail with -ENOKEY even
+ * after /data is unlocked.  Android installs the fscrypt keys into init's
+ * session keyring, so adopt it.
  */
 static void nksu_adopt_init_keyrings(struct cred *cred)
 {
@@ -376,46 +378,51 @@ void nksu_borrow_creds_release(void)
 		put_cred(cred);
 }
 
-/* SID of DOMAIN_FILE (u:object_r:nksu_file:s0); 0 until policy is loaded. */
+/* ---- file relabeling ---- */
+
 static u32 nksu_file_sid;
 
 static void resolve_file_sid(void)
 {
-	int rc = context_to_sid(DOMAIN_FILE_CTX, &nksu_file_sid);
+	u32 sid;
+	int rc;
 
+	if (smp_load_acquire(&nksu_file_sid))
+		return;
+
+	rc = context_to_sid(DOMAIN_FILE_CTX, &sid);
 	if (rc) {
 		pr_err("failed to get SID for %s: %d\n", DOMAIN_FILE_CTX, rc);
-		nksu_file_sid = 0;
+		return;
 	}
+	smp_store_release(&nksu_file_sid, sid);
 }
 
 /*
  * Force DOMAIN_FILE onto an already-created path.  The manager bootstrap
- * (manager.c) runs as DOMAIN, which cannot use create_sid here: DOMAIN_FILE
- * has no `filesystem associate` permission, so creating the inode directly as
- * nksu_file would be denied.  Instead the file is created normally and the
- * cached inode is relabeled in place (its in-memory SID, plus the xattr below).
- * This is what lets init's injected init.rc exec /data/adb/ncore.
- *
- * The in-memory SID alone is not enough: init runs the injected init.rc exec
- * at post-fs-data, before the ncore bootstrap relabels the cached inode, and the
- * in-memory change is lost on reboot.  So also write the security.selinux
- * xattr, making the label persist so post-fs-data can exec the daemon on the
- * next boot (the first boot after install still cannot: the daemon does not
- * exist until the ncore bootstrap runs, after post-fs-data).
+ * runs as DOMAIN, which cannot create files directly labeled DOMAIN_FILE
+ * (it lacks filesystem associate), so the file is created normally and then
+ * relabeled in place: both its cached inode SID and its security.selinux
+ * xattr (so the label survives reboot and init can exec the daemon at
+ * post-fs-data).
  */
 void nksu_relabel_path(const char *path)
 {
-	struct inode *inode;
+	struct file *file __free(nksu_filp) = NULL;
 	struct inode_security_struct *sec;
+	struct inode *inode;
+	u32 sid;
 	int rc;
 
-	if (!nksu_file_sid)
-		resolve_file_sid();
-	if (!nksu_file_sid)
+	if (!path || !*path)
 		return;
 
-	struct file *file __free(nksu_filp) = filp_open(path, O_RDONLY, 0);
+	resolve_file_sid();
+	sid = smp_load_acquire(&nksu_file_sid);
+	if (!sid)
+		return;
+
+	file = filp_open(path, O_RDONLY, 0);
 	if (IS_ERR(file))
 		return;
 
@@ -423,179 +430,107 @@ void nksu_relabel_path(const char *path)
 	if (inode->i_security) {
 		sec = nksu_inode_security(inode);
 		if (!IS_ERR_OR_NULL(sec))
-			sec->sid = nksu_file_sid;
+			WRITE_ONCE(sec->sid, sid);
 	}
 
-	/*
-	 * Persist the context.  Reached through a resolved pointer, so it may be
-	 * NULL on a KMI where the symbol is missing; the in-memory SID above
-	 * still keeps the current boot working in that case.
-	 */
-	if (__vfs_setxattr_noperm) {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
-		rc = __vfs_setxattr_noperm(mnt_idmap(file->f_path.mnt), file->f_path.dentry,
-					   XATTR_NAME_SELINUX, DOMAIN_FILE_CTX,
-					   strlen(DOMAIN_FILE_CTX) + 1, 0);
+	rc = __vfs_setxattr_noperm(mnt_idmap(file->f_path.mnt), file->f_path.dentry,
+				   XATTR_NAME_SELINUX, DOMAIN_FILE_CTX, strlen(DOMAIN_FILE_CTX) + 1,
+				   0);
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 12, 0)
-		rc = __vfs_setxattr_noperm(mnt_user_ns(file->f_path.mnt), file->f_path.dentry,
-					   XATTR_NAME_SELINUX, DOMAIN_FILE_CTX,
-					   strlen(DOMAIN_FILE_CTX) + 1, 0);
+	rc = __vfs_setxattr_noperm(mnt_user_ns(file->f_path.mnt), file->f_path.dentry,
+				   XATTR_NAME_SELINUX, DOMAIN_FILE_CTX, strlen(DOMAIN_FILE_CTX) + 1,
+				   0);
 #else
-		rc = __vfs_setxattr_noperm(file->f_path.dentry, XATTR_NAME_SELINUX, DOMAIN_FILE_CTX,
-					   strlen(DOMAIN_FILE_CTX) + 1, 0);
+	rc = __vfs_setxattr_noperm(file->f_path.dentry, XATTR_NAME_SELINUX, DOMAIN_FILE_CTX,
+				   strlen(DOMAIN_FILE_CTX) + 1, 0);
 #endif
-		if (rc)
-			pr_warn("cannot persist label on %s: %d\n", path, rc);
-	}
+	if (rc)
+		pr_warn("cannot persist label on %s: %d\n", path, rc);
 }
 
-/*
- * Mark a type as permissive — denials get logged but not enforced.
- * Only used in debug builds so the nksu domain never gets blocked.
- */
-#ifdef CONFIG_NKSU_DEBUG
-static bool do_allow(struct policydb *db, const char *type_name)
+/* ---- policy hook lifecycle ---- */
+
+static int load_hook(void)
 {
-	struct type_datum *type;
-
-	type = (struct type_datum *)symtab_search(&db->p_types, type_name);
-	if (!type) {
-		pr_err("type '%s' not found, cannot set permissive\n", type_name);
-		return false;
-	}
-
-	if (ebitmap_set_bit(&db->permissive_map, type->value, true)) {
-		pr_err("failed to set permissive bit for '%s'\n", type_name);
-		return false;
-	}
-
-	return true;
-}
-#endif
-
-/*
- * Core init — runs once policy is available:
- *   1. Dup the live policy (so we can mutate it safely)
- *   2. [debug] turn off dontaudit so every denial is visible
- *   3. Inject the nksu domain type
- *   4. Load our static allow rules
- *   5. [debug] make the domain permissive
- */
-int load_hook(void)
-{
-	int rc;
-#ifdef CONFIG_NKSU_DEBUG
-	struct policydb *db;
-#endif
+	int ret;
 
 	if (!getenforce()) {
-		pr_info("enforcing is false, enabling\n");
+		pr_info("SELinux was permissive, enabling enforcement\n");
 		setenforce(true);
 	}
 
-	rc = sepolicy_dup_and_apply();
-	if (rc) {
-		pr_err("failed to dup policy (%d), aborting\n", rc);
-		return rc;
+	ret = sepolicy_dup_and_apply();
+	if (ret) {
+		pr_err("failed to duplicate policy: %d\n", ret);
+		return ret;
 	}
 
-#ifdef CONFIG_NKSU_DEBUG
-	// Too noisy, disabled.
-	/*
-	rc = sepolicy_make_audit();
-	if (rc) {
-		pr_err("failed to make audit: %d\n", rc);
-		return rc;
-	}*/
-#endif
-
-	rc = sepolicy_add_domain(DOMAIN);
-	if (rc) {
-		pr_err("Failed to add domain '%s': %d\n", DOMAIN, rc);
-		return rc;
+	ret = sepolicy_init();
+	if (ret) {
+		pr_err("failed to apply NekoSU sepolicy rules: %d\n", ret);
+		sepolicy_restore();
+		return ret;
 	}
 
-	rc = sepolicy_init();
-	if (rc) {
-		pr_err("Failed to apply rules for '%s': %d\n", DOMAIN, rc);
-		return rc;
-	}
-
-	/* Cache the SID used to relabel the root shell's tty. */
 	resolve_file_sid();
-
-#ifdef CONFIG_NKSU_DEBUG
-	pr_info("debug mode, setting permissive for '%s'\n", DOMAIN);
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	scoped_guard(nksu_mutex, &selinux_state.policy_mutex)
-	{
-		db = &rcu_dereference_protected(selinux_state.policy,
-						lockdep_is_held(&selinux_state.policy_mutex))
-			      ->policydb;
-		do_allow(db, DOMAIN);
-	}
-#else
-	write_lock_irq(&selinux_state.ss->policy_rwlock);
-	db = &selinux_state.ss->policydb;
-	do_allow(db, DOMAIN);
-	write_unlock_irq(&selinux_state.ss->policy_rwlock);
-#endif
-	avc_reset();
-#endif
-
+	pr_info("SELinux hook active for domain '%s'\n", DOMAIN);
 	return 0;
 }
 
-/* poll for policy, give up after 30 seconds */
+/* Poll for the initial policy load, giving up after 30 seconds. */
 static int nksu_selinux_init_thread(void *data)
 {
 	int timeout_ms = 30 * 1000;
-	int ret = -ETIMEDOUT;
 
 	pr_info("waiting for SELinux policy...\n");
 
-	while (timeout_ms > 0) {
+	while (timeout_ms > 0 && !policy_ready()) {
 		if (kthread_should_stop())
 			return 0;
-
-		if (policy_ready())
-			break;
-
 		msleep(10);
 		timeout_ms -= 10;
 	}
 
 	if (policy_ready()) {
-		pr_info("SELinux policy ready, continuing init\n");
-		ret = load_hook();
+		if (!kthread_should_stop()) {
+			int ret = load_hook();
+
+			if (ret)
+				pr_err("SELinux hook init failed: %d\n", ret);
+		}
 	} else {
 		pr_err("SELinux policy not ready after 30s, giving up\n");
 	}
 
 	/*
-	 * Do not return on our own: if we exit while the module still holds
-	 * our task_struct, the later kthread_stop() dereferences freed memory.
-	 * Wait here until selinux_exit() asks us to stop.
+	 * Do not return on our own: a running kthread's task_struct is owned
+	 * by the module until selinux_exit() calls kthread_stop().
 	 */
-	wait_event_interruptible(nksu_selinux_wq, kthread_should_stop());
-	return ret;
+	wait_event(nksu_selinux_wq, kthread_should_stop());
+	return 0;
 }
 
 int init_selinux_hook(void)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0)
 	int ret = nksu_blob_sizes_resolve();
+
 	if (ret) {
-		pr_info("failed to resolve blob offset");
+		pr_err("failed to resolve LSM blob offsets: %d\n", ret);
 		return ret;
 	}
 #endif
+
 	if (!policy_ready()) {
-		nksu_init_thread = kthread_run(nksu_selinux_init_thread, NULL, "nksu-selinux-init");
-		if (IS_ERR(nksu_init_thread)) {
-			pr_err("failed to start init thread: %ld\n", PTR_ERR(nksu_init_thread));
-			return PTR_ERR(nksu_init_thread);
+		struct task_struct *thread;
+
+		thread = kthread_run(nksu_selinux_init_thread, NULL, "nksu-selinux-init");
+		if (IS_ERR(thread)) {
+			pr_err("failed to start SELinux init thread: %ld\n", PTR_ERR(thread));
+			return PTR_ERR(thread);
 		}
+		nksu_init_thread = thread;
 		return 0;
 	}
 
@@ -604,12 +539,13 @@ int init_selinux_hook(void)
 
 void selinux_exit(void)
 {
-	pr_info("sepolicy exit – restoring original policy\n");
-
 	if (nksu_init_thread) {
 		kthread_stop(nksu_init_thread);
 		nksu_init_thread = NULL;
 	}
 
-	sepolicy_restore();
+	if (nksu_orig_policy_get()) {
+		pr_info("restoring original SELinux policy\n");
+		sepolicy_restore();
+	}
 }

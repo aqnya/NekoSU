@@ -25,6 +25,12 @@
 #define selnl_notify_policyload nksu_selnl_notify_policyload_fn
 #define selinux_status_update_policyload nksu_selinux_status_update_policyload_fn
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
+#define sidtab_init nksu_sidtab_init_fn
+#define sidtab_set_initial nksu_sidtab_set_initial_fn
+#define sidtab_destroy nksu_sidtab_destroy_fn
+#define sidtab_context_to_sid nksu_sidtab_context_to_sid_fn
+#define sidtab_search_entry nksu_sidtab_search_entry_fn
+#define sidtab_search_entry_force nksu_sidtab_search_entry_force_fn
 #define symtab_search nksu_symtab_search_fn
 #define symtab_insert nksu_symtab_insert_fn
 #else
@@ -60,8 +66,6 @@
 #define mls_sid_to_context nksu_mls_sid_to_context_fn
 #define mls_context_to_sid nksu_mls_context_to_sid_fn
 #define policydb_context_isvalid nksu_policydb_context_isvalid_fn
-#define sidtab_context_to_sid nksu_sidtab_context_to_sid_fn
-#define sidtab_search_entry nksu_sidtab_search_entry_fn
 #if CONFIG_SECURITY_SELINUX_SID2STR_CACHE_SIZE > 0
 #define sidtab_sid2str_get nksu_sidtab_sid2str_get_fn
 #define sidtab_sid2str_put nksu_sidtab_sid2str_put_fn

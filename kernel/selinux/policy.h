@@ -11,6 +11,13 @@ void sepolicy_exit(void);
 int load_policy(void);
 
 /*
+ * Resolve a context against the live (working) policy.  The hiding feature
+ * validates a context against the clean policy first, then resolves it here
+ * to obtain the SID used by live permission checks.
+ */
+int nksu_live_context_to_sid(const char *context, u32 len, u32 *sid);
+
+/*
  * The untouched pre-NekoSU policy, kept aside by sepolicy_dup_and_apply().
  * The SELinux hiding feature answers userspace requests from this copy so the
  * injected domain/rules stay invisible.  NULL before the swap or after
