@@ -38,8 +38,6 @@
 #include "hook/handle.h"
 #include "hook/syscall.h"
 #include "lib/spawn/spawn.h"
-
-/* Last: redirects vfs_mkdir/vfs_unlink/lookup_one_len to their __nocfi wrappers. */
 #include "lib/symbol/symbol_compat.h"
 
 /*
