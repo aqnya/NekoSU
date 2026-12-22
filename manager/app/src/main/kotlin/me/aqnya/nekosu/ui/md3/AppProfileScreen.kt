@@ -455,7 +455,7 @@ private fun Md3CapabilitiesBottomSheet(
     onConfirm: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden, skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
     var draft by remember(selected) { mutableStateOf(selected) }
     var query by remember { mutableStateOf("") }
     val hideKeyboard = rememberHideKeyboard()

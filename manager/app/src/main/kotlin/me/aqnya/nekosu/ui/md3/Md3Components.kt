@@ -20,8 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -335,7 +335,6 @@ internal fun Md3SearchField(
         if (fieldState.text.toString() != query) {
             fieldState.edit {
                 replace(0, length, query)
-                placeCursorAtEnd()
             }
         }
     }
@@ -375,11 +374,11 @@ internal fun Md3SearchField(
                 }
                 BasicTextField(
                     state = fieldState,
-                    singleLine = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
                     cursorBrush = SolidColor(cs.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                    onKeyboardAction = { onSearch() },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
