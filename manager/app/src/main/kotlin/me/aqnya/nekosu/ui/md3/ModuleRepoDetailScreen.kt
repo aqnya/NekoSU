@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.HelpOutline
+import androidx.compose.material.icons.automirrored.twotone.OpenInNew
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -131,7 +133,7 @@ internal fun Md3ModuleRepoDetailScreen(
                 navigationIcon = { Md3BackButton(onClick = onBack) },
                 actions = {
                     IconButton(onClick = { open(current?.webUrl) }) {
-                        Icon(Icons.TwoTone.OpenInNew, contentDescription = stringResource(R.string.repo_open_web))
+                        Icon(Icons.AutoMirrored.TwoTone.OpenInNew, contentDescription = stringResource(R.string.repo_open_web))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -297,7 +299,7 @@ internal fun Md3ModuleRepoDetailScreen(
                                         subtitle = md3HostOf(url),
                                         leading = {
                                             Icon(
-                                                imageVector = Icons.TwoTone.HelpOutline,
+                                                imageVector = Icons.AutoMirrored.TwoTone.HelpOutline,
                                                 contentDescription = null,
                                                 tint = cs.onSurfaceVariant,
                                                 modifier = Modifier.size(20.dp),

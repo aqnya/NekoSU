@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.ArrowBack
+import androidx.compose.material.icons.automirrored.twotone.Undo
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -158,7 +160,7 @@ internal fun Md3ModuleScreen(
                                 hideKeyboard()
                             },
                         ) {
-                            Icon(Icons.TwoTone.ArrowBack, contentDescription = stringResource(R.string.mochi_search_modules))
+                            Icon(Icons.AutoMirrored.TwoTone.ArrowBack, contentDescription = stringResource(R.string.mochi_search_modules))
                         }
                     }
                 },
@@ -430,7 +432,7 @@ private fun Md3ModuleCard(
                         Md3ModuleActionButton(Icons.TwoTone.CloudDownload, stringResource(R.string.module_update), onUpdate)
                     }
                     if (module.remove) {
-                        Md3ModuleActionButton(Icons.TwoTone.Undo, stringResource(R.string.undo), onUndoUninstall)
+                        Md3ModuleActionButton(Icons.AutoMirrored.TwoTone.Undo, stringResource(R.string.undo), onUndoUninstall)
                     }
                 }
                 if (!module.remove) {

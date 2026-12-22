@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -122,7 +123,7 @@ internal fun Md3BackButton(
 ) {
     IconButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = Icons.TwoTone.ArrowBack,
+            imageVector = Icons.AutoMirrored.TwoTone.ArrowBack,
             contentDescription = stringResource(android.R.string.cancel),
         )
     }

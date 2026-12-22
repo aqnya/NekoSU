@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.MenuBook
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -413,7 +414,7 @@ private fun Md3SupportSections() {
         )
         Md3LinkSection(
             title = stringResource(R.string.home_learn_nekosu),
-            icon = Icons.TwoTone.MenuBook,
+            icon = Icons.AutoMirrored.TwoTone.MenuBook,
             rowTitle = stringResource(R.string.home_learn_nekosu),
             description = stringResource(R.string.mochi_home_learn_short),
         )

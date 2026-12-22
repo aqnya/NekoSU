@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -113,7 +114,7 @@ internal fun Md3ModuleRepoScreen(
                                 hideKeyboard()
                             },
                         ) {
-                            Icon(Icons.TwoTone.ArrowBack, contentDescription = stringResource(R.string.repo_search))
+                            Icon(Icons.AutoMirrored.TwoTone.ArrowBack, contentDescription = stringResource(R.string.repo_search))
                         }
                     } else {
                         Md3BackButton(onClick = onBack)

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.InsertDriveFile
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -203,7 +204,7 @@ internal fun Md3InitBootInstallScreen(
                                 subtitle = stringResource(R.string.installer_fastboot),
                                 leading = {
                                     Icon(
-                                        imageVector = Icons.TwoTone.InsertDriveFile,
+                                        imageVector = Icons.AutoMirrored.TwoTone.InsertDriveFile,
                                         contentDescription = null,
                                         tint = cs.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp),

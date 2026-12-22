@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -149,7 +150,7 @@ internal fun Md3SuperUserScreen(
                                 hideKeyboard()
                             },
                         ) {
-                            Icon(Icons.TwoTone.ArrowBack, contentDescription = stringResource(R.string.mochi_search_apps))
+                            Icon(Icons.AutoMirrored.TwoTone.ArrowBack, contentDescription = stringResource(R.string.mochi_search_apps))
                         }
                     }
                 },
