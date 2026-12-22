@@ -37,6 +37,7 @@ import me.aqnya.nekosu.data.AppGroup
 import me.aqnya.nekosu.data.AppListAccess
 import me.aqnya.nekosu.data.InstalledApp
 import me.aqnya.nekosu.data.InstalledAppsRepository
+import me.aqnya.nekosu.data.ProfileTrimmer
 import me.aqnya.nekosu.data.SuProfile
 import me.aqnya.nekosu.data.SuProfileStore
 import me.aqnya.nekosu.data.groupApps
@@ -88,7 +89,12 @@ fun SuperUserScreen(
     var menu by remember { mutableStateOf(false) }
     val hideKeyboard = rememberHideKeyboard()
 
-    LaunchedEffect(reloadKey) { InstalledAppsRepository.refresh(context) }
+    suspend fun refreshApps() {
+        InstalledAppsRepository.refresh(context)
+        ProfileTrimmer.trim(context)
+    }
+
+    LaunchedEffect(reloadKey) { refreshApps() }
     LaunchedEffect(Unit) {
         SuProfileStore.refreshFromKernel(context)
     }
@@ -228,7 +234,7 @@ fun SuperUserScreen(
                     }
                 }
             },
-        onRefresh = { runRefresh { InstalledAppsRepository.refresh(context) } },
+        onRefresh = { runRefresh { refreshApps() } },
     ) {
         if (apps == null) {
             item(key = "loading") {
