@@ -2,6 +2,9 @@
 #ifndef _HOOK_H
 #define _HOOK_H
 
+#include <linux/string.h>
+#include <linux/types.h>
+
 #define SU_PATH "/system/bin/su"
 #define SU_PATH_LEN (sizeof(SU_PATH))
 

@@ -21,6 +21,7 @@
 #include <linux/mm.h>
 #include <linux/sched.h>
 #include <linux/cred.h>
+#include <linux/rcupdate.h>
 #include <linux/uidgid.h>
 #include "privilege/profile.h"
 #include "hook/handle.h"

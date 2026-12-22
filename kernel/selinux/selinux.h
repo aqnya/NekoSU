@@ -2,6 +2,10 @@
 #ifndef _NKSU_SELINUX_SELINUX_H
 #define _NKSU_SELINUX_SELINUX_H
 
+#include <linux/types.h>
+
+struct cred;
+
 #define DOMAIN "nksu"
 #define DOMAIN_FILE "nksu_file"
 #define DOMAIN_CTX "u:r:" DOMAIN ":s0"

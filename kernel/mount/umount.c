@@ -24,6 +24,7 @@
 #include <linux/module.h>
 #include <linux/path.h>
 #include <linux/ptrace.h>
+#include <linux/rcupdate.h>
 #include <linux/sched.h>
 #include <linux/slab.h>
 #include <linux/string.h>
