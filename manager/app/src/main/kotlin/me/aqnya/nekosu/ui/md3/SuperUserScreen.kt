@@ -170,31 +170,38 @@ internal fun Md3SuperUserScreen(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false },
                             ) {
-                                Md3AppSortType.entries.forEach { type ->
+                                val itemCount = Md3AppSortType.entries.size + 2
+                                Md3AppSortType.entries.forEachIndexed { index, type ->
                                     Md3DropdownMenuItem(
                                         text = stringResource(type.labelRes),
-                                        selected = currentSort == type,
                                         onClick = {
                                             menuExpanded = false
                                             viewModel.setSort(type.sort)
                                         },
+                                        index = index,
+                                        count = itemCount,
+                                        selected = currentSort == type,
                                     )
                                 }
                                 Md3DropdownMenuItem(
                                     text = stringResource(R.string.sort_reverse),
-                                    selected = state.reversed,
                                     onClick = {
                                         menuExpanded = false
                                         viewModel.toggleReversed()
                                     },
+                                    index = Md3AppSortType.entries.size,
+                                    count = itemCount,
+                                    selected = state.reversed,
                                 )
                                 Md3DropdownMenuItem(
                                     text = stringResource(R.string.show_system_apps),
-                                    selected = state.showSystem,
                                     onClick = {
                                         menuExpanded = false
                                         viewModel.toggleShowSystem()
                                     },
+                                    index = Md3AppSortType.entries.size + 1,
+                                    count = itemCount,
+                                    selected = state.showSystem,
                                 )
                             }
                         }

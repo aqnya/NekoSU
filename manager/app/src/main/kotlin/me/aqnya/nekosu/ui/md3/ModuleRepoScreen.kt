@@ -131,14 +131,16 @@ internal fun Md3ModuleRepoScreen(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false },
                             ) {
-                                RepoSort.entries.forEach { item ->
+                                RepoSort.entries.forEachIndexed { index, item ->
                                     Md3DropdownMenuItem(
                                         text = stringResource(item.md3LabelRes),
-                                        selected = state.sort == item,
                                         onClick = {
                                             menuExpanded = false
                                             viewModel.setSort(item)
                                         },
+                                        index = index,
+                                        count = RepoSort.entries.size,
+                                        selected = state.sort == item,
                                     )
                                 }
                             }

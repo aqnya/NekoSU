@@ -38,6 +38,8 @@ internal fun Md3RebootMenu() {
                         expanded = false
                         viewModel.perform(index)
                     },
+                    index = index,
+                    count = viewModel.targets.size,
                 )
             }
         }

@@ -192,19 +192,23 @@ internal fun Md3ModuleScreen(
                             ) {
                                 Md3DropdownMenuItem(
                                     text = stringResource(R.string.module_sort_action_first),
-                                    selected = state.actionFirst,
                                     onClick = {
                                         menuExpanded = false
                                         viewModel.toggleActionFirst()
                                     },
+                                    index = 0,
+                                    count = 2,
+                                    selected = state.actionFirst,
                                 )
                                 Md3DropdownMenuItem(
                                     text = stringResource(R.string.module_sort_enabled_first),
-                                    selected = state.enabledFirst,
                                     onClick = {
                                         menuExpanded = false
                                         viewModel.toggleEnabledFirst()
                                     },
+                                    index = 1,
+                                    count = 2,
+                                    selected = state.enabledFirst,
                                 )
                             }
                         }

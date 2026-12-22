@@ -57,7 +57,37 @@ jobs:
         fetch-depth: 0
         submodules: recursive
 
+    - name: Hash the inputs of the neko build
+      id: sources
+      env:
+        SOURCE_HASH: ${{ hashFiles('neko/**', 'uapi/**', '.github/workflows/neko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'tools/**') }}
+        SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      run: |
+        set -euo pipefail
+        hash="$(printf '%s\n' \
+          "${SOURCE_HASH}" \
+          "${SIGNING_KEY:-}" \
+          "${KEYSTORE_BASE64:-}" \
+          "${KEYSTORE_PASSWORD:-}" \
+          "${KEY_ALIAS:-}" | sha256sum | cut -d' ' -f1)"
+        echo "hash=${hash}" >> "${GITHUB_OUTPUT}"
+
+    # The Rust userspace libraries are rebuilt only when their sources, build
+    # configuration, toolchain inputs, or signing material change.  A matching
+    # cache entry lets every later step be skipped and is uploaded as-is.
+    - name: Restore cached neko artifacts
+      id: neko-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: out
+        # No restore-keys: binaries built from other sources must never be reused.
+        key: neko-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.ANDROID_NDK_API_LEVEL }}-${{ steps.sources.outputs.hash }}
+
     - name: Set up JDK 25
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       uses: actions/setup-java@v6
       with:
         java-version: '25'
@@ -65,13 +95,14 @@ jobs:
 
     - name: Cache Android NDK
       id: ndk-cache
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       uses: actions/cache@v6
       with:
         path: ${{ env.ANDROID_NDK_HOME }}
         key: android-ndk-${{ env.NDK_VERSION }}
 
     - name: Install the Android NDK
-      if: steps.ndk-cache.outputs.cache-hit != 'true'
+      if: steps.neko-cache.outputs.cache-hit != 'true' && steps.ndk-cache.outputs.cache-hit != 'true'
       run: |
         set -euo pipefail
         url="https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip"
@@ -82,6 +113,7 @@ jobs:
         rm -f ndk.zip
 
     - name: Set up Rust
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       run: |
         rustup toolchain install stable --profile minimal
         rustup default stable
@@ -94,6 +126,7 @@ jobs:
     # bootparse (neko/jni) and uapi (ncore/store) generate bindings with
     # bindgen at build time.
     - name: Install libclang for bindgen
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       run: |
         set -euo pipefail
         if ! ldconfig -p | grep -q 'libclang'; then
@@ -102,6 +135,7 @@ jobs:
         fi
 
     - name: Configure Rust Android target
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       run: |
         set -euo pipefail
         prebuilt="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
@@ -110,6 +144,7 @@ jobs:
         test -x "$prebuilt/bin/${target}${api}-clang"
 
     - name: Decode signing material
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       env:
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
@@ -129,6 +164,7 @@ jobs:
         fi
 
     - name: Derive manager cert hash
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       env:
         KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -162,6 +198,7 @@ jobs:
         echo "manager cert hash: $hash"
 
     - name: Install Bazel
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       run: |
         set -euo pipefail
         test "$(cat .bazelversion)" = "$BAZEL_VERSION"
@@ -175,6 +212,7 @@ jobs:
 
     - name: Restore Bazel cache
       id: bazel-cache
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
       with:
         path: ~/.cache/bazel
@@ -184,6 +222,7 @@ jobs:
 
     - name: Restore Cargo cache
       id: cargo-cache
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
       with:
         path: |
@@ -195,14 +234,20 @@ jobs:
           cargo-neko-${{ runner.os }}-
 
     - name: Build with Bazel
+      if: steps.neko-cache.outputs.cache-hit != 'true'
       env:
         SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
       run: |
         set -euo pipefail
         bazel build //neko:libncore //neko:libboot
+        mkdir -p out
+        cp bazel-bin/neko/libncore.so out/libncore.so
+        cp bazel-bin/neko/libboot.so out/libboot.so
+        chmod 755 out/libncore.so out/libboot.so
+        ls -lh out
 
     - name: Save Bazel cache
-      if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      if: steps.neko-cache.outputs.cache-hit != 'true' && success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -210,7 +255,7 @@ jobs:
         key: bazel-neko-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Save Cargo cache
-      if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      if: steps.neko-cache.outputs.cache-hit != 'true' && success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -220,14 +265,19 @@ jobs:
           neko/target
         key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-    - name: Stage artifacts
+    - name: Save neko artifacts
+      if: steps.neko-cache.outputs.cache-hit != 'true' && success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: out
+        key: neko-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.ANDROID_NDK_API_LEVEL }}-${{ steps.sources.outputs.hash }}
+
+    - name: Reuse cached neko artifacts
+      if: steps.neko-cache.outputs.cache-hit == 'true'
       run: |
-        set -euo pipefail
-        mkdir -p out
-        cp bazel-bin/neko/libncore.so out/libncore.so
-        cp bazel-bin/neko/libboot.so out/libboot.so
-        chmod 755 out/libncore.so
-        ls -lh out
+        echo "Rust sources and signing material are unchanged; reusing the cached neko libraries."
+        ls -lh out/libncore.so out/libboot.so
 
     - name: Upload neko artifact
       uses: actions/upload-artifact@v7

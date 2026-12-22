@@ -479,9 +479,8 @@ private fun Md3InstallBlock(
                         Md3DropdownMenu(
                             expanded = versionsExpanded,
                             onDismissRequest = { versionsExpanded = false },
-                            alignEnd = false,
                         ) {
-                            releases.forEach { item ->
+                            releases.forEachIndexed { index, item ->
                                 Md3DropdownMenuItem(
                                     text =
                                         if (item.prerelease) {
@@ -489,11 +488,13 @@ private fun Md3InstallBlock(
                                         } else {
                                             "v${item.version}"
                                         },
-                                    selected = item == selected,
                                     onClick = {
                                         versionsExpanded = false
                                         onSelect(item)
                                     },
+                                    index = index,
+                                    count = releases.size,
+                                    selected = item == selected,
                                 )
                             }
                         }
