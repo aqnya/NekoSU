@@ -142,7 +142,7 @@ maven.install(
         "com.google.guava:listenablefuture:1.0",
         "com.materialkolor:material-color-utilities:4.1.1",
         "com.materialkolor:material-color-utilities-android:4.1.1",
-        "dev.drewhamilton.poko:poko-annotations:0.21.1",
+        "dev.drewhamilton.poko:poko-annotations:0.23.2",
         "dev.drewhamilton.poko:poko-annotations-jvm:0.21.1",
         "io.github.feice11:mochi-compose:0.6.0",
         "io.github.feice11:mochi-compose-android:0.6.0",
