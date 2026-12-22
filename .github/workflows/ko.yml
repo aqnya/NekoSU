@@ -29,13 +29,6 @@ jobs:
   build-ko:
     name: ${{ matrix.kmi }}
     runs-on: ubuntu-latest
-    container:
-      # DDK images are built and published from git@github.com:nksu-crew/ddk.git.
-      image: ghcr.io/nksu-crew/ddk:${{ matrix.kmi }}-20261221-3
-      options: --privileged
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ github.token }}
     strategy:
       fail-fast: false
       matrix:
@@ -77,8 +70,10 @@ jobs:
 
     # The whole matrix rebuilds only when kernel/UAPI sources or this workflow
     # change.  Each KMI caches its own module so app-only commits still skip
-    # every Docker build.  Restore and save are separate steps: a cache is only
-    # written from the default branch (see "Save ccache" below).
+    # every Docker build.  The cache check runs on the host runner; the DDK
+    # image is only pulled/started in the build step on a cache miss.
+    # Restore and save are separate steps: a cache is only written from the
+    # default branch (see "Save ccache" below).
     - name: Restore cached ${{ matrix.kmi }} module
       id: ko-cache
       uses: actions/cache/restore@v6
@@ -96,35 +91,57 @@ jobs:
         restore-keys: |
           ccache-${{ matrix.kmi }}-${{ env.DDK_RELEASE }}-${{ env.NKSU_DEBUG }}-
 
-    - name: Install Bazel
-      if: steps.ko-cache.outputs.cache-hit != 'true'
-      run: |
-        set -euo pipefail
-        test "$(cat .bazelversion)" = "$BAZEL_VERSION"
-        curl -fSL --retry 3 -o /usr/local/bin/bazel \
-          "https://releases.bazel.build/${BAZEL_VERSION}/release/bazel-${BAZEL_VERSION}-linux-x86_64"
-        echo "${BAZEL_SHA256}  /usr/local/bin/bazel" | sha256sum -c -
-        chmod +x /usr/local/bin/bazel
-        bazel --version
-
     - name: Build ${{ matrix.kmi }} module
       if: steps.ko-cache.outputs.cache-hit != 'true'
+      env:
+        GHCR_USER: ${{ github.actor }}
+        GHCR_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
 
-        mkdir -p out .ccache
-        git config --global --add safe.directory "*"
+        image="ghcr.io/nksu-crew/ddk:${KMI}-${DDK_RELEASE}"
+        echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+        docker run --rm --privileged \
+          --entrypoint bash \
+          --workdir "$GITHUB_WORKSPACE" \
+          --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+          --env HOME=/root \
+          --env BAZEL_VERSION \
+          --env BAZEL_SHA256 \
+          --env NKSU_DEBUG_FLAG \
+          --env KMI \
+          --env CC \
+          --env HOSTCC \
+          --env HOSTCXX \
+          --env CCACHE_DIR \
+          --env CCACHE_MAXSIZE \
+          --env CCACHE_BASEDIR \
+          --env CCACHE_NOHASHDIR \
+          --env CCACHE_UMASK \
+          "$image" -c '
+            set -euo pipefail
 
-        bazel --output_user_root=/tmp/bazel build //kernel:nksu
+            test "$(cat .bazelversion)" = "$BAZEL_VERSION"
+            curl -fSL --retry 3 -o /usr/local/bin/bazel \
+              "https://releases.bazel.build/${BAZEL_VERSION}/release/bazel-${BAZEL_VERSION}-linux-x86_64"
+            echo "${BAZEL_SHA256}  /usr/local/bin/bazel" | sha256sum -c -
+            chmod +x /usr/local/bin/bazel
+            bazel --version
 
-        llvm-strip -d bazel-bin/kernel/nksu.ko
-        cp bazel-bin/kernel/nksu.ko "out/${KMI}_nksu.ko"
+            mkdir -p out .ccache
+            git config --global --add safe.directory "*"
 
-        ccache -s || true
-        # The cache is uploaded by a later, non-root step.
-        chmod -R a+rX .ccache
+            bazel --output_user_root=/tmp/bazel build //kernel:nksu
 
-        ls -lh "out/${KMI}_nksu.ko"
+            llvm-strip -d bazel-bin/kernel/nksu.ko
+            cp bazel-bin/kernel/nksu.ko "out/${KMI}_nksu.ko"
+
+            ccache -s || true
+            # The cache is uploaded by a later, non-root step.
+            chmod -R a+rX .ccache
+
+            ls -lh "out/${KMI}_nksu.ko"
+          '
 
     - name: Reuse cached ${{ matrix.kmi }} module
       if: steps.ko-cache.outputs.cache-hit == 'true'
