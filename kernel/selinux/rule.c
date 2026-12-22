@@ -797,9 +797,9 @@ static int rule_add_filename_trans(struct policydb *db, const char *s, const cha
 static int rule_add_type_datum(struct policydb *db, const char *type_name, bool attr)
 {
 	struct type_datum *type;
-	struct ebitmap *attr_map;
-	struct type_datum **val_to_struct;
-	char **val_to_name;
+	struct ebitmap *attr_map, *old_attr_map;
+	struct type_datum **val_to_struct, **old_val_to_struct;
+	char **val_to_name, **old_val_to_name;
 	u32 value;
 	char *key;
 	int i, ret;
@@ -829,9 +829,9 @@ static int rule_add_type_datum(struct policydb *db, const char *type_name, bool 
 	memcpy(val_to_struct, db->type_val_to_struct, (value - 1) * sizeof(*val_to_struct));
 	memcpy(val_to_name, db->sym_val_to_name[SYM_TYPES], (value - 1) * sizeof(*val_to_name));
 
-	kvfree(db->type_attr_map_array);
-	kvfree(db->type_val_to_struct);
-	kvfree(db->sym_val_to_name[SYM_TYPES]);
+	old_attr_map = db->type_attr_map_array;
+	old_val_to_struct = db->type_val_to_struct;
+	old_val_to_name = db->sym_val_to_name[SYM_TYPES];
 
 	db->type_attr_map_array = attr_map;
 	db->type_val_to_struct = val_to_struct;
@@ -852,6 +852,16 @@ static int rule_add_type_datum(struct policydb *db, const char *type_name, bool 
 		if (ebitmap_set_bit(&db->role_val_to_struct[i]->types, value - 1, 1) && !ret)
 			ret = -ENOMEM;
 	}
+
+	/*
+	 * SELinux permission checks walk these arrays under RCU without taking
+	 * policy_mutex.  Keep the old arrays alive until a grace period has
+	 * passed before freeing them.
+	 */
+	synchronize_rcu();
+	kvfree(old_attr_map);
+	kvfree(old_val_to_struct);
+	kvfree(old_val_to_name);
 
 	return ret;
 
@@ -956,6 +966,7 @@ static void nksu_flex_free_ebitmaps(struct flex_array *fa, u32 n)
 static int rule_add_type_datum(struct policydb *db, const char *type_name, bool attr)
 {
 	struct flex_array *attr_map, *val_to_struct, *val_to_name;
+	struct flex_array *old_attr_map, *old_val_to_struct, *old_val_to_name;
 	struct ebitmap *new_map;
 	struct type_datum *type;
 	u32 value;
@@ -981,13 +992,18 @@ static int rule_add_type_datum(struct policydb *db, const char *type_name, bool 
 	if (ret)
 		goto err_free;
 
-	nksu_flex_free_ebitmaps(db->type_attr_map_array, value - 1);
-	flex_array_free(db->type_val_to_struct_array);
-	flex_array_free(db->sym_val_to_name[SYM_TYPES]);
+	old_attr_map = db->type_attr_map_array;
+	old_val_to_struct = db->type_val_to_struct_array;
+	old_val_to_name = db->sym_val_to_name[SYM_TYPES];
 
 	db->type_attr_map_array = attr_map;
 	db->type_val_to_struct_array = val_to_struct;
 	db->sym_val_to_name[SYM_TYPES] = val_to_name;
+
+	synchronize_rcu();
+	nksu_flex_free_ebitmaps(old_attr_map, value - 1);
+	flex_array_free(old_val_to_struct);
+	flex_array_free(old_val_to_name);
 
 	type->primary = 1;
 	type->value = value;

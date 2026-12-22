@@ -396,7 +396,10 @@ int nksu_policydb_install(struct policydb *new_pdb)
  */
 int sepolicy_dup_and_apply(void)
 {
-	struct selinux_policy *orig, *work;
+	struct selinux_policy *orig = NULL, *work;
+	struct sidtab *old_sidtab = NULL;
+	unsigned long flags;
+	int ret;
 
 	scoped_guard(nksu_mutex, &selinux_state.policy_mutex)
 	{
@@ -412,10 +415,25 @@ int sepolicy_dup_and_apply(void)
 			return -ENOENT;
 		}
 
+		/*
+		 * Freeze the original sidtab while snapshotting it and swapping
+		 * the policy pointer.  Concurrent context lookups then receive
+		 * -ESTALE and retry against the new working policy instead of
+		 * inserting SIDs that the clone would not know about.
+		 */
+		old_sidtab = orig->sidtab;
+		spin_lock_irqsave(&old_sidtab->lock, flags);
+		old_sidtab->frozen = true;
+		spin_unlock_irqrestore(&old_sidtab->lock, flags);
+
 		work = nksu_policy_dup(orig);
 		if (IS_ERR(work)) {
-			pr_err("policy duplication failed: %ld\n", PTR_ERR(work));
-			return PTR_ERR(work);
+			ret = PTR_ERR(work);
+			spin_lock_irqsave(&old_sidtab->lock, flags);
+			old_sidtab->frozen = false;
+			spin_unlock_irqrestore(&old_sidtab->lock, flags);
+			pr_err("policy duplication failed: %d\n", ret);
+			return ret;
 		}
 
 		WRITE_ONCE(nksu_orig_policy, orig);
@@ -423,6 +441,11 @@ int sepolicy_dup_and_apply(void)
 		rcu_assign_pointer(selinux_state.policy, work);
 	}
 	synchronize_rcu();
+
+	/* No reader can still hold the old policy pointer. */
+	spin_lock_irqsave(&old_sidtab->lock, flags);
+	old_sidtab->frozen = false;
+	spin_unlock_irqrestore(&old_sidtab->lock, flags);
 
 	pr_info("policy duplicated, working copy installed\n");
 	return 0;
@@ -526,6 +549,7 @@ void sepolicy_restore(void)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
 	struct selinux_policy *work;
+	unsigned long flags;
 
 	scoped_guard(nksu_mutex, &selinux_state.policy_mutex)
 	{
@@ -548,6 +572,9 @@ void sepolicy_restore(void)
 			 * it back, which would stall AVC caching.
 			 */
 			nksu_orig_policy->latest_granting = live->latest_granting;
+			spin_lock_irqsave(&live->sidtab->lock, flags);
+			live->sidtab->frozen = true;
+			spin_unlock_irqrestore(&live->sidtab->lock, flags);
 			rcu_assign_pointer(selinux_state.policy, nksu_orig_policy);
 		} else {
 			pr_warn("live policy already replaced, leaving it\n");
