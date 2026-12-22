@@ -277,9 +277,13 @@ fun SuperUserScreen(
                 }
 
                 searchFocused && recent.isNotEmpty() -> {
-                    mochiListSection(key = "recent", header = recentHeader) {
-                        rows(recent, key = { it.uid }) { group ->
-                            AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
+                    item(key = "recent") {
+                        MochiListSection(header = recentHeader) {
+                            MochiListCard {
+                                recent.forEach { group ->
+                                    AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
+                                }
+                            }
                         }
                     }
                 }
