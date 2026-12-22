@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -157,7 +159,7 @@ internal fun Md3InitBootInstallScreen(
                             value = state.localKoName ?: koName ?: stringResource(R.string.installer_module_missing),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Inventory,
+                                    icon = Icons.TwoTone.Inventory,
                                     containerColor = cs.primaryContainer,
                                     contentColor = cs.onPrimaryContainer,
                                 )
@@ -173,7 +175,7 @@ internal fun Md3InitBootInstallScreen(
                                 value = kmiNames.getOrNull(state.selectedKmiIndex),
                                 leading = {
                                     Md3IconBadge(
-                                        icon = Md3Icons.Tune,
+                                        icon = Icons.TwoTone.Tune,
                                         containerColor = cs.tertiaryContainer,
                                         contentColor = cs.onTertiaryContainer,
                                     )
@@ -197,7 +199,7 @@ internal fun Md3InitBootInstallScreen(
                                 subtitle = stringResource(R.string.installer_fastboot),
                                 leading = {
                                     Md3IconBadge(
-                                        icon = Md3Icons.InsertDriveFile,
+                                        icon = Icons.TwoTone.InsertDriveFile,
                                         containerColor = cs.secondaryContainer,
                                         contentColor = cs.onSecondaryContainer,
                                     )

@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -111,7 +113,7 @@ internal fun Md3ModuleRepoScreen(
                                 hideKeyboard()
                             },
                         ) {
-                            Icon(Md3Icons.ArrowBack, contentDescription = stringResource(R.string.repo_search))
+                            Icon(Icons.TwoTone.ArrowBack, contentDescription = stringResource(R.string.repo_search))
                         }
                     } else {
                         Md3BackButton(onClick = onBack)
@@ -120,11 +122,11 @@ internal fun Md3ModuleRepoScreen(
                 actions = {
                     if (!searchExpanded) {
                         IconButton(onClick = { searchExpanded = true }) {
-                            Icon(Md3Icons.Search, contentDescription = stringResource(R.string.repo_search))
+                            Icon(Icons.TwoTone.Search, contentDescription = stringResource(R.string.repo_search))
                         }
                         Box {
                         IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Md3Icons.FilterList, contentDescription = stringResource(R.string.mochi_more))
+                            Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
@@ -135,7 +137,7 @@ internal fun Md3ModuleRepoScreen(
                                     text = { Text(stringResource(item.md3LabelRes)) },
                                     trailingIcon = {
                                         if (state.sort == item) {
-                                            Icon(Md3Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
                                     },
                                     onClick = {
@@ -199,7 +201,7 @@ internal fun Md3ModuleRepoScreen(
                                             R.string.repo_load_failed_hint
                                         },
                                     ),
-                                icon = Md3Icons.CloudOff,
+                                icon = Icons.TwoTone.CloudOff,
                                 action =
                                     if (!noPermission) {
                                         {
@@ -229,7 +231,7 @@ internal fun Md3ModuleRepoScreen(
                             item(key = "empty") {
                                 Md3EmptyState(
                                     title = stringResource(if (state.searching) R.string.repo_no_results else R.string.repo_empty),
-                                    icon = if (state.searching) Md3Icons.Search else Md3Icons.Storefront,
+                                    icon = if (state.searching) Icons.TwoTone.Search else Icons.TwoTone.Storefront,
                                 )
                             }
                         } else {

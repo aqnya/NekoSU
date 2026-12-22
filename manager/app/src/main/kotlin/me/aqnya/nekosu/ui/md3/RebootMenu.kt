@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -24,7 +26,7 @@ internal fun Md3RebootMenu() {
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(
-                imageVector = Md3Icons.Power,
+                imageVector = Icons.TwoTone.PowerSettingsNew,
                 contentDescription = stringResource(R.string.reboot_menu_title),
             )
         }

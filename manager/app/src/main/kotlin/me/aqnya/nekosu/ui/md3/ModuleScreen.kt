@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -156,17 +158,17 @@ internal fun Md3ModuleScreen(
                                 hideKeyboard()
                             },
                         ) {
-                            Icon(Md3Icons.ArrowBack, contentDescription = stringResource(R.string.mochi_search_modules))
+                            Icon(Icons.TwoTone.ArrowBack, contentDescription = stringResource(R.string.mochi_search_modules))
                         }
                     }
                 },
                 actions = {
                     if (!searchExpanded) {
                         IconButton(onClick = { searchExpanded = true }) {
-                            Icon(Md3Icons.Search, contentDescription = stringResource(R.string.mochi_search_modules))
+                            Icon(Icons.TwoTone.Search, contentDescription = stringResource(R.string.mochi_search_modules))
                         }
                         IconButton(onClick = onOpenRepo) {
-                        Icon(Md3Icons.Storefront, contentDescription = stringResource(R.string.repo_title))
+                        Icon(Icons.TwoTone.Storefront, contentDescription = stringResource(R.string.repo_title))
                     }
                     IconButton(
                         onClick = {
@@ -178,11 +180,11 @@ internal fun Md3ModuleScreen(
                             )
                         },
                     ) {
-                        Icon(Md3Icons.Add, contentDescription = stringResource(R.string.module_install))
+                        Icon(Icons.TwoTone.Add, contentDescription = stringResource(R.string.module_install))
                     }
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
-                            Icon(Md3Icons.FilterList, contentDescription = stringResource(R.string.mochi_more))
+                            Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
@@ -192,7 +194,7 @@ internal fun Md3ModuleScreen(
                                 text = { Text(stringResource(R.string.module_sort_action_first)) },
                                 trailingIcon = {
                                     if (state.actionFirst) {
-                                        Icon(Md3Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
                                 },
                                 onClick = {
@@ -204,7 +206,7 @@ internal fun Md3ModuleScreen(
                                 text = { Text(stringResource(R.string.module_sort_enabled_first)) },
                                 trailingIcon = {
                                     if (state.enabledFirst) {
-                                        Icon(Md3Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
                                 },
                                 onClick = {
@@ -266,9 +268,9 @@ internal fun Md3ModuleScreen(
                                     ),
                                 icon =
                                     when {
-                                        searching -> Md3Icons.Search
-                                        state.failed -> Md3Icons.ErrorCircle
-                                        else -> Md3Icons.ExtensionOutlined
+                                        searching -> Icons.TwoTone.Search
+                                        state.failed -> Icons.TwoTone.Error
+                                        else -> Icons.TwoTone.Extension
                                     },
                             )
                         }
@@ -419,16 +421,16 @@ private fun Md3ModuleCard(
                 ) {
                     val usable = module.enabled && !module.remove
                     if (usable && module.hasAction) {
-                        Md3ModuleActionButton(Md3Icons.PlayArrow, stringResource(R.string.action), {})
+                        Md3ModuleActionButton(Icons.TwoTone.PlayArrow, stringResource(R.string.action), {})
                     }
                     if (usable && module.hasWebUi) {
-                        Md3ModuleActionButton(Md3Icons.Public, stringResource(R.string.open), onOpenWebUi)
+                        Md3ModuleActionButton(Icons.TwoTone.Public, stringResource(R.string.open), onOpenWebUi)
                     }
                     if (updateAvailable && !module.remove) {
-                        Md3ModuleActionButton(Md3Icons.CloudDownload, stringResource(R.string.module_update), onUpdate)
+                        Md3ModuleActionButton(Icons.TwoTone.CloudDownload, stringResource(R.string.module_update), onUpdate)
                     }
                     if (module.remove) {
-                        Md3ModuleActionButton(Md3Icons.Undo, stringResource(R.string.undo), onUndoUninstall)
+                        Md3ModuleActionButton(Icons.TwoTone.Undo, stringResource(R.string.undo), onUndoUninstall)
                     }
                 }
                 if (!module.remove) {
@@ -441,7 +443,7 @@ private fun Md3ModuleCard(
                             ),
                     ) {
                         Icon(
-                            imageVector = Md3Icons.Delete,
+                            imageVector = Icons.TwoTone.Delete,
                             contentDescription = stringResource(R.string.uninstall),
                             modifier = Modifier.size(18.dp),
                         )
@@ -482,7 +484,7 @@ private fun Md3UpdateDialogs(
         is UpdatePhase.Confirm -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                icon = { Icon(Md3Icons.CloudDownload, contentDescription = null) },
+                icon = { Icon(Icons.TwoTone.CloudDownload, contentDescription = null) },
                 title = { Text(stringResource(R.string.module_update_confirm_title, phase.module.name)) },
                 text = { Text(stringResource(R.string.module_update_confirm_message, phase.info.version)) },
                 dismissButton = {
@@ -499,7 +501,7 @@ private fun Md3UpdateDialogs(
         is UpdatePhase.Downloading -> {
             AlertDialog(
                 onDismissRequest = onCancelBusy,
-                icon = { Icon(Md3Icons.CloudDownload, contentDescription = null) },
+                icon = { Icon(Icons.TwoTone.CloudDownload, contentDescription = null) },
                 title = { Text(stringResource(R.string.repo_downloading, (phase.progress * 100).toInt())) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -519,7 +521,7 @@ private fun Md3UpdateDialogs(
         is UpdatePhase.Failed -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                icon = { Icon(Md3Icons.ErrorCircle, contentDescription = null) },
+                icon = { Icon(Icons.TwoTone.Error, contentDescription = null) },
                 title = { Text(stringResource(R.string.module_update)) },
                 text = { Text(phase.message) },
                 confirmButton = {
@@ -542,7 +544,7 @@ private fun Md3ImportDialogs(
         is ImportPhase.Confirm -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                icon = { Icon(Md3Icons.Extension, contentDescription = null) },
+                icon = { Icon(Icons.TwoTone.Extension, contentDescription = null) },
                 title = { Text(stringResource(R.string.module_install_title)) },
                 text = {
                     Text(
@@ -566,7 +568,7 @@ private fun Md3ImportDialogs(
         is ImportPhase.Failed -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                icon = { Icon(Md3Icons.ErrorCircle, contentDescription = null) },
+                icon = { Icon(Icons.TwoTone.Error, contentDescription = null) },
                 title = { Text(stringResource(R.string.module_install_result)) },
                 text = { Text(phase.message) },
                 confirmButton = {

@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
@@ -129,7 +131,7 @@ internal fun Md3ModuleRepoDetailScreen(
                 navigationIcon = { Md3BackButton(onClick = onBack) },
                 actions = {
                     IconButton(onClick = { open(current?.webUrl) }) {
-                        Icon(Md3Icons.OpenInNew, contentDescription = stringResource(R.string.repo_open_web))
+                        Icon(Icons.TwoTone.OpenInNew, contentDescription = stringResource(R.string.repo_open_web))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -236,21 +238,21 @@ internal fun Md3ModuleRepoDetailScreen(
                                 Md3InfoListRow(
                                     stringResource(R.string.repo_version),
                                     "v${module.version} (${module.versionCode})",
-                                    Md3Icons.Tag,
+                                    Icons.TwoTone.Tag,
                                 )
                             }
                             add {
                                 Md3InfoListRow(
                                     stringResource(R.string.repo_published),
                                     md3FormatDate(module.releaseEpochMillis),
-                                    Md3Icons.CalendarToday,
+                                    Icons.TwoTone.CalendarToday,
                                 )
                             }
                             module.stars?.let { stars ->
-                                add { Md3InfoListRow(stringResource(R.string.repo_stars), stars.toString(), Md3Icons.Star) }
+                                add { Md3InfoListRow(stringResource(R.string.repo_stars), stars.toString(), Icons.TwoTone.Star) }
                             }
                             current.license?.let { license ->
-                                add { Md3InfoListRow(stringResource(R.string.repo_license), license, Md3Icons.Description) }
+                                add { Md3InfoListRow(stringResource(R.string.repo_license), license, Icons.TwoTone.Description) }
                             }
                             current.homepage?.let { url ->
                                 add {
@@ -259,7 +261,7 @@ internal fun Md3ModuleRepoDetailScreen(
                                         subtitle = md3HostOf(url),
                                         leading = {
                                             Md3IconBadge(
-                                                Md3Icons.Link,
+                                                Icons.TwoTone.Link,
                                                 containerColor = cs.primaryContainer,
                                                 contentColor = cs.onPrimaryContainer,
                                             )
@@ -276,7 +278,7 @@ internal fun Md3ModuleRepoDetailScreen(
                                         subtitle = current.sourceName ?: md3HostOf(url),
                                         leading = {
                                             Md3IconBadge(
-                                                Md3Icons.Code,
+                                                Icons.TwoTone.Code,
                                                 containerColor = cs.surfaceContainerHighest,
                                                 contentColor = cs.onSurfaceVariant,
                                             )
@@ -293,7 +295,7 @@ internal fun Md3ModuleRepoDetailScreen(
                                         subtitle = md3HostOf(url),
                                         leading = {
                                             Md3IconBadge(
-                                                Md3Icons.HelpOutline,
+                                                Icons.TwoTone.HelpOutline,
                                                 containerColor = cs.secondaryContainer,
                                                 contentColor = cs.onSecondaryContainer,
                                             )
@@ -381,7 +383,7 @@ internal fun Md3ModuleRepoDetailScreen(
     if (state.confirm && target != null) {
         AlertDialog(
             onDismissRequest = viewModel::dismissConfirm,
-            icon = { Icon(Md3Icons.Extension, contentDescription = null) },
+            icon = { Icon(Icons.TwoTone.Extension, contentDescription = null) },
             title = { Text(stringResource(R.string.repo_install_confirm_title, module.name)) },
             text = {
                 Text(
@@ -457,7 +459,7 @@ private fun Md3InstallBlock(
                             onClick = { versionsExpanded = true },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(Md3Icons.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.TwoTone.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 if (selected.prerelease) {
@@ -469,7 +471,7 @@ private fun Md3InstallBlock(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Icon(Md3Icons.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.TwoTone.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                         DropdownMenu(
                             expanded = versionsExpanded,
@@ -488,7 +490,7 @@ private fun Md3InstallBlock(
                                     },
                                     trailingIcon = {
                                         if (item == selected) {
-                                            Icon(Md3Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
                                     },
                                     onClick = {
@@ -505,7 +507,7 @@ private fun Md3InstallBlock(
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Md3Icons.CloudDownload, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                        Icon(Icons.TwoTone.CloudDownload, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             when (phase) {
@@ -533,7 +535,7 @@ private fun Md3InstallBlock(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(Md3Icons.ErrorCircle, contentDescription = null, tint = cs.error, modifier = Modifier.size(18.dp))
+                            Icon(Icons.TwoTone.Error, contentDescription = null, tint = cs.error, modifier = Modifier.size(18.dp))
                             Text(
                                 phase.message,
                                 style = MaterialTheme.typography.bodySmall,

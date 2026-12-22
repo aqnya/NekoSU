@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -275,7 +277,7 @@ internal fun Md3AppProfileScreen(
                                 title = stringResource(R.string.profile_reset),
                                 leading = {
                                     Md3IconBadge(
-                                        icon = Md3Icons.Refresh,
+                                        icon = Icons.TwoTone.Refresh,
                                         containerColor = cs.errorContainer,
                                         contentColor = cs.onErrorContainer,
                                     )
@@ -490,7 +492,7 @@ private fun Md3CapabilitiesBottomSheet(
                     },
                 ) {
                     Icon(
-                        imageVector = Md3Icons.Check,
+                        imageVector = Icons.TwoTone.Check,
                         contentDescription = stringResource(R.string.profile_capabilities_confirm),
                     )
                 }
@@ -541,7 +543,7 @@ private fun Md3CapabilitiesBottomSheet(
                     item(key = "empty") {
                         Md3EmptyState(
                             title = stringResource(R.string.mochi_no_results),
-                            icon = Md3Icons.Search,
+                            icon = Icons.TwoTone.Search,
                         )
                     }
                 } else {

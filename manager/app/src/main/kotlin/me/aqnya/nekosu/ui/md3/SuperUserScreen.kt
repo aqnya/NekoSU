@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -147,7 +149,7 @@ internal fun Md3SuperUserScreen(
                                 hideKeyboard()
                             },
                         ) {
-                            Icon(Md3Icons.ArrowBack, contentDescription = stringResource(R.string.mochi_search_apps))
+                            Icon(Icons.TwoTone.ArrowBack, contentDescription = stringResource(R.string.mochi_search_apps))
                         }
                     }
                 },
@@ -155,13 +157,13 @@ internal fun Md3SuperUserScreen(
                     if (!searchExpanded) {
                         if (canSearch) {
                             IconButton(onClick = { searchExpanded = true }) {
-                                Icon(Md3Icons.Search, contentDescription = stringResource(R.string.mochi_search_apps))
+                                Icon(Icons.TwoTone.Search, contentDescription = stringResource(R.string.mochi_search_apps))
                             }
                         }
                         Box {
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
-                                imageVector = Md3Icons.FilterList,
+                                imageVector = Icons.TwoTone.FilterList,
                                 contentDescription = stringResource(R.string.mochi_more),
                             )
                         }
@@ -174,7 +176,7 @@ internal fun Md3SuperUserScreen(
                                     text = { Text(stringResource(type.labelRes)) },
                                     trailingIcon = {
                                         if (currentSort == type) {
-                                            Icon(Md3Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
                                     },
                                     onClick = {
@@ -187,7 +189,7 @@ internal fun Md3SuperUserScreen(
                                 text = { Text(stringResource(R.string.sort_reverse)) },
                                 trailingIcon = {
                                     if (state.reversed) {
-                                        Icon(Md3Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
                                 },
                                 onClick = {
@@ -199,7 +201,7 @@ internal fun Md3SuperUserScreen(
                                 text = { Text(stringResource(R.string.show_system_apps)) },
                                 trailingIcon = {
                                     if (state.showSystem) {
-                                        Icon(Md3Icons.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                                     }
                                 },
                                 onClick = {
@@ -262,7 +264,7 @@ internal fun Md3SuperUserScreen(
                         item(key = "empty") {
                             Md3EmptyState(
                                 title = stringResource(R.string.mochi_no_results),
-                                icon = Md3Icons.Search,
+                                icon = Icons.TwoTone.Search,
                             )
                         }
                     }
@@ -442,7 +444,7 @@ private fun Md3PermissionNotice(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Md3IconBadge(
-                        icon = Md3Icons.Security,
+                        icon = Icons.TwoTone.Security,
                         containerColor = cs.primaryContainer,
                         contentColor = cs.onPrimaryContainer,
                     )

@@ -1,5 +1,9 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -293,8 +297,8 @@ private fun Md3MainTabs(
 
 private fun RootTabKey.md3Icon(selected: Boolean): ImageVector =
     when (this) {
-        RootTabKey.Home -> if (selected) Md3Icons.Home else Md3Icons.HomeOutlined
-        RootTabKey.SuperUser -> if (selected) Md3Icons.ShieldCheck else Md3Icons.ShieldOutlined
-        RootTabKey.Module -> if (selected) Md3Icons.Extension else Md3Icons.ExtensionOutlined
-        RootTabKey.Settings -> if (selected) Md3Icons.Settings else Md3Icons.SettingsOutlined
+        RootTabKey.Home -> if (selected) Icons.TwoTone.Home else Icons.Outlined.Home
+        RootTabKey.SuperUser -> if (selected) Icons.TwoTone.VerifiedUser else Icons.TwoTone.Shield
+        RootTabKey.Module -> if (selected) Icons.TwoTone.Extension else Icons.TwoTone.Extension
+        RootTabKey.Settings -> if (selected) Icons.TwoTone.Settings else Icons.Outlined.Settings
     }

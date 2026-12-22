@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -98,7 +100,7 @@ internal fun Md3SettingsScreen(
                             value = languageOptions.getOrElse(language.ordinal) { languageOptions.first() },
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Language,
+                                    icon = Icons.TwoTone.Language,
                                     containerColor = cs.primaryContainer,
                                     contentColor = cs.onPrimaryContainer,
                                 )
@@ -118,7 +120,7 @@ internal fun Md3SettingsScreen(
                             subtitle = stringResource(R.string.settings_theme_summary),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Palette,
+                                    icon = Icons.TwoTone.Palette,
                                     containerColor = cs.tertiaryContainer,
                                     contentColor = cs.onTertiaryContainer,
                                 )
@@ -133,7 +135,7 @@ internal fun Md3SettingsScreen(
                             subtitle = stringResource(R.string.settings_tab_badges_summary),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Notifications,
+                                    icon = Icons.TwoTone.Notifications,
                                     containerColor = cs.secondaryContainer,
                                     contentColor = cs.onSecondaryContainer,
                                 )
@@ -164,7 +166,7 @@ internal fun Md3SettingsScreen(
                             subtitle = stringResource(R.string.save_log_summary),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Save,
+                                    icon = Icons.TwoTone.Save,
                                     containerColor = cs.surfaceContainerHighest,
                                     contentColor = cs.onSurfaceVariant,
                                 )
@@ -178,7 +180,7 @@ internal fun Md3SettingsScreen(
                             subtitle = stringResource(R.string.send_log_summary),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Share,
+                                    icon = Icons.TwoTone.Share,
                                     containerColor = cs.surfaceContainerHighest,
                                     contentColor = cs.onSurfaceVariant,
                                 )
@@ -192,7 +194,7 @@ internal fun Md3SettingsScreen(
                             subtitle = stringResource(R.string.settings_about_summary),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Info,
+                                    icon = Icons.TwoTone.Info,
                                     containerColor = cs.primaryContainer,
                                     contentColor = cs.onPrimaryContainer,
                                 )

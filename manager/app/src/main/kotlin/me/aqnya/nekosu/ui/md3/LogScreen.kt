@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -97,7 +99,7 @@ internal fun Md3LogScreen(
                     navigationIcon = { Md3BackButton(onClick = onExit) },
                     actions = {
                         IconButton(onClick = { viewModel.save(context, text, saveFileNamePrefix, mimeType) }) {
-                            Icon(Md3Icons.Download, contentDescription = stringResource(R.string.save_log))
+                            Icon(Icons.TwoTone.Download, contentDescription = stringResource(R.string.save_log))
                         }
                         extraActions()
                     },

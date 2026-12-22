@@ -82,6 +82,8 @@ kt_android_library(
     deps = [
         "@maven//:androidx_activity_activity_compose",
         "@maven//:androidx_compose_foundation_foundation",
+        "@maven//:androidx_compose_material_material_icons_core_android",
+        "@maven//:androidx_compose_material_material_icons_extended_android",
         "@maven//:androidx_compose_material3_material3",
         "@maven//:androidx_compose_runtime_runtime",
         "@maven//:androidx_compose_ui_ui",

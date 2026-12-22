@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -120,7 +122,7 @@ internal fun Md3BackButton(
 ) {
     IconButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = Md3Icons.ArrowBack,
+            imageVector = Icons.TwoTone.ArrowBack,
             contentDescription = stringResource(android.R.string.cancel),
         )
     }
@@ -290,7 +292,7 @@ internal fun Md3PreferenceRow(
         }
         if (chevron) {
             Icon(
-                imageVector = Md3Icons.ChevronRight,
+                imageVector = Icons.TwoTone.ChevronRight,
                 contentDescription = null,
                 tint = cs.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -366,7 +368,7 @@ internal fun Md3SearchField(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                imageVector = Md3Icons.Search,
+                imageVector = Icons.TwoTone.Search,
                 contentDescription = null,
                 tint = cs.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -400,7 +402,7 @@ internal fun Md3SearchField(
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
-                        imageVector = Md3Icons.Close,
+                        imageVector = Icons.TwoTone.Close,
                         contentDescription = stringResource(android.R.string.cancel),
                         tint = cs.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),

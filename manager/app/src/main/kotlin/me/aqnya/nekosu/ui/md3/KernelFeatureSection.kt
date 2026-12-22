@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
@@ -65,7 +67,7 @@ private fun KernelFeature.Info.md3Summary(): String? =
 
 private fun KernelFeature.Info.md3Icon() =
     when (id) {
-        KernelFeature.SELINUX_HIDE -> Md3Icons.VisibilityOff
-        KernelFeature.UMOUNT -> Md3Icons.Layers
-        else -> Md3Icons.Tune
+        KernelFeature.SELINUX_HIDE -> Icons.TwoTone.VisibilityOff
+        KernelFeature.UMOUNT -> Icons.TwoTone.Layers
+        else -> Icons.TwoTone.Tune
     }

@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -186,7 +188,7 @@ internal fun Md3ThemeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 Md3IconBadge(
-                                    icon = Md3Icons.DarkMode,
+                                    icon = Icons.TwoTone.DarkMode,
                                     containerColor = cs.secondaryContainer,
                                     contentColor = cs.onSecondaryContainer,
                                 )
@@ -225,7 +227,7 @@ internal fun Md3ThemeScreen(
                             subtitle = stringResource(R.string.theme_md3_dynamic_color_summary),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Colorize,
+                                    icon = Icons.TwoTone.Colorize,
                                     containerColor = cs.primaryContainer,
                                     contentColor = cs.onPrimaryContainer,
                                 )
@@ -246,7 +248,7 @@ internal fun Md3ThemeScreen(
                             enabled = isDark,
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Contrast,
+                                    icon = Icons.TwoTone.Contrast,
                                     containerColor = cs.surfaceContainerHighest,
                                     contentColor = cs.onSurfaceVariant,
                                 )
@@ -267,7 +269,7 @@ internal fun Md3ThemeScreen(
                             subtitle = stringResource(R.string.theme_md3_high_contrast_summary),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Contrast,
+                                    icon = Icons.TwoTone.Contrast,
                                     containerColor = cs.secondaryContainer,
                                     contentColor = cs.onSecondaryContainer,
                                 )
@@ -288,7 +290,7 @@ internal fun Md3ThemeScreen(
                             value = stringResource(appearance.md3PaletteStyle.labelRes),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Palette,
+                                    icon = Icons.TwoTone.Palette,
                                     containerColor = cs.tertiaryContainer,
                                     contentColor = cs.onTertiaryContainer,
                                 )
@@ -304,7 +306,7 @@ internal fun Md3ThemeScreen(
                             value = stringResource(appearance.md3ColorSpec.labelRes),
                             leading = {
                                 Md3IconBadge(
-                                    icon = Md3Icons.Tune,
+                                    icon = Icons.TwoTone.Tune,
                                     containerColor = cs.surfaceContainerHighest,
                                     contentColor = cs.onSurfaceVariant,
                                 )
@@ -365,7 +367,7 @@ internal fun Md3ThemeScreen(
                                     ) {
                                         if (selected) {
                                             Icon(
-                                                imageVector = Md3Icons.Check,
+                                                imageVector = Icons.TwoTone.Check,
                                                 contentDescription = null,
                                                 tint = if (color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f > 0.5f) Color.Black else Color.White,
                                                 modifier = Modifier.size(20.dp),
@@ -442,7 +444,7 @@ private fun Md3ThemePreviewCard() {
                         modifier = Modifier.size(32.dp).clip(CircleShape).background(cs.primary),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Md3Icons.Check, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.TwoTone.Check, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

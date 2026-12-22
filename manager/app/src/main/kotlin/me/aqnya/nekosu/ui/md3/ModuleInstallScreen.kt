@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -51,7 +53,7 @@ internal fun Md3ModuleInstallScreen(
                             .padding(end = 20.dp, bottom = 28.dp),
                 ) {
                     Icon(
-                        imageVector = if (reboot) Md3Icons.Power else Md3Icons.Close,
+                        imageVector = if (reboot) Icons.TwoTone.PowerSettingsNew else Icons.TwoTone.Close,
                         contentDescription = actionLabel,
                     )
                 }

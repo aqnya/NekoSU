@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -89,7 +91,7 @@ internal fun Md3AboutScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Md3IconBadge(
-                            icon = Md3Icons.ShieldCheck,
+                            icon = Icons.TwoTone.VerifiedUser,
                             size = 56.dp,
                             iconSize = 28.dp,
                             containerColor = cs.primary,
@@ -117,7 +119,7 @@ internal fun Md3AboutScreen(
                             title = stringResource(R.string.home_manager_version),
                             value = versionName ?: unknown,
                             leading = {
-                                Md3IconBadge(Md3Icons.Info, containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer)
+                                Md3IconBadge(Icons.TwoTone.Info, containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer)
                             },
                         )
                     }
@@ -127,7 +129,7 @@ internal fun Md3AboutScreen(
                             value = stringResource(R.string.about_license_value),
                             leading = {
                                 Md3IconBadge(
-                                    Md3Icons.Description,
+                                    Icons.TwoTone.Description,
                                     containerColor = cs.surfaceContainerHighest,
                                     contentColor = cs.onSurfaceVariant,
                                 )
@@ -145,7 +147,7 @@ internal fun Md3AboutScreen(
                             title = stringResource(R.string.about_repository),
                             subtitle = stringResource(R.string.about_repository_summary),
                             leading = {
-                                Md3IconBadge(Md3Icons.Code, containerColor = cs.secondaryContainer, contentColor = cs.onSecondaryContainer)
+                                Md3IconBadge(Icons.TwoTone.Code, containerColor = cs.secondaryContainer, contentColor = cs.onSecondaryContainer)
                             },
                             chevron = true,
                             onClick = { md3OpenUrl(context, MD3_REPO_URL) },
@@ -157,7 +159,7 @@ internal fun Md3AboutScreen(
                             subtitle = stringResource(R.string.about_open_source_summary),
                             leading = {
                                 Md3IconBadge(
-                                    Md3Icons.AutoAwesome,
+                                    Icons.TwoTone.AutoAwesome,
                                     containerColor = cs.tertiaryContainer,
                                     contentColor = cs.onTertiaryContainer,
                                 )

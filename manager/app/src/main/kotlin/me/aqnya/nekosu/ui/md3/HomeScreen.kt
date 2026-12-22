@@ -1,5 +1,7 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.twotone.*
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -218,15 +220,15 @@ private fun Md3StatusCard(
                     }
 
                     NekoStatus.Phase.Active -> {
-                        Icon(Md3Icons.CheckCircle, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+                        Icon(Icons.TwoTone.CheckCircle, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
                     }
 
                     NekoStatus.Phase.Detached -> {
-                        Icon(Md3Icons.Warning, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+                        Icon(Icons.TwoTone.Warning, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
                     }
 
                     NekoStatus.Phase.Absent -> {
-                        Icon(Md3Icons.ErrorCircle, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
+                        Icon(Icons.TwoTone.Error, contentDescription = null, tint = iconTint, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -268,7 +270,7 @@ private fun Md3StatusCard(
                 }
             }
             Icon(
-                imageVector = Md3Icons.ChevronRight,
+                imageVector = Icons.TwoTone.ChevronRight,
                 contentDescription = null,
                 tint = content.copy(alpha = 0.7f),
                 modifier = Modifier.size(20.dp),
@@ -297,16 +299,16 @@ private fun Md3InfoSections(info: DeviceInfo) {
 
     val deviceRows =
         listOf(
-            Md3InfoEntry(Md3Icons.Smartphone, stringResource(R.string.home_device_model), info.model),
-            Md3InfoEntry(Md3Icons.Apps, stringResource(R.string.home_system_version), info.system),
-            Md3InfoEntry(Md3Icons.Memory, stringResource(R.string.home_kernel), md3ShortKernelVersion(info.kernel)),
-            Md3InfoEntry(Md3Icons.Tag, stringResource(R.string.home_manager_version), info.managerVersion),
-            Md3InfoEntry(Md3Icons.Fingerprint, stringResource(R.string.home_fingerprint), info.fingerprint),
+            Md3InfoEntry(Icons.TwoTone.Smartphone, stringResource(R.string.home_device_model), info.model),
+            Md3InfoEntry(Icons.TwoTone.Apps, stringResource(R.string.home_system_version), info.system),
+            Md3InfoEntry(Icons.TwoTone.Memory, stringResource(R.string.home_kernel), md3ShortKernelVersion(info.kernel)),
+            Md3InfoEntry(Icons.TwoTone.Tag, stringResource(R.string.home_manager_version), info.managerVersion),
+            Md3InfoEntry(Icons.TwoTone.Fingerprint, stringResource(R.string.home_fingerprint), info.fingerprint),
         )
     val statusRows =
         listOf(
-            Md3InfoEntry(Md3Icons.Security, stringResource(R.string.home_selinux_status), selinux),
-            Md3InfoEntry(Md3Icons.FilterList, stringResource(R.string.home_seccomp_status), seccomp),
+            Md3InfoEntry(Icons.TwoTone.Security, stringResource(R.string.home_selinux_status), selinux),
+            Md3InfoEntry(Icons.TwoTone.FilterList, stringResource(R.string.home_seccomp_status), seccomp),
         )
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -388,13 +390,13 @@ private fun Md3SupportSections() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Md3LinkSection(
             title = stringResource(R.string.home_support_title),
-            icon = Md3Icons.Favorite,
+            icon = Icons.TwoTone.Favorite,
             rowTitle = stringResource(R.string.home_support_title),
             description = stringResource(R.string.mochi_home_support_short),
         )
         Md3LinkSection(
             title = stringResource(R.string.home_learn_nekosu),
-            icon = Md3Icons.MenuBook,
+            icon = Icons.TwoTone.MenuBook,
             rowTitle = stringResource(R.string.home_learn_nekosu),
             description = stringResource(R.string.mochi_home_learn_short),
         )
@@ -449,7 +451,7 @@ private fun Md3LinkSection(
                         )
                     }
                     Icon(
-                        imageVector = Md3Icons.ChevronRight,
+                        imageVector = Icons.TwoTone.ChevronRight,
                         contentDescription = null,
                         tint = cs.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),
