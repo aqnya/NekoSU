@@ -185,6 +185,7 @@
     <string name="mochi_su_section_root">已授权</string>
     <string name="mochi_su_section_custom">自定义配置</string>
     <string name="mochi_su_section_others">其他应用</string>
+    <string name="mochi_su_section_recent">最近安装</string>
 
     <!-- 超级用户 -->
     <string name="sort_by_name">按名称排序</string>

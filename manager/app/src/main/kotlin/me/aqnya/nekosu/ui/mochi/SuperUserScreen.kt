@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -83,6 +84,7 @@ fun SuperUserScreen(
     var sortType by rememberSaveable { mutableStateOf(SortType.NAME) }
     var reversed by rememberSaveable { mutableStateOf(false) }
     var showSystem by rememberSaveable { mutableStateOf(false) }
+    var searchFocused by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val hideKeyboard = rememberHideKeyboard()
 
@@ -118,6 +120,7 @@ fun SuperUserScreen(
     val rootHeader = stringResource(R.string.mochi_su_section_root)
     val customHeader = stringResource(R.string.mochi_su_section_custom)
     val othersHeader = stringResource(R.string.mochi_su_section_others)
+    val recentHeader = stringResource(R.string.mochi_su_section_recent)
     val searching = query.isNotBlank()
     val sortLabels = SortType.entries.map { stringResource(it.labelRes) }
     val reverseLabel = stringResource(R.string.sort_reverse)
@@ -166,6 +169,17 @@ fun SuperUserScreen(
             }
         }
 
+    val recent: List<AppGroup> =
+        remember(apps, showSystem) {
+            val base =
+                apps
+                    .orEmpty()
+                    .filter { showSystem || !it.isSystem }
+            groupApps(base)
+                .sortedByDescending { group -> group.apps.maxOfOrNull { it.installTime } ?: 0L }
+                .take(3)
+        }
+
     MochiLazyLargeTitleScaffold(
         title = stringResource(R.string.superuser),
         modifier = modifier,
@@ -200,16 +214,18 @@ fun SuperUserScreen(
                 null
             } else {
                 {
-                    MochiSearchBar(
-                        query = query,
-                        onQueryChange = { query = it },
-                        onSearch = { hideKeyboard() },
-                        placeholder = stringResource(R.string.mochi_search_apps),
-                        onCancel = {
-                            query = ""
-                            hideKeyboard()
-                        },
-                    )
+                    Box(Modifier.onFocusChanged { searchFocused = it.hasFocus }) {
+                        MochiSearchBar(
+                            query = query,
+                            onQueryChange = { query = it },
+                            onSearch = { hideKeyboard() },
+                            placeholder = stringResource(R.string.mochi_search_apps),
+                            onCancel = {
+                                query = ""
+                                hideKeyboard()
+                            },
+                        )
+                    }
                 }
             },
         onRefresh = { runRefresh { InstalledAppsRepository.refresh(context) } },
@@ -249,6 +265,14 @@ fun SuperUserScreen(
                 searching -> {
                     mochiListSection(key = "results") {
                         rows(filtered, key = { it.uid }) { group ->
+                            AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
+                        }
+                    }
+                }
+
+                searchFocused && recent.isNotEmpty() -> {
+                    mochiListSection(key = "recent", header = recentHeader) {
+                        rows(recent, key = { it.uid }) { group ->
                             AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
                         }
                     }

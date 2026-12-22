@@ -176,6 +176,7 @@
     <string name="mochi_su_section_root">Granted</string>
     <string name="mochi_su_section_custom">Custom configuration</string>
     <string name="mochi_su_section_others">Other apps</string>
+    <string name="mochi_su_section_recent">Recently installed</string>
     <string name="sort_by_name">Sort by name</string>
     <string name="sort_by_package_name">Sort by package name</string>
     <string name="sort_by_install_time">Sort by install time</string>
