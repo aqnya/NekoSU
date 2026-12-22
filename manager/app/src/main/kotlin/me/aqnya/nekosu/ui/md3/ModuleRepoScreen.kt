@@ -13,8 +13,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material.icons.twotone.*
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -129,18 +127,14 @@ internal fun Md3ModuleRepoScreen(
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(Icons.TwoTone.FilterList, contentDescription = stringResource(R.string.mochi_more))
                             }
-                            DropdownMenu(
+                            Md3DropdownMenu(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false },
                             ) {
                                 RepoSort.entries.forEach { item ->
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(item.md3LabelRes)) },
-                                        trailingIcon = {
-                                            if (state.sort == item) {
-                                                Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            }
-                                        },
+                                    Md3DropdownMenuItem(
+                                        text = stringResource(item.md3LabelRes),
+                                        selected = state.sort == item,
                                         onClick = {
                                             menuExpanded = false
                                             viewModel.setSort(item)

@@ -20,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.twotone.ArrowBack
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -168,43 +166,31 @@ internal fun Md3SuperUserScreen(
                                     contentDescription = stringResource(R.string.mochi_more),
                                 )
                             }
-                            DropdownMenu(
+                            Md3DropdownMenu(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false },
                             ) {
                                 Md3AppSortType.entries.forEach { type ->
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(type.labelRes)) },
-                                        trailingIcon = {
-                                            if (currentSort == type) {
-                                                Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            }
-                                        },
+                                    Md3DropdownMenuItem(
+                                        text = stringResource(type.labelRes),
+                                        selected = currentSort == type,
                                         onClick = {
                                             menuExpanded = false
                                             viewModel.setSort(type.sort)
                                         },
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.sort_reverse)) },
-                                    trailingIcon = {
-                                        if (state.reversed) {
-                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        }
-                                    },
+                                Md3DropdownMenuItem(
+                                    text = stringResource(R.string.sort_reverse),
+                                    selected = state.reversed,
                                     onClick = {
                                         menuExpanded = false
                                         viewModel.toggleReversed()
                                     },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.show_system_apps)) },
-                                    trailingIcon = {
-                                        if (state.showSystem) {
-                                            Icon(Icons.TwoTone.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        }
-                                    },
+                                Md3DropdownMenuItem(
+                                    text = stringResource(R.string.show_system_apps),
+                                    selected = state.showSystem,
                                     onClick = {
                                         menuExpanded = false
                                         viewModel.toggleShowSystem()
