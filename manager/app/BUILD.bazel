@@ -5,7 +5,12 @@ load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
 load("@rules_kotlin//kotlin:core.bzl", "kt_compiler_plugin")
+load("//tools:proguard_channel.bzl", "channel_proguard_spec")
 load("//tools:version_manifest.bzl", "version_manifest")
+
+channel_proguard_spec(
+    name = "channel_proguard_spec",
+)
 
 version_manifest(
     name = "generated_manifest",
@@ -134,6 +139,9 @@ android_binary(
     ],
     manifest = ":generated_manifest",
     proguard_generate_mapping = True,
-    proguard_specs = ["proguard-rules.pro"],
+    proguard_specs = [
+        ":channel_proguard_spec",
+        "proguard-rules.pro",
+    ],
     shrink_resources = True,
 )

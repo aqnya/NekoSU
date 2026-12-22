@@ -45,6 +45,7 @@ fi
 version_code=$((commit_count * 10 + version_channel_code))
 manager_id="${MANAGER_ID:-me.aqnya.nekosu}"
 
+printf 'STABLE_NKSU_VERSION_CHANNEL %s\n' "$version_channel"
 printf 'STABLE_NKSU_APPLICATION_ID %s\n' "$manager_id"
 printf 'STABLE_NKSU_VERSION_NAME %s\n' "$version_name"
 printf 'STABLE_NKSU_VERSION_CODE %s\n' "$version_code"

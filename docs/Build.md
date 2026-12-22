@@ -16,6 +16,10 @@ optimized configuration:
 bazel build -c opt //manager/app:nekosu_release
 ```
 
+On non-release channels (`VERSION_CHANNEL` other than `release`, i.e. canary)
+R8 keeps shrinking but disables obfuscation and optimization (`-dontobfuscate`
+and `-dontoptimize` are generated into the R8 rules from the workspace status).
+
 The APKs are written to `bazel-bin/manager/app/` (`nekosu.apk`,
 `nekosu_release.apk`, and the corresponding `_unsigned.apk` outputs). Bazel
 debug-signs the `.apk` files with `tools/signing/debug.keystore`; CI signs the
