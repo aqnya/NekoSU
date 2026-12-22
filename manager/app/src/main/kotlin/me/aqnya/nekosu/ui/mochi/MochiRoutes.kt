@@ -22,8 +22,8 @@ import me.aqnya.nekosu.ui.common.rememberHideKeyboard
 import me.aqnya.nekosu.ui.common.rootTabsFor
 import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteState
 import me.aqnya.nekosu.ui.viewmodel.AppProfileRouteViewModel
-import me.aqnya.nekosu.ui.viewmodel.ModuleRepoLookupState
 import me.aqnya.nekosu.ui.viewmodel.ModuleRepoLookupViewModel
+import me.aqnya.nekosu.ui.viewmodel.RepoModuleLookupState
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
@@ -98,7 +98,7 @@ internal fun MochiRouteGraph(
                     }
                 val state by viewModel.state.collectAsState()
                 when (val current = state) {
-                    is ModuleRepoLookupState.Found -> {
+                    is RepoModuleLookupState.Found -> {
                         ModuleRepoDetailScreen(
                             module = current.module,
                             onBack = { navigator.pop() },
@@ -106,11 +106,11 @@ internal fun MochiRouteGraph(
                         )
                     }
 
-                    is ModuleRepoLookupState.Missing -> {
+                    is RepoModuleLookupState.Missing -> {
                         LaunchedEffect(Unit) { navigator.popTo(0) }
                     }
 
-                    is ModuleRepoLookupState.Loading -> {}
+                    is RepoModuleLookupState.Loading -> {}
                 }
             }
         }
