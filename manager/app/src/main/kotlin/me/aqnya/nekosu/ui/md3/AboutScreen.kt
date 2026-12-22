@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -90,12 +92,11 @@ internal fun Md3AboutScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Md3IconBadge(
-                            icon = Icons.TwoTone.VerifiedUser,
-                            size = 56.dp,
-                            iconSize = 28.dp,
-                            containerColor = cs.primary,
-                            contentColor = cs.onPrimary,
+                        Icon(
+                            imageVector = Icons.TwoTone.VerifiedUser,
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp),
                         )
                         Text(
                             text = stringResource(R.string.app_name),
@@ -119,7 +120,12 @@ internal fun Md3AboutScreen(
                             title = stringResource(R.string.home_manager_version),
                             value = versionName ?: unknown,
                             leading = {
-                                Md3IconBadge(Icons.TwoTone.Info, containerColor = cs.primaryContainer, contentColor = cs.onPrimaryContainer)
+                                Icon(
+                                    imageVector = Icons.TwoTone.Info,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             },
                         )
                     }
@@ -128,10 +134,11 @@ internal fun Md3AboutScreen(
                             title = stringResource(R.string.about_license),
                             value = stringResource(R.string.about_license_value),
                             leading = {
-                                Md3IconBadge(
-                                    Icons.TwoTone.Description,
-                                    containerColor = cs.surfaceContainerHighest,
-                                    contentColor = cs.onSurfaceVariant,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Description,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                         )
@@ -147,10 +154,11 @@ internal fun Md3AboutScreen(
                             title = stringResource(R.string.about_repository),
                             subtitle = stringResource(R.string.about_repository_summary),
                             leading = {
-                                Md3IconBadge(
-                                    Icons.TwoTone.Code,
-                                    containerColor = cs.secondaryContainer,
-                                    contentColor = cs.onSecondaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Code,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,
@@ -162,10 +170,11 @@ internal fun Md3AboutScreen(
                             title = stringResource(R.string.about_open_source),
                             subtitle = stringResource(R.string.about_open_source_summary),
                             leading = {
-                                Md3IconBadge(
-                                    Icons.TwoTone.AutoAwesome,
-                                    containerColor = cs.tertiaryContainer,
-                                    contentColor = cs.onTertiaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,

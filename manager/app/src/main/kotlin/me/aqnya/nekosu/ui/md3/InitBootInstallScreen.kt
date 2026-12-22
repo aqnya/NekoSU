@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -158,10 +160,11 @@ internal fun Md3InitBootInstallScreen(
                             title = stringResource(R.string.installer_module),
                             value = state.localKoName ?: koName ?: stringResource(R.string.installer_module_missing),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Inventory,
-                                    containerColor = cs.primaryContainer,
-                                    contentColor = cs.onPrimaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Inventory,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,
@@ -174,10 +177,11 @@ internal fun Md3InitBootInstallScreen(
                                 title = stringResource(R.string.installer_kmi),
                                 value = kmiNames.getOrNull(state.selectedKmiIndex),
                                 leading = {
-                                    Md3IconBadge(
-                                        icon = Icons.TwoTone.Tune,
-                                        containerColor = cs.tertiaryContainer,
-                                        contentColor = cs.onTertiaryContainer,
+                                    Icon(
+                                        imageVector = Icons.TwoTone.Tune,
+                                        contentDescription = null,
+                                        tint = cs.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 },
                                 chevron = true,
@@ -198,10 +202,11 @@ internal fun Md3InitBootInstallScreen(
                                 value = state.imageName ?: stringResource(R.string.installer_image_none),
                                 subtitle = stringResource(R.string.installer_fastboot),
                                 leading = {
-                                    Md3IconBadge(
-                                        icon = Icons.TwoTone.InsertDriveFile,
-                                        containerColor = cs.secondaryContainer,
-                                        contentColor = cs.onSecondaryContainer,
+                                    Icon(
+                                        imageVector = Icons.TwoTone.InsertDriveFile,
+                                        contentDescription = null,
+                                        tint = cs.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 },
                                 chevron = true,

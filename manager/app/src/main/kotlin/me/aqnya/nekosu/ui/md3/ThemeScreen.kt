@@ -187,10 +187,11 @@ internal fun Md3ThemeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.DarkMode,
-                                    containerColor = cs.secondaryContainer,
-                                    contentColor = cs.onSecondaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.DarkMode,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                                 Text(
                                     text = stringResource(R.string.theme_md3_dark_mode),
@@ -226,10 +227,11 @@ internal fun Md3ThemeScreen(
                             title = stringResource(R.string.theme_md3_dynamic_color),
                             subtitle = stringResource(R.string.theme_md3_dynamic_color_summary),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Colorize,
-                                    containerColor = cs.primaryContainer,
-                                    contentColor = cs.onPrimaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Colorize,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             trailing = {
@@ -247,10 +249,11 @@ internal fun Md3ThemeScreen(
                             subtitle = stringResource(R.string.theme_md3_pure_black_summary),
                             enabled = isDark,
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Contrast,
-                                    containerColor = cs.surfaceContainerHighest,
-                                    contentColor = cs.onSurfaceVariant,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Contrast,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             trailing = {
@@ -268,10 +271,11 @@ internal fun Md3ThemeScreen(
                             title = stringResource(R.string.theme_md3_high_contrast),
                             subtitle = stringResource(R.string.theme_md3_high_contrast_summary),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Contrast,
-                                    containerColor = cs.secondaryContainer,
-                                    contentColor = cs.onSecondaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Contrast,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             trailing = {
@@ -289,10 +293,11 @@ internal fun Md3ThemeScreen(
                             subtitle = stringResource(R.string.theme_md3_palette_style_summary),
                             value = stringResource(appearance.md3PaletteStyle.labelRes),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Palette,
-                                    containerColor = cs.tertiaryContainer,
-                                    contentColor = cs.onTertiaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Palette,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,
@@ -305,10 +310,11 @@ internal fun Md3ThemeScreen(
                             subtitle = stringResource(R.string.theme_md3_color_spec_summary),
                             value = stringResource(appearance.md3ColorSpec.labelRes),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Tune,
-                                    containerColor = cs.surfaceContainerHighest,
-                                    contentColor = cs.onSurfaceVariant,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Tune,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,

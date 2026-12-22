@@ -12,6 +12,7 @@ import androidx.compose.material.icons.twotone.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -99,10 +100,11 @@ internal fun Md3SettingsScreen(
                             title = stringResource(R.string.settings_language),
                             value = languageOptions.getOrElse(language.ordinal) { languageOptions.first() },
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Language,
-                                    containerColor = cs.primaryContainer,
-                                    contentColor = cs.onPrimaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Language,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,
@@ -119,10 +121,11 @@ internal fun Md3SettingsScreen(
                             title = stringResource(R.string.settings_theme),
                             subtitle = stringResource(R.string.settings_theme_summary),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Palette,
-                                    containerColor = cs.tertiaryContainer,
-                                    contentColor = cs.onTertiaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Palette,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,
@@ -134,10 +137,11 @@ internal fun Md3SettingsScreen(
                             title = stringResource(R.string.settings_tab_badges),
                             subtitle = stringResource(R.string.settings_tab_badges_summary),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Notifications,
-                                    containerColor = cs.secondaryContainer,
-                                    contentColor = cs.onSecondaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Notifications,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             trailing = {
@@ -165,10 +169,11 @@ internal fun Md3SettingsScreen(
                             title = stringResource(R.string.save_log),
                             subtitle = stringResource(R.string.save_log_summary),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Save,
-                                    containerColor = cs.surfaceContainerHighest,
-                                    contentColor = cs.onSurfaceVariant,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Save,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             onClick = { viewModel.startLogExport(LogAction.Save) },
@@ -179,10 +184,11 @@ internal fun Md3SettingsScreen(
                             title = stringResource(R.string.send_log),
                             subtitle = stringResource(R.string.send_log_summary),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Share,
-                                    containerColor = cs.surfaceContainerHighest,
-                                    contentColor = cs.onSurfaceVariant,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Share,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             onClick = { viewModel.startLogExport(LogAction.Share) },
@@ -193,10 +199,11 @@ internal fun Md3SettingsScreen(
                             title = stringResource(R.string.about),
                             subtitle = stringResource(R.string.settings_about_summary),
                             leading = {
-                                Md3IconBadge(
-                                    icon = Icons.TwoTone.Info,
-                                    containerColor = cs.primaryContainer,
-                                    contentColor = cs.onPrimaryContainer,
+                                Icon(
+                                    imageVector = Icons.TwoTone.Info,
+                                    contentDescription = null,
+                                    tint = cs.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             },
                             chevron = true,

@@ -260,10 +260,11 @@ internal fun Md3ModuleRepoDetailScreen(
                                         title = stringResource(R.string.repo_homepage),
                                         subtitle = md3HostOf(url),
                                         leading = {
-                                            Md3IconBadge(
-                                                Icons.TwoTone.Link,
-                                                containerColor = cs.primaryContainer,
-                                                contentColor = cs.onPrimaryContainer,
+                                            Icon(
+                                                imageVector = Icons.TwoTone.Link,
+                                                contentDescription = null,
+                                                tint = cs.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         },
                                         chevron = true,
@@ -277,10 +278,11 @@ internal fun Md3ModuleRepoDetailScreen(
                                         title = stringResource(R.string.repo_source),
                                         subtitle = current.sourceName ?: md3HostOf(url),
                                         leading = {
-                                            Md3IconBadge(
-                                                Icons.TwoTone.Code,
-                                                containerColor = cs.surfaceContainerHighest,
-                                                contentColor = cs.onSurfaceVariant,
+                                            Icon(
+                                                imageVector = Icons.TwoTone.Code,
+                                                contentDescription = null,
+                                                tint = cs.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         },
                                         chevron = true,
@@ -294,10 +296,11 @@ internal fun Md3ModuleRepoDetailScreen(
                                         title = stringResource(R.string.repo_support),
                                         subtitle = md3HostOf(url),
                                         leading = {
-                                            Md3IconBadge(
-                                                Icons.TwoTone.HelpOutline,
-                                                containerColor = cs.secondaryContainer,
-                                                contentColor = cs.onSecondaryContainer,
+                                            Icon(
+                                                imageVector = Icons.TwoTone.HelpOutline,
+                                                contentDescription = null,
+                                                tint = cs.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp),
                                             )
                                         },
                                         chevron = true,
@@ -560,10 +563,11 @@ private fun Md3InfoListRow(
         title = title,
         subtitle = value,
         leading = {
-            Md3IconBadge(
-                icon = icon,
-                containerColor = cs.surfaceContainerHighest,
-                contentColor = cs.onSurfaceVariant,
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
         },
     )

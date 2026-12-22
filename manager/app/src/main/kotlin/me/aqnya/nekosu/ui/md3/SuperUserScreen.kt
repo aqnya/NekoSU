@@ -443,10 +443,11 @@ private fun Md3PermissionNotice(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Md3IconBadge(
-                        icon = Icons.TwoTone.Security,
-                        containerColor = cs.primaryContainer,
-                        contentColor = cs.onPrimaryContainer,
+                    Icon(
+                        imageVector = Icons.TwoTone.Security,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                     Text(
                         text = stringResource(R.string.su_perm_title),

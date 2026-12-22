@@ -198,32 +198,6 @@ internal fun Md3GroupItem(
 }
 
 @Composable
-internal fun Md3IconBadge(
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
-    size: Dp = 40.dp,
-    iconSize: Dp = 20.dp,
-) {
-    Box(
-        modifier =
-            modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(containerColor),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(iconSize),
-        )
-    }
-}
-
-@Composable
 internal fun Md3PreferenceRow(
     title: String,
     modifier: Modifier = Modifier,

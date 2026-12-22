@@ -1,13 +1,17 @@
 package me.aqnya.nekosu.ui.md3
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.twotone.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.KernelFeature
 import me.aqnya.nekosu.ui.viewmodel.KernelFeatureViewModel
@@ -29,10 +33,11 @@ internal fun Md3KernelFeatureSection() {
                     subtitle = feature.md3Summary(),
                     enabled = !state.busy,
                     leading = {
-                        Md3IconBadge(
-                            icon = feature.md3Icon(),
-                            containerColor = cs.secondaryContainer,
-                            contentColor = cs.onSecondaryContainer,
+                        Icon(
+                            imageVector = feature.md3Icon(),
+                            contentDescription = null,
+                            tint = cs.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     },
                     trailing = {
