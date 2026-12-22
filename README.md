@@ -24,6 +24,9 @@ privileged work in a small GKI kernel module and moves policy, module
 management, boot patching and the manager-facing API into a Rust userspace
 runtime.
 
+See [docs/RepositoryLayout.md](docs/RepositoryLayout.md) for the top-level
+directory layout.
+
 > [!NOTE]
 > NekoSU is under active development.
 > DON'T TRY TO USE CI BUILD
@@ -44,8 +47,8 @@ The lowest requests Android 12+ (`minSdk 31`) and `arm64-v8a` abi support.
 
 NekoSU's userspace runtime is ported from [KernelSU](https://github.com/tiann/KernelSU)
 (GPL-3.0-or-later). Boot image parsing uses the pinned `bootparse` dependency.
-Third-party components under `neko/third_party/` and
-`manager/app/src/main/cpp/third_party/` keep their original licenses.
+Third-party components under `manager/app/src/main/cpp/third_party/` keep their
+original licenses.
 
 ## License
 

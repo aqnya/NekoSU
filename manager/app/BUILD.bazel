@@ -5,7 +5,7 @@ load("@rules_cc//cc:cc_import.bzl", "cc_import")
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
 load("@rules_kotlin//kotlin:core.bzl", "kt_compiler_plugin")
-load("//manager/tools:version_manifest.bzl", "version_manifest")
+load("//tools:version_manifest.bzl", "version_manifest")
 
 version_manifest(
     name = "generated_manifest",
@@ -111,7 +111,7 @@ android_binary(
     ),
     assets_dir = "src/main/assets",
     custom_package = "me.aqnya.nekosu",
-    debug_key = "//signing:debug_keystore",
+    debug_key = "//tools/signing:debug_keystore",
     deps = [
         ":app_lib",
         ":jni_libs",
@@ -127,7 +127,7 @@ android_binary(
     ),
     assets_dir = "src/main/assets",
     custom_package = "me.aqnya.nekosu",
-    debug_key = "//signing:debug_keystore",
+    debug_key = "//tools/signing:debug_keystore",
     deps = [
         ":app_lib",
         ":jni_libs",

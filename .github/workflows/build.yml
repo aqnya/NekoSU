@@ -31,7 +31,7 @@ on:
       - "MODULE.bazel"
       - "BUILD.bazel"
       - "manager/**"
-      - "signing/**"
+      - "tools/**"
       - "kernel/**"
       - "uapi/**"
       - "neko/**"
@@ -46,7 +46,7 @@ on:
       - "MODULE.bazel"
       - "BUILD.bazel"
       - "manager/**"
-      - "signing/**"
+      - "tools/**"
       - "kernel/**"
       - "uapi/**"
       - "neko/**"
@@ -88,7 +88,7 @@ jobs:
     steps:
     - name: Resolve current kernel source hash
       env:
-        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'manager/tools/**') }}
+        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'tools/**') }}
       run: echo "SOURCE_HASH=$SOURCE_HASH" >> "$GITHUB_ENV"
 
     - name: Delete superseded cache entries
@@ -315,18 +315,18 @@ jobs:
         set -euo pipefail
         if [ -z "${KEYSTORE_BASE64:-}" ]; then
           echo "release keystore unavailable; this build will be unsigned"
-          rm -f signing/release.keystore
+          rm -f tools/signing/release.keystore
           exit 0
         fi
-        mkdir -p signing
-        printf '%s' "$KEYSTORE_BASE64" | base64 -d > signing/release.keystore
+        mkdir -p tools/signing
+        printf '%s' "$KEYSTORE_BASE64" | base64 -d > tools/signing/release.keystore
         if [ -z "${SIGNING_KEY:-}" ]; then
           echo "signing key unavailable; this build will be unsigned"
-          rm -f signing/signing_key.pem
+          rm -f tools/signing/signing_key.pem
           exit 0
         fi
-        printf '%s\n' "$SIGNING_KEY" > signing/signing_key.pem
-        chmod 600 signing/signing_key.pem
+        printf '%s\n' "$SIGNING_KEY" > tools/signing/signing_key.pem
+        chmod 600 tools/signing/signing_key.pem
 
     - name: Derive manager cert hash
       id: certhash
@@ -335,7 +335,7 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       run: |
         set -euo pipefail
-        keystore=signing/release.keystore
+        keystore=tools/signing/release.keystore
         if [ ! -f "$keystore" ]; then
           echo "::warning::release keystore missing; NKSU_MANAGER_CERTHASH will be empty"
           echo "NKSU_MANAGER_CERTHASH=" >> "$GITHUB_ENV"
@@ -465,7 +465,7 @@ jobs:
         test -f "$unsigned"
 
         has_release_signing=false
-        if [ -f signing/release.keystore ] \
+        if [ -f tools/signing/release.keystore ] \
           && [ -n "${KEYSTORE_PASSWORD:-}" ] \
           && [ -n "${KEY_ALIAS:-}" ] \
           && [ -n "${KEY_PASSWORD:-}" ]; then
@@ -484,7 +484,7 @@ jobs:
 
         if [ "$has_release_signing" = true ]; then
           "$apksigner" sign \
-            --ks signing/release.keystore \
+            --ks tools/signing/release.keystore \
             --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEYSTORE_PASSWORD" \
             --key-pass "pass:$KEY_PASSWORD" \

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//signing:sign.bzl", "nksu_signed_binary")
+load("//tools/signing:sign.bzl", "nksu_signed_binary")
 load(":rust_build.bzl", "neko_rust_bundle")
 
 cc_library(
@@ -44,7 +44,7 @@ nksu_signed_binary(
     src = ":rust_bundle",
     src_subpath = "libncore.so",
     output_name = "libncore.so",
-    signing_key = "//signing:signing_key",
+    signing_key = "//tools/signing:signing_key",
     visibility = ["//visibility:public"],
 )
 

@@ -66,7 +66,7 @@ jobs:
       # Everything the build reads: kernel/UAPI sources and this workflow.
       run: echo "hash=${SOURCE_HASH}" >> "${GITHUB_OUTPUT}"
       env:
-        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'manager/tools/**') }}
+        SOURCE_HASH: ${{ hashFiles('kernel/**', 'uapi/**', '.github/workflows/ko.yml', '.bazelrc', '.bazelversion', 'MODULE.bazel', 'BUILD.bazel', 'tools/**') }}
 
     # The whole matrix rebuilds only when kernel/UAPI sources or this workflow
     # change.  Each KMI caches its own module so app-only commits still skip

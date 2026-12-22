@@ -2,7 +2,7 @@
 
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load(":init_link.bzl", "static_android_binary")
-load("//signing:sign.bzl", "nksu_signed_binary")
+load("//tools/signing:sign.bzl", "nksu_signed_binary")
 
 cc_binary(
     name = "libneko.so",
@@ -77,7 +77,7 @@ nksu_signed_binary(
     name = "libresetprop.so",
     src = ":resetprop_unsigned",
     output_name = "libresetprop.so",
-    signing_key = "//signing:signing_key",
+    signing_key = "//tools/signing:signing_key",
     visibility = ["//visibility:public"],
 )
 
@@ -103,6 +103,6 @@ cc_binary(
 nksu_signed_binary(
     name = "libsu.so",
     src = ":libsu_unsigned",
-    signing_key = "//signing:signing_key",
+    signing_key = "//tools/signing:signing_key",
     visibility = ["//visibility:public"],
 )

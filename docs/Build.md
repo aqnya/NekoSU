@@ -18,11 +18,11 @@ bazel build -c opt //manager/app:nekosu_release
 
 The APKs are written to `bazel-bin/manager/app/` (`nekosu.apk`,
 `nekosu_release.apk`, and the corresponding `_unsigned.apk` outputs). Bazel
-debug-signs the `.apk` files with `signing/debug.keystore`; CI signs the
+debug-signs the `.apk` files with `tools/signing/debug.keystore`; CI signs the
 unsigned release APK with the release keystore when it is available.
 
 Version metadata comes from `.bazelrc`'s workspace status command
-(`manager/tools/workspace_status.sh`), matching the previous Gradle contract:
+(`tools/workspace_status.sh`), matching the previous Gradle contract:
 
 | Environment variable | Meaning |
 | --- | --- |
@@ -68,7 +68,7 @@ Place `libncore.so` and `libboot.so` in
 `manager/app/src/main/jniLibs/arm64-v8a`; `libncore.so` must be signed by the
 same key as the kernel's ncore signature. The `//neko:libncore` and
 `//manager/app/src/main/cpp:libsu.so` Bazel targets append the RSA-4096
-signature themselves when `signing/signing_key.pem` and `SIGNING_PASSWORD` are
+signature themselves when `tools/signing/signing_key.pem` and `SIGNING_PASSWORD` are
 available. Then run Bazel from the repository
 root as shown above. The manager build requires:
 

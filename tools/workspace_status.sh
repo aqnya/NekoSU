@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Stable workspace status consumed by manager/tools/version_manifest.bzl.
+# Stable workspace status consumed by tools/version_manifest.bzl.
 # Mirrors the version/applicationId rules of the former Gradle build:
 #   VERSION_CHANNEL=canary|beta|release  (default: canary)
 #   VERSION_NAME=<override>              (optional, e.g. a release tag)
 #   MANAGER_ID=<applicationId>           (default: me.aqnya.nekosu)
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 version_channel="$(printf '%s' "${VERSION_CHANNEL:-canary}" | tr '[:upper:]' '[:lower:]')"

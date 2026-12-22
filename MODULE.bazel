@@ -15,7 +15,7 @@ bazel_dep(name = "protobuf", version = "33.4")
 single_version_override(
     module_name = "rules_jvm_external",
     patch_strip = 1,
-    patches = ["//patches:rules_jvm_external_urls.patch"],
+    patches = ["//tools/patches:rules_jvm_external_urls.patch"],
 )
 
 remote_android_extensions = use_extension(

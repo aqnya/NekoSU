@@ -115,15 +115,15 @@ jobs:
         SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
       run: |
         set -euo pipefail
-        mkdir -p signing
+        mkdir -p tools/signing
         if [ -n "${KEYSTORE_BASE64:-}" ]; then
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > signing/release.keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > tools/signing/release.keystore
         else
           echo "::warning::release keystore unavailable; ncore cert hash will be empty"
         fi
         if [ -n "${SIGNING_KEY:-}" ]; then
-          printf '%s\n' "$SIGNING_KEY" > signing/signing_key.pem
-          chmod 600 signing/signing_key.pem
+          printf '%s\n' "$SIGNING_KEY" > tools/signing/signing_key.pem
+          chmod 600 tools/signing/signing_key.pem
         else
           echo "::warning::signing key unavailable; libncore.so stays unsigned"
         fi
@@ -134,7 +134,7 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       run: |
         set -euo pipefail
-        keystore=signing/release.keystore
+        keystore=tools/signing/release.keystore
         if [ ! -f "$keystore" ]; then
           echo "NKSU_MANAGER_CERTHASH=" >> "$GITHUB_ENV"
           exit 0

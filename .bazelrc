@@ -6,7 +6,7 @@ startup --host_jvm_args=-Djava.net.preferIPv4Stack=true
 
 # The manager manifest is generated from the workspace status so versionName,
 # versionCode and the rotatable applicationId match the Gradle build contract.
-build --workspace_status_command=manager/tools/workspace_status.sh
+build --workspace_status_command=tools/workspace_status.sh
 
 common --java_language_version=17
 common --tool_java_language_version=17

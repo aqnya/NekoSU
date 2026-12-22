@@ -5,7 +5,7 @@
  * libncore.so and libsu.so are stripped and then signed by Bazel targets
  * (//neko:libncore and //manager/app/src/main/cpp:libsu.so):
  *
- *   openssl dgst -sha256 -sign signing_key.pem -out libncore.sig libncore.so
+ *   openssl dgst -sha256 -sign tools/signing/signing_key.pem -out libncore.sig libncore.so
  *   libncore.so || libncore.sig          (512-byte RSA-4096 signature)
  *
  * The kernel only needs the public half, pinned below.  Verification is a
@@ -43,9 +43,9 @@
 
 /*
  * RSA-4096 public key, PKCS#1 RSAPublicKey DER (526 bytes), matching
- * signing/signing_key.pem.  Regenerate from the public PEM with:
+ * tools/signing/signing_key.pem.  Regenerate from the public PEM with:
  *
- *   openssl rsa -pubin -in signing_key.pub.pem -RSAPublicKey_out \
+ *   openssl rsa -pubin -in tools/signing/signing_key.pub.pem -RSAPublicKey_out \
  *           -outform DER -out ncore_pubkey.der
  *
  * DER SHA-256: 76806b624df203d331b539ef9cdbdaa191d07a4df423a77bf5c6c9567b0256d5

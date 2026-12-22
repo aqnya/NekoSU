@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 exports_files(
-    ["workspace_status.sh"],
+    [
+        "version_manifest.bzl",
+        "workspace_status.sh",
+    ],
     visibility = ["//visibility:public"],
 )
