@@ -14,11 +14,18 @@ use log::{info, warn};
 use crate::{boot::init_event, defs, module::ScriptWait, system::utils};
 
 fn set_prop(name: &str, value: &str) -> Result<()> {
-    let status = Command::new(defs::RESETPROP_PATH)
-        .args(["-n", name, value])
-        .status()
-        .with_context(|| format!("failed to run {}", defs::RESETPROP_PATH))?;
-
+    let resetprop = Path::new(defs::RESETPROP_PATH);
+    let status = if resetprop.is_file() {
+        Command::new(defs::RESETPROP_PATH)
+            .args(["-n", name, value])
+            .status()
+            .with_context(|| format!("failed to run {}", defs::RESETPROP_PATH))?
+    } else {
+        Command::new("setprop")
+            .args([name, value])
+            .status()
+            .context("failed to run setprop")?
+    };
     if !status.success() {
         bail!("setting property {name}={value} exited with {status}");
     }
@@ -56,6 +63,44 @@ fn wait_for_boot_completed() -> Result<()> {
         }
         if Instant::now() >= deadline {
             bail!("timed out waiting for sys.boot_completed");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// `stop` sets ctl.stop for netd/surfaceflinger/audioserver/zygote (and
+/// zygote_secondary when present).  Init acknowledges each stop synchronously
+/// and moves init.svc.<name> to stopping, then to stopped when the process is
+/// reaped.  Wait for all of them to reach stopped so framework processes and
+/// zygote have exited before post-fs-data runs.
+fn wait_for_services_stopped() -> Result<()> {
+    let mut services = vec!["netd", "surfaceflinger", "audioserver", "zygote"];
+    let zygote_cfg = utils::getprop("ro.zygote").unwrap_or_default();
+    if zygote_cfg != "zygote32" && zygote_cfg != "zygote64" {
+        services.push("zygote_secondary");
+    }
+
+    let deadline = Instant::now() + defs::SOFT_REBOOT_STOP_TIMEOUT;
+    loop {
+        let mut pending = Vec::new();
+        for name in &services {
+            let prop = format!("init.svc.{name}");
+            match utils::getprop(&prop) {
+                Some(state) if !state.is_empty() && state != "stopped" => {
+                    pending.push(format!("{name}={state}"));
+                }
+                _ => {}
+            }
+        }
+        if pending.is_empty() {
+            info!("all default services stopped");
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            bail!(
+                "timed out waiting for services to stop: {}",
+                pending.join(", ")
+            );
         }
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -112,7 +157,9 @@ pub fn soft_reboot() -> Result<()> {
     if !status.success() {
         warn!("stop exited with status: {status}");
     }
-    std::thread::sleep(Duration::from_secs(2));
+    if let Err(e) = wait_for_services_stopped() {
+        warn!("wait for services to stop failed: {e:#}");
+    }
 
     info!("post-fs-data");
     init_event::on_post_fs_data()?;
