@@ -46,6 +46,21 @@ cc_library(
 )
 
 cc_library(
+    name = "zstd",
+    srcs = glob([
+        "zstd/lib/common/*.c",
+        "zstd/lib/decompress/*.c",
+    ]),
+    hdrs = glob([
+        "zstd/lib/*.h",
+        "zstd/lib/common/*.h",
+        "zstd/lib/decompress/*.h",
+    ]),
+    includes = ["zstd/lib"],
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
     name = "lzma_sdk",
     srcs = glob(
         ["lzmasdk/*.c"],

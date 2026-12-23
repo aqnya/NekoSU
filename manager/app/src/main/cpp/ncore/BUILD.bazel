@@ -20,7 +20,7 @@ cc_binary(
     additional_compiler_inputs = [
         "assets/banner",
         "assets/installer.sh",
-        "bin/aarch64/busybox",
+        "bin/aarch64/busybox.zst",
     ],
     copts = [
         "-std=c++20",
@@ -41,6 +41,7 @@ cc_binary(
         "//manager/app/src/main/cpp/third_party:infback9",
         "//manager/app/src/main/cpp/third_party:lzma_sdk",
         "//manager/app/src/main/cpp/third_party:miniz",
+        "//manager/app/src/main/cpp/third_party:zstd",
     ],
 )
 

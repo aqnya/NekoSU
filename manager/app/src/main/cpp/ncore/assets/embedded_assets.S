@@ -2,19 +2,19 @@
 
     .section .rodata
 
-    .global kAssetBusybox
-    .type kAssetBusybox, @object
-kAssetBusybox:
-    .incbin "manager/app/src/main/cpp/ncore/bin/aarch64/busybox"
-kAssetBusyboxEnd:
-    .size kAssetBusybox, kAssetBusyboxEnd - kAssetBusybox
+    .global kAssetBusyboxZstd
+    .type kAssetBusyboxZstd, @object
+kAssetBusyboxZstd:
+    .incbin "manager/app/src/main/cpp/ncore/bin/aarch64/busybox.zst"
+kAssetBusyboxZstdEnd:
+    .size kAssetBusyboxZstd, kAssetBusyboxZstdEnd - kAssetBusyboxZstd
 
     .balign 4
-    .global kAssetBusyboxLen
-    .type kAssetBusyboxLen, @object
-    .size kAssetBusyboxLen, 4
-kAssetBusyboxLen:
-    .word kAssetBusyboxEnd - kAssetBusybox
+    .global kAssetBusyboxZstdLen
+    .type kAssetBusyboxZstdLen, @object
+    .size kAssetBusyboxZstdLen, 4
+kAssetBusyboxZstdLen:
+    .word kAssetBusyboxZstdEnd - kAssetBusyboxZstd
 
     .global kAssetInstaller
     .type kAssetInstaller, @object

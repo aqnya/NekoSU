@@ -6,8 +6,8 @@
 namespace nc {
 
 extern "C" {
-extern const unsigned char kAssetBusybox[];
-extern const unsigned int kAssetBusyboxLen;
+extern const unsigned char kAssetBusyboxZstd[];
+extern const unsigned int kAssetBusyboxZstdLen;
 extern const char kAssetInstaller[];
 extern const char kAssetBanner[];
 }
