@@ -1150,8 +1150,8 @@ pub fn list_modules() -> Result<()> {
             let mut object = serde_json::Map::new();
             for (key, value) in module {
                 let json = match key.as_str() {
-                    "enabled" | "update" | "onupdate" | "remove" | "web" | "action" | "mount" | "hasWebUi"
-                    | "hasActionScript" | "hasSystem" | "skipMount" | "metamodule" => {
+                    "enabled" | "update" | "onupdate" | "remove" | "web" | "action" | "mount"
+                    | "hasWebUi" | "hasActionScript" | "hasSystem" | "skipMount" | "metamodule" => {
                         serde_json::Value::Bool(value == "true")
                     }
                     _ => serde_json::Value::String(value),

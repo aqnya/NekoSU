@@ -6,6 +6,8 @@ mod android {
 
     pub const BOOT_STAGE_TIMEOUT: Duration = Duration::from_secs(35);
     pub const HOT_INSTALL_SCRIPT_TIMEOUT: Duration = Duration::from_secs(30);
+    pub const EMULATED_SOFT_REBOOT_TIMEOUT: Duration = Duration::from_secs(5);
+    pub const SOFT_REBOOT_BOOT_TIMEOUT: Duration = Duration::from_secs(120);
     pub const BOOTLOG_TIMEOUT: &str = "30s";
 
     pub const ADB_DIR: &str = "/data/adb/";

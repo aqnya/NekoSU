@@ -3,3 +3,4 @@
 
 pub mod antibrick;
 pub mod init_event;
+pub mod soft_reboot;

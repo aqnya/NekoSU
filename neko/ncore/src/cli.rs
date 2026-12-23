@@ -19,7 +19,7 @@ use android_logger::Config;
 use log::LevelFilter;
 
 use crate::{
-    boot::init_event,
+    boot::{init_event, soft_reboot},
     defs, manager, module,
     system::{resetprop, utils},
 };
@@ -53,6 +53,9 @@ enum Commands {
 
     /// Trigger `boot-complete` event
     BootCompleted,
+
+    /// Emulate a userspace soft reboot
+    SoftReboot,
 
     /// Install the ncore userspace component
     Install,
@@ -150,6 +153,7 @@ pub fn run() -> Result<()> {
             init_event::on_boot_completed();
             Ok(())
         }
+        Commands::SoftReboot => soft_reboot::soft_reboot(),
         Commands::Install => utils::install(),
         Commands::Manager { command } => match command {
             ManagerCmd::Scan {

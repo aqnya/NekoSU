@@ -16,8 +16,6 @@ enum class RebootTarget(
 
 private const val NCORE_PATH = "/data/adb/ncore"
 
-private const val RESETPROP_PATH = "/data/adb/nksu/bin/resetprop"
-
 object Reboot {
     fun targets(userspaceSupported: Boolean): List<RebootTarget> =
         buildList {
@@ -40,18 +38,7 @@ object Reboot {
     }
 
     private fun softRebootCommand(): String =
-        "if [ ! -x $NCORE_PATH ]; then echo 'ncore not found' >&2; exit 1; fi; " +
-            "sh -c '" +
-            "rp=$RESETPROP_PATH; " +
-            "[ -x \"\$rp\" ] || rp=setprop; " +
-            "\"\$rp\" sys.boot_completed 0; " +
-            "\"\$rp\" crashrecovery.rescue_boot_count 0; " +
-            "stop; " +
-            "sleep 2; " +
-            "$NCORE_PATH post-fs-data; " +
-            "start; " +
-            "$NCORE_PATH services" +
-            "' >/dev/null 2>&1 </dev/null &"
+        "if [ ! -x $NCORE_PATH ]; then echo 'ncore not found' >&2; exit 1; fi; $NCORE_PATH soft-reboot"
 
     suspend fun perform(target: RebootTarget) {
         RootShell.exec(shellCommand(target))
