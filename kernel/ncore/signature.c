@@ -335,6 +335,80 @@ int nksu_ncore_verify_path(const char *path)
 	return nksu_ncore_verify_file(file, path);
 }
 
+/* SHA-256 over an in-memory buffer, chunked like the file variant. */
+static int nksu_hash_buf(const u8 *data, size_t len, u8 digest[NKSU_SHA256_SIZE])
+{
+	struct crypto_shash *tfm;
+	struct shash_desc *desc;
+	size_t off = 0;
+	int ret;
+
+	tfm = crypto_alloc_shash("sha256", 0, 0);
+	if (IS_ERR(tfm))
+		return PTR_ERR(tfm);
+
+	desc = kmalloc(sizeof(*desc) + crypto_shash_descsize(tfm), GFP_KERNEL);
+	if (!desc) {
+		crypto_free_shash(tfm);
+		return -ENOMEM;
+	}
+	desc->tfm = tfm;
+
+	ret = crypto_shash_init(desc);
+	while (!ret && off < len) {
+		size_t chunk = len - off;
+
+		if (chunk > PAGE_SIZE)
+			chunk = PAGE_SIZE;
+		ret = crypto_shash_update(desc, data + off, chunk);
+		off += chunk;
+	}
+	if (!ret)
+		ret = crypto_shash_final(desc, digest);
+
+	kfree(desc);
+	crypto_free_shash(tfm);
+	return ret;
+}
+
+/*
+ * Verify an image already read into memory.  Installing from the same buffer
+ * that was verified closes the verify-then-copy window: the bytes written are
+ * exactly the bytes the signature covered, even if the source inode changes.
+ */
+int nksu_ncore_verify_buf(const void *data, size_t len, const char *what)
+{
+#ifdef CONFIG_NKSU_DEBUG
+	(void)data;
+	(void)len;
+	(void)what;
+	return 0;
+#endif
+	const u8 *p = data;
+	u8 digest[NKSU_SHA256_SIZE];
+	int ret;
+
+	if (!data || len <= NKSU_NCORE_SIG_SIZE) {
+		pr_err("%s: ncore image too small (%zu bytes)\n", what, len);
+		return -EINVAL;
+	}
+
+	ret = nksu_hash_buf(p, len - NKSU_NCORE_SIG_SIZE, digest);
+	if (ret) {
+		pr_err("%s: cannot hash the ncore image: %d\n", what, ret);
+		return ret;
+	}
+
+	ret = nksu_rsa_verify(p + len - NKSU_NCORE_SIG_SIZE, digest);
+	if (ret) {
+		pr_err("%s: ncore signature verification failed: %d\n", what, ret);
+		return ret;
+	}
+
+	pr_info("%s: ncore signature verified\n", what);
+	return 0;
+}
+
 int nksu_ncore_verify_caller(void)
 {
 #ifdef CONFIG_NKSU_DEBUG

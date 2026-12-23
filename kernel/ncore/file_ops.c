@@ -160,65 +160,77 @@ static int kfile_chmod(struct file *file, umode_t mode)
 	return err;
 }
 
-/*
- * Copy the already-open, already-verified image @in to @dst.  Copying from the
- * verified file keeps the image the signature covered: reopening @src would
- * leave a window in which the path could be replaced with an unverified one.
- */
-int nksu_kfile_copy(struct file *in, const char *src, const char *dst)
-{
-	loff_t ipos = 0, opos = 0;
-	loff_t src_size, dst_size;
-	ssize_t off;
-	int err = 0;
+/* Upper bound for an image read fully into memory for verify-then-install. */
+#define NKSU_KFILE_IMAGE_MAX (16 * 1024 * 1024)
 
-	char *buf __free(nksu_kfree) = kmalloc(PAGE_SIZE, GFP_KERNEL);
-	if (!buf)
+/*
+ * Read the whole already-open image into a single kernel buffer.  Verification
+ * and installation then both use these exact bytes, closing the window where
+ * the source inode could change between verifying and copying.
+ */
+int nksu_kfile_read_all(struct file *in, void **buf, size_t *len)
+{
+	loff_t size = i_size_read(file_inode(in));
+	loff_t pos = 0;
+	size_t done = 0;
+	void *data;
+
+	if (size <= 0 || size > NKSU_KFILE_IMAGE_MAX)
+		return -EFBIG;
+
+	data = kvmalloc((size_t)size, GFP_KERNEL);
+	if (!data)
 		return -ENOMEM;
 
+	while (done < (size_t)size) {
+		ssize_t r = nksu_kread(in, (char *)data + done, (size_t)size - done, &pos);
+
+		if (r < 0) {
+			kvfree(data);
+			return (int)r;
+		}
+		if (r == 0) {
+			kvfree(data);
+			return -EIO;
+		}
+		done += (size_t)r;
+	}
+
+	*buf = data;
+	*len = (size_t)size;
+	return 0;
+}
+
+/* Write a verified in-memory image to @dst; a failed write leaves no file. */
+int nksu_kfile_write_buf(const void *buf, size_t len, const char *dst)
+{
 	struct file *out __free(nksu_filp) = filp_open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0755);
+	loff_t pos = 0;
+	size_t off = 0;
+	int err = 0;
+
 	if (IS_ERR(out))
 		return PTR_ERR(out);
 
-	for (;;) {
-		ssize_t r = nksu_kread(in, buf, PAGE_SIZE, &ipos);
+	while (off < len) {
+		ssize_t w = nksu_kwrite(out, (const char *)buf + off, len - off, &pos);
 
-		if (r < 0) {
-			err = (int)r;
+		if (w <= 0) {
+			err = w ? (int)w : -EIO;
 			break;
 		}
-		if (r == 0)
-			break;
-
-		off = 0;
-		while (off < r) {
-			ssize_t w = nksu_kwrite(out, buf + off, (size_t)(r - off), &opos);
-
-			if (w <= 0) {
-				err = w ? (int)w : -EIO;
-				break;
-			}
-			off += w;
-		}
-		if (err)
-			break;
+		off += (size_t)w;
 	}
 
-	if (!err) {
-		src_size = i_size_read(file_inode(in));
-		dst_size = i_size_read(file_inode(out));
-		if (src_size <= 0 || opos != src_size || dst_size != src_size)
-			err = -EIO;
-	}
-
+	if (!err && pos != (loff_t)len)
+		err = -EIO;
 	if (!err)
 		err = kfile_chmod(out, 0755);
 
-	if (err)
-		pr_err("copy %s -> %s failed: %d\n", src, dst, err);
-	if (err)
+	if (err) {
+		pr_err("write %s failed: %d\n", dst, err);
 		nksu_kfile_remove(out);
-
+	}
 	return err;
 }
 

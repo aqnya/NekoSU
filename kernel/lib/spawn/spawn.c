@@ -83,22 +83,25 @@ static void nksu_spawn_free(struct nksu_spawn *work)
 	nksu_spawn_free_strv(work->envp);
 	kfree(work->domain);
 	kfree(work->path);
-	module_put(THIS_MODULE);
 	kfree(work);
 }
 
 /*
  * Single-owner hand-over: whoever gets a non-NULL completion back owns the
- * wait, and whoever gets NULL frees the work item.
+ * wait, and whoever gets NULL frees the work item.  Returns true when this
+ * call freed the work, meaning the caller now owns the module reference and
+ * must drop it as its last action (see the child/supervisor tail paths).
  */
-static void nksu_spawn_complete(struct nksu_spawn *work)
+static bool nksu_spawn_complete(struct nksu_spawn *work)
 {
 	struct completion *done = xchg(&work->done, NULL);
 
-	if (done)
+	if (done) {
 		complete(done);
-	else
-		nksu_spawn_free(work);
+		return false;
+	}
+	nksu_spawn_free(work);
+	return true;
 }
 
 /* Deep-copy a NULL-terminated vector; NULL input yields a zeroed one. */
@@ -177,10 +180,19 @@ out:
 
 	/*
 	 * WAIT_PROC: the supervisor reaps us and completes the waiter, so it
-	 * keeps ownership.  Otherwise the hand-over happens right here.
+	 * keeps ownership.  Otherwise the hand-over happens right here; if we
+	 * end up freeing the work we also own the module reference and drop it
+	 * as the very last action (do_exit on failure avoids returning through
+	 * module text after the put).
 	 */
-	if (!wait_proc)
-		nksu_spawn_complete(work);
+	if (!wait_proc && nksu_spawn_complete(work)) {
+		if (!ret) {
+			module_put(THIS_MODULE);
+			return 0;
+		}
+		module_put(THIS_MODULE);
+		do_exit(0);
+	}
 
 	/*
 	 * On success kernel_execve() has already rebuilt the mm, the stack and
@@ -221,7 +233,10 @@ static int nksu_spawn_supervisor(void *data)
 			if (!work->ret)
 				work->ret = status;
 		}
-		nksu_spawn_complete(work);
+		if (nksu_spawn_complete(work)) {
+			module_put(THIS_MODULE);
+			do_exit(0);
+		}
 		return 0;
 	}
 
@@ -233,7 +248,10 @@ static int nksu_spawn_supervisor(void *data)
 	pid = nksu_kernel_thread_run(nksu_spawn_child, work, "nksu-spawn", CLONE_PARENT | SIGCHLD);
 	if (pid < 0) {
 		work->ret = pid;
-		nksu_spawn_complete(work);
+		if (nksu_spawn_complete(work)) {
+			module_put(THIS_MODULE);
+			do_exit(0);
+		}
 	}
 	return 0;
 }
@@ -303,6 +321,7 @@ int nksu_spawn(const struct nksu_spawn_args *args)
 	if (IS_ERR(tsk)) {
 		ret = PTR_ERR(tsk);
 		nksu_spawn_free(work);
+		module_put(THIS_MODULE);
 		return ret;
 	}
 
@@ -324,9 +343,11 @@ int nksu_spawn(const struct nksu_spawn_args *args)
 
 	ret = work->ret;
 	nksu_spawn_free(work);
+	module_put(THIS_MODULE);
 	return ret;
 
 oom:
 	nksu_spawn_free(work);
+	module_put(THIS_MODULE);
 	return -ENOMEM;
 }

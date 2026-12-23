@@ -44,6 +44,7 @@
 #include <linux/uio.h>
 #include <linux/stat.h>
 #include <linux/printk.h>
+#include <linux/rwsem.h>
 #include <asm/current.h>
 #include <asm/ptrace.h>
 #include <asm/unistd.h>
@@ -98,6 +99,16 @@ static ssize_t nksu_module_rc_pos;
 static struct file_operations nksu_fops_proxy;
 static ssize_t (*nksu_orig_read)(struct file *, char __user *, size_t, loff_t *);
 static ssize_t (*nksu_orig_read_iter)(struct kiocb *, struct iov_iter *);
+
+/*
+ * The proxy f_op lives in module memory and the appended modules.rc buffer is
+ * freed at teardown.  Serialize proxy reads against teardown, and keep a
+ * reference to the hooked file so its f_op can be restored before the module
+ * goes away (otherwise a still-open init.rc would read into freed module text).
+ */
+static DECLARE_RWSEM(nksu_rc_rwsem);
+static struct file *nksu_rc_file;
+static const struct file_operations *nksu_rc_orig_fops;
 
 /* saved originals for the two syscall-table hooks */
 static syscall_fn_t nksu_orig_read_sys;
@@ -196,7 +207,8 @@ static void nksu_module_rc_free(void)
 }
 
 /* append the rc once the original read has reached EOF (KernelSU read_proxy) */
-static ssize_t nksu_rc_read_proxy(struct file *file, char __user *buf, size_t count, loff_t *pos)
+static ssize_t nksu_rc_read_proxy_locked(struct file *file, char __user *buf, size_t count,
+					 loff_t *pos)
 {
 	ssize_t ret = 0;
 	size_t append_count;
@@ -238,7 +250,7 @@ append_module_rc:
 	return ret;
 }
 
-static ssize_t nksu_rc_read_iter_proxy(struct kiocb *iocb, struct iov_iter *to)
+static ssize_t nksu_rc_read_iter_proxy_locked(struct kiocb *iocb, struct iov_iter *to)
 {
 	ssize_t ret = 0;
 	size_t append_count;
@@ -279,16 +291,23 @@ append_module_rc:
 }
 
 /* install the read proxy on the first init.rc read (KernelSU ksu_install_rc_hook) */
+static ssize_t nksu_rc_read_proxy(struct file *file, char __user *buf, size_t count, loff_t *pos);
+static ssize_t nksu_rc_read_iter_proxy(struct kiocb *iocb, struct iov_iter *to);
+
 static void nksu_rc_install(struct file *file)
 {
 	if (!nksu_rc_is_init_rc(file))
 		return;
 
-	if (nksu_rc_hooked)
+	down_write(&nksu_rc_rwsem);
+	if (nksu_rc_hooked) {
+		up_write(&nksu_rc_rwsem);
 		return;
+	}
 	nksu_rc_hooked = true;
 	nksu_module_rc_load_once();
 
+	nksu_rc_orig_fops = file->f_op;
 	memcpy(&nksu_fops_proxy, file->f_op, sizeof(struct file_operations));
 
 	nksu_orig_read = file->f_op->read;
@@ -299,9 +318,32 @@ static void nksu_rc_install(struct file *file)
 	if (nksu_orig_read_iter)
 		nksu_fops_proxy.read_iter = nksu_rc_read_iter_proxy;
 
+	get_file(file);
+	nksu_rc_file = file;
 	file->f_op = &nksu_fops_proxy;
+	up_write(&nksu_rc_rwsem);
 
 	pr_info("init.rc hooked, appending %zu + %zu bytes\n", nksu_rc_len, nksu_module_rc_len);
+}
+
+static ssize_t nksu_rc_read_proxy(struct file *file, char __user *buf, size_t count, loff_t *pos)
+{
+	ssize_t ret;
+
+	down_read(&nksu_rc_rwsem);
+	ret = nksu_rc_read_proxy_locked(file, buf, count, pos);
+	up_read(&nksu_rc_rwsem);
+	return ret;
+}
+
+static ssize_t nksu_rc_read_iter_proxy(struct kiocb *iocb, struct iov_iter *to)
+{
+	ssize_t ret;
+
+	down_read(&nksu_rc_rwsem);
+	ret = nksu_rc_read_iter_proxy_locked(iocb, to);
+	up_read(&nksu_rc_rwsem);
+	return ret;
 }
 
 /* __NR_read: detect init reading init.rc before the real read runs */
@@ -309,11 +351,16 @@ static long nksu_sys_read(const struct pt_regs *regs)
 {
 	unsigned int fd = (unsigned int)regs->regs[0];
 	struct file *file __free(nksu_fput) = fget(fd);
+	bool pinned = try_module_get(THIS_MODULE);
+	long ret;
 
 	if (file)
 		nksu_rc_install(file);
 
-	return nksu_orig_read_sys(regs);
+	ret = nksu_orig_read_sys(regs);
+	if (pinned)
+		module_put(THIS_MODULE);
+	return ret;
 }
 
 /* __NR_fstat: report the appended size (KernelSU ksu_sys_fstat) */
@@ -323,12 +370,18 @@ static long nksu_sys_fstat(const struct pt_regs *regs)
 	void __user *statbuf = (void __user *)regs->regs[1];
 	bool is_rc = false;
 	struct file *file __free(nksu_fput) = fget(fd);
+	bool pinned = try_module_get(THIS_MODULE);
+	long rc_len = 0;
 	long ret;
 
 	if (file) {
 		is_rc = nksu_rc_is_init_rc(file);
-		if (is_rc)
+		if (is_rc) {
+			down_write(&nksu_rc_rwsem);
 			nksu_module_rc_load_once();
+			rc_len = (long)(nksu_rc_len + nksu_module_rc_len);
+			up_write(&nksu_rc_rwsem);
+		}
 	}
 
 	ret = nksu_orig_fstat_sys(regs);
@@ -338,12 +391,14 @@ static long nksu_sys_fstat(const struct pt_regs *regs)
 		long size, new_size;
 
 		if (!copy_from_user(&size, st_size_ptr, sizeof(long))) {
-			new_size = size + (long)(nksu_rc_len + nksu_module_rc_len);
+			new_size = size + rc_len;
 			if (copy_to_user(st_size_ptr, &new_size, sizeof(long)))
 				pr_warn("cannot patch init.rc size\n");
 		}
 	}
 
+	if (pinned)
+		module_put(THIS_MODULE);
 	return ret;
 }
 
@@ -359,23 +414,34 @@ static long (*nksu_orig_fstat_native)(unsigned int fd, struct stat __user *statb
 static long nksu_sys_read_native(unsigned int fd, char __user *buf, size_t count)
 {
 	struct file *file __free(nksu_fput) = fget(fd);
+	bool pinned = try_module_get(THIS_MODULE);
+	long ret;
 
 	if (file)
 		nksu_rc_install(file);
 
-	return nksu_orig_read_native(fd, buf, count);
+	ret = nksu_orig_read_native(fd, buf, count);
+	if (pinned)
+		module_put(THIS_MODULE);
+	return ret;
 }
 
 static long nksu_sys_fstat_native(unsigned int fd, struct stat __user *statbuf)
 {
 	bool is_rc = false;
 	struct file *file __free(nksu_fput) = fget(fd);
+	bool pinned = try_module_get(THIS_MODULE);
+	long rc_len = 0;
 	long ret;
 
 	if (file) {
 		is_rc = nksu_rc_is_init_rc(file);
-		if (is_rc)
+		if (is_rc) {
+			down_write(&nksu_rc_rwsem);
 			nksu_module_rc_load_once();
+			rc_len = (long)(nksu_rc_len + nksu_module_rc_len);
+			up_write(&nksu_rc_rwsem);
+		}
 	}
 
 	ret = nksu_orig_fstat_native(fd, statbuf);
@@ -384,12 +450,14 @@ static long nksu_sys_fstat_native(unsigned int fd, struct stat __user *statbuf)
 		long size, new_size;
 
 		if (!get_user(size, &statbuf->st_size)) {
-			new_size = size + (long)(nksu_rc_len + nksu_module_rc_len);
+			new_size = size + rc_len;
 			if (put_user(new_size, &statbuf->st_size))
 				pr_warn("cannot patch init.rc size\n");
 		}
 	}
 
+	if (pinned)
+		module_put(THIS_MODULE);
 	return ret;
 }
 #endif
@@ -445,5 +513,16 @@ void nksu_init_rc_exit(void)
 	nksu_rc_sys_hooked = false;
 	syscall_slot_unhook(__NR_read);
 	syscall_slot_unhook(__NR_fstat);
+
+	down_write(&nksu_rc_rwsem);
+	if (nksu_rc_file) {
+		if (nksu_rc_file->f_op == &nksu_fops_proxy)
+			nksu_rc_file->f_op = nksu_rc_orig_fops;
+		fput(nksu_rc_file);
+		nksu_rc_file = NULL;
+	}
 	nksu_module_rc_free();
+	nksu_rc_hooked = false;
+	nksu_rc_pos = 0;
+	up_write(&nksu_rc_rwsem);
 }

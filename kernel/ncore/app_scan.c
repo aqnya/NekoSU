@@ -183,68 +183,90 @@ static int nksu_app_su_path(struct nksu_app_scan *scan, size_t dir_len)
 /*
  * Install the signed libncore.so/libsu.so pair in this directory.
  *
+ * Each image is read fully into memory, verified, and installed from that same
+ * buffer, so a concurrent change to the source inode cannot slip unverified
+ * bytes into /data/adb.  Both images are verified before anything is written.
+ *
  * Returns 1 when both images were installed, 0 when this candidate is not a
  * complete signed pair (skip it and keep looking) and a negative errno when a
- * copy failed after verification.
+ * read/write failed after verification.
  */
 static int nksu_app_try_install(struct nksu_app_scan *scan, size_t dir_len, const char *dst,
 				const char *su_dst)
 {
 	struct file *file __free(nksu_filp) = filp_open(scan->path, O_RDONLY, 0);
 	struct file *su_file __free(nksu_filp) = NULL;
+	void *ncore_buf = NULL;
+	void *su_buf = NULL;
+	size_t ncore_len = 0;
+	size_t su_len = 0;
 	int ret;
 
 	if (IS_ERR(file))
 		return 0;
 
-	ret = nksu_ncore_verify_file(file, scan->path);
+	ret = nksu_kfile_read_all(file, &ncore_buf, &ncore_len);
 	if (ret)
-		return 0;
+		return ret;
+	ret = nksu_ncore_verify_buf(ncore_buf, ncore_len, scan->path);
+	if (ret) {
+		ret = 0;
+		goto out;
+	}
 
 	ret = nksu_app_su_path(scan, dir_len);
 	if (ret)
-		return ret;
+		goto out;
 
 	su_file = filp_open(scan->su_path, O_RDONLY, 0);
 	if (IS_ERR(su_file)) {
 		pr_warn("%s: cannot open %s: %ld\n", scan->path, scan->su_path,
 			PTR_ERR(su_file));
-		return 0;
+		ret = 0;
+		goto out;
 	}
 
-	ret = nksu_ncore_verify_file(su_file, scan->su_path);
+	ret = nksu_kfile_read_all(su_file, &su_buf, &su_len);
+	if (ret)
+		goto out;
+	ret = nksu_ncore_verify_buf(su_buf, su_len, scan->su_path);
 	if (ret) {
 		pr_warn("%s: skipping because %s is not signed by the ncore key\n",
 			scan->path, scan->su_path);
-		return 0;
+		ret = 0;
+		goto out;
 	}
 
 	/*
 	 * Only verified images are worth the directories ncore expects next to
-	 * itself.  Create them before the copies so a failure cannot leave the
+	 * itself.  Create them before the writes so a failure cannot leave the
 	 * binaries without their tree.
 	 */
 	ret = nksu_kpath_mkdir_p("/data/adb/nksu");
 	if (ret && ret != -EEXIST) {
 		pr_err("mkdir /data/adb/nksu failed: %d\n", ret);
-		return ret;
+		goto out;
 	}
 	ret = nksu_kpath_mkdir_p(NKSU_DAEMON_BIN_DIR);
 	if (ret && ret != -EEXIST) {
 		pr_err("mkdir %s failed: %d\n", NKSU_DAEMON_BIN_DIR, ret);
-		return ret;
+		goto out;
 	}
 
 	/* su first: if ncore fails afterwards no half-installed daemon remains. */
-	ret = nksu_kfile_copy(su_file, scan->su_path, su_dst);
+	ret = nksu_kfile_write_buf(su_buf, su_len, su_dst);
 	if (ret)
-		return ret;
-	ret = nksu_kfile_copy(file, scan->path, dst);
+		goto out;
+	ret = nksu_kfile_write_buf(ncore_buf, ncore_len, dst);
 	if (ret)
-		return ret;
+		goto out;
 
 	strscpy(scan->found, scan->path, sizeof(scan->found));
-	return 1;
+	ret = 1;
+out:
+	kvfree(ncore_buf);
+	kvfree(su_buf);
+	return ret;
 }
 
 static int nksu_app_scan_dir(struct nksu_app_scan *scan, size_t len, int depth, const char *dst,

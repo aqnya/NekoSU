@@ -11,7 +11,8 @@
  * symbol-compat wrappers.
  */
 bool nksu_kfile_exists(const char *path);
-int nksu_kfile_copy(struct file *in, const char *src, const char *dst);
+int nksu_kfile_read_all(struct file *in, void **buf, size_t *len);
+int nksu_kfile_write_buf(const void *buf, size_t len, const char *dst);
 int nksu_kfile_remove(struct file *file);
 
 /* mkdir -p for kernel-internal paths. */

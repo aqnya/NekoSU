@@ -19,7 +19,6 @@
 #include <linux/limits.h>
 #include <linux/list.h>
 #include <linux/mount.h>
-#include <linux/mnt_namespace.h>
 #include <linux/mutex.h>
 #include <linux/namei.h>
 #include <linux/nsproxy.h>
@@ -245,6 +244,7 @@ nksu_umount_take_snapshot(size_t *count, struct nksu_umount_snapshot *inline_buf
 static bool nksu_mnt_ns_done(void)
 {
 	struct mnt_namespace *ns;
+	bool done;
 
 	if (!READ_ONCE(nksu_mnt_ns_hooks_ready) || !current->nsproxy)
 		return false;
@@ -253,8 +253,12 @@ static bool nksu_mnt_ns_done(void)
 	if (!ns)
 		return false;
 
-	return READ_ONCE(nksu_done_mnt_ns) == ns &&
+	/* Read the pointer/generation pair atomically against the writer. */
+	mutex_lock(&nksu_umount_state_lock);
+	done = READ_ONCE(nksu_done_mnt_ns) == ns &&
 	       READ_ONCE(nksu_done_mnt_gen) == atomic64_read(&nksu_umount_gen);
+	mutex_unlock(&nksu_umount_state_lock);
+	return done;
 }
 
 static void nksu_umount_run(void)
@@ -351,8 +355,11 @@ out:
 		kfree(snapshot);
 
 	if (ns && !failed) {
+		/* Publish the pointer/generation pair atomically. */
+		mutex_lock(&nksu_umount_state_lock);
 		WRITE_ONCE(nksu_done_mnt_ns, ns);
 		WRITE_ONCE(nksu_done_mnt_gen, gen);
+		mutex_unlock(&nksu_umount_state_lock);
 	}
 }
 
@@ -803,24 +810,17 @@ static bool nksu_umount_uid(uid_t uid)
 
 /*
  * Only register mount targets from callers that can actually mount: ncore
- * (and its descendants), or tasks holding CAP_SYS_ADMIN in their mount
- * namespace — the same check mount(2) itself makes.  An unprivileged app's
- * mount fails, and must not be able to grow the target list.
+ * (and its descendants), or tasks holding CAP_SYS_ADMIN.  Android mount
+ * namespaces are owned by the initial user namespace, so capable() matches
+ * the check mount(2) itself makes.  An unprivileged app's mount fails, and
+ * must not be able to grow the target list.  (struct mnt_namespace is opaque
+ * to modules on older kernels, so we cannot read mnt_ns->user_ns directly.)
  */
 static bool nksu_umount_caller_can_mount(void)
 {
-	struct nsproxy *nsproxy;
-	struct mnt_namespace *mnt_ns;
-
 	if (nksu_task_is_ncore(current))
 		return true;
-	nsproxy = READ_ONCE(current->nsproxy);
-	if (!nsproxy)
-		return false;
-	mnt_ns = READ_ONCE(nsproxy->mnt_ns);
-	if (!mnt_ns)
-		return false;
-	return ns_capable(mnt_ns->user_ns, CAP_SYS_ADMIN);
+	return capable(CAP_SYS_ADMIN);
 }
 
 static uid_t nksu_setresuid_target(const struct pt_regs *regs)

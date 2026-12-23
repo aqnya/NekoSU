@@ -16,6 +16,7 @@
  * nksu_ncore_verify_caller() verifies the executable of the calling task.
  */
 int nksu_ncore_verify_file(struct file *file, const char *what);
+int nksu_ncore_verify_buf(const void *data, size_t len, const char *what);
 int nksu_ncore_verify_path(const char *path);
 int nksu_ncore_verify_caller(void);
 
