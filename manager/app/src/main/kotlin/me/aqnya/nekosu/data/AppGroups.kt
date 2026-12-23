@@ -106,13 +106,18 @@ fun buildSuperUserApps(
         }
     }
     val grouped = groupApps(base, rank)
-    val sorted =
-        when (sort) {
-            AppSort.Name -> grouped.sortedWith { a, b -> collator.compare(a.title, b.title) }
-            AppSort.PackageName -> grouped.sortedBy { it.primary.packageName }
-            AppSort.InstallTime -> grouped.sortedByDescending { it.primary.installTime }
-        }
-    val oriented = if (reversed) sorted.reversed() else sorted
+    fun order(groups: List<AppGroup>): List<AppGroup> {
+        val sorted =
+            when (sort) {
+                AppSort.Name -> groups.sortedWith { a, b -> collator.compare(a.title, b.title) }
+                AppSort.PackageName -> groups.sortedBy { it.primary.packageName }
+                AppSort.InstallTime -> groups.sortedByDescending { it.primary.installTime }
+            }
+        return if (reversed) sorted.reversed() else sorted
+    }
+    val authorized = grouped.filter { profiles[it.uid]?.allowSu == true }
+    val rest = grouped.filter { profiles[it.uid]?.allowSu != true }
+    val oriented = order(authorized) + order(rest)
     return if (searching) {
         oriented.map { group ->
             group.copy(
