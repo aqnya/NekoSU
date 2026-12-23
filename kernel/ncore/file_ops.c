@@ -63,10 +63,10 @@ static int kdir_mkdir(const char *path, umode_t mode)
 	if (err)
 		return err;
 
-	ret = mnt_want_write(p.mnt);
-	if (ret) {
+	err = mnt_want_write(p.mnt);
+	if (err) {
 		path_put(&p);
-		return ret;
+		return err;
 	}
 
 	dir = d_inode(p.dentry);
