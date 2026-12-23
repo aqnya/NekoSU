@@ -3,7 +3,6 @@ use std::{
     fs::OpenOptions,
     io,
     os::fd::AsRawFd,
-    path::Path,
     process::Command,
     time::{Duration, Instant},
 };
@@ -14,18 +13,10 @@ use log::{info, warn};
 use crate::{boot::init_event, defs, module::ScriptWait, system::utils};
 
 fn set_prop(name: &str, value: &str) -> Result<()> {
-    let resetprop = Path::new(defs::RESETPROP_PATH);
-    let status = if resetprop.is_file() {
-        Command::new(defs::RESETPROP_PATH)
-            .args(["-n", name, value])
-            .status()
-            .with_context(|| format!("failed to run {}", defs::RESETPROP_PATH))?
-    } else {
-        Command::new("setprop")
-            .args([name, value])
-            .status()
-            .context("failed to run setprop")?
-    };
+    let status = Command::new(defs::RESETPROP_PATH)
+        .args(["-n", name, value])
+        .status()
+        .with_context(|| format!("failed to run {}", defs::RESETPROP_PATH))?;
     if !status.success() {
         bail!("setting property {name}={value} exited with {status}");
     }
@@ -42,23 +33,10 @@ fn reset_boot_completed() -> Result<()> {
 }
 
 fn wait_for_boot_completed() -> Result<()> {
-    let resetprop = Path::new(defs::RESETPROP_PATH);
-    if resetprop.is_file() {
-        let timeout = defs::SOFT_REBOOT_BOOT_TIMEOUT.as_secs().to_string();
-        info!("waiting for boot complete");
-        let status = Command::new(defs::RESETPROP_PATH)
-            .args(["-w", "--timeout", &timeout, "sys.boot_completed", "0"])
-            .status()
-            .with_context(|| format!("failed to run {}", defs::RESETPROP_PATH))?;
-        if !status.success() {
-            bail!("resetprop wait for sys.boot_completed failed: {status}");
-        }
-        return Ok(());
-    }
-
     let deadline = Instant::now() + defs::SOFT_REBOOT_BOOT_TIMEOUT;
     loop {
         if utils::getprop("sys.boot_completed").as_deref() != Some("0") {
+            info!("boot completed");
             return Ok(());
         }
         if Instant::now() >= deadline {
