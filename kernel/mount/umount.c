@@ -982,9 +982,14 @@ static int nksu_umount_start(void)
 		WRITE_ONCE(nksu_mount_layout_ready, true);
 	mutex_unlock(&nksu_mount_layout_lock);
 	if (ret) {
-		pr_warn("mount-id probes not ready: %d\n", ret);
-		nksu_umount_stop();
-		return ret;
+		/*
+		 * Mount-id isolation needs BTF/probe symbols and is best-effort:
+		 * kernels without BTF still get target observation and per-app
+		 * unmount from the sys_enter probe, so keep that active and only
+		 * drop the partial mount probes.
+		 */
+		pr_warn("mount-id probes not ready: %d (isolation disabled)\n", ret);
+		nksu_mount_probes_exit();
 	}
 
 	pr_info("sys_enter probe active\n");
