@@ -212,8 +212,7 @@ jobs:
           echo "CARGO_HOME=$HOME/.cargo"
         } >> "$GITHUB_ENV"
 
-    # bootparse (neko/jni) and uapi (ncore/store) generate bindings with
-    # bindgen at build time.
+    # bootparse (neko/boot) generates bindings with bindgen at build time.
     - name: Install libclang for bindgen
       run: |
         set -euo pipefail

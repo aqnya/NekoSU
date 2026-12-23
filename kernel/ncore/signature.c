@@ -3,7 +3,7 @@
  * ncore/su image signature verification.
  *
  * libncore.so and libsu.so are stripped and then signed by Bazel targets
- * (//neko:libncore and //manager/app/src/main/cpp:libsu.so):
+ * (//neko/ncore:libncore.so and //manager/app/src/main/cpp:libsu.so):
  *
  *   openssl dgst -sha256 -sign tools/signing/signing_key.pem -out libncore.sig libncore.so
  *   libncore.so || libncore.sig          (512-byte RSA-4096 signature)

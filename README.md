@@ -4,7 +4,7 @@
   <h1>NekoSU</h1>
 
   <p><strong>Kernel-level root for Android.</strong><br>
-  A Compose manager, a Rust userspace runtime, and a GKI kernel module.</p>
+  A Compose manager, a C++ userspace runtime with a Rust boot patcher, and a GKI kernel module.</p>
 
   <p>
     <a href="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml"><img src="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml/badge.svg" alt="Build"></a>
@@ -21,8 +21,8 @@
 
 NekoSU is a kernel-assisted root implementation for modern Android. It keeps
 privileged work in a small GKI kernel module and moves policy, module
-management, boot patching and the manager-facing API into a Rust userspace
-runtime.
+management, boot patching and the manager-facing API into C++ and Rust
+userspace components.
 
 See [docs/RepositoryLayout.md](docs/RepositoryLayout.md) for the top-level
 directory layout.

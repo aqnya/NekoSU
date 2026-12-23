@@ -7,7 +7,7 @@ code by component and keep shared build support out of the component trees.
 .
 ├── kernel/      GKI kernel module (Kbuild + C sources)
 ├── uapi/        Headers shared by the kernel, neko and the manager JNI bridge
-├── neko/        Rust userspace workspace (ncore, boot, kzcall, uapi crate)
+├── neko/        Userspace runtime (C++ ncore, Rust boot patcher, assets)
 ├── manager/     Android manager (Compose UI + JNI libs under app/)
 ├── tools/       Shared build tooling, signing material and external patches
 │   ├── patches/ Bazel external repository patches
@@ -23,11 +23,11 @@ code by component and keep shared build support out of the component trees.
   `.clang-format` lives next to the C sources it formats.
 - `uapi/` is the single source of truth for the kernel/userspace ABI
   (`ioctl.h`, `selinux.h`, `version.h`). `kernel/`, `neko/` and `manager/`
-  consume it through `//:uapi_headers` or the workspace-relative paths in
-  `neko/uapi/build.rs`.
-- `neko/` is a Cargo workspace whose crates produce `libncore.so` and
-  `libboot.so` via `//neko:libncore` and `//neko:libboot`. `neko/uapi` is the
-  Rust bindgen wrapper around the top-level `uapi/` headers.
+  consume it through `//:uapi_headers` or workspace-relative paths.
+- `neko/ncore/` is the C++ userspace runtime (`//neko/ncore:libncore.so`),
+  with embedded assets under `assets/` and `bin/`.
+- `neko/boot/` is the Rust `init_boot` patcher crate in the Cargo workspace;
+  Bazel builds it as `libboot.so` via `//neko:libboot`.
 - `manager/` contains the Android manager application. Its previews and
   modules are described in `docs/ManagerArchitecture.md`;
   `manager/.editorconfig` scopes the Kotlin formatting rules to the manager

@@ -1,13 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 [workspace]
 members = [
-    "ncore",
     "boot",
-    "kzcall",
 ]
 
 default-members = [
-    "ncore",
     "boot",
 ]
 resolver = "3"
@@ -19,7 +16,6 @@ license = "GPL-3.0-or-later"
 [workspace.dependencies]
 anyhow = "1"
 log = "0.4"
-clap = { version = "4", features = ["derive"] }
 
 [profile.release]
 strip = true

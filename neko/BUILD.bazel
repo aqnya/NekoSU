@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("//tools/signing:sign.bzl", "nksu_signed_binary")
 load(":rust_build.bzl", "neko_rust_bundle")
 
 cc_library(
@@ -27,24 +26,14 @@ neko_rust_bundle(
             "**/*.h",
             "**/*.json",
             "**/*.txt",
-            "ncore/assets/**",
-            "ncore/bin/**",
             "boot/include/**",
         ],
         exclude = [
             "target/**",
+            "ncore/**",
         ],
         allow_empty = True,
     ) + ["//:uapi_kernel_headers"],
-    visibility = ["//visibility:public"],
-)
-
-nksu_signed_binary(
-    name = "libncore",
-    src = ":rust_bundle",
-    src_subpath = "libncore.so",
-    output_name = "libncore.so",
-    signing_key = "//tools/signing:signing_key",
     visibility = ["//visibility:public"],
 )
 

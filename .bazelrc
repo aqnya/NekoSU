@@ -14,7 +14,7 @@ common --java_runtime_version=remotejdk_21
 common --tool_java_runtime_version=remotejdk_21
 
 # The manager ships a single arm64-v8a ABI, matching the kernel module and
-# Rust userspace artifacts.
+# userspace artifacts.
 build --android_platforms=//:arm64-v8a
 
 # Android tools and protobuf require C++17 on the host as well as the target.

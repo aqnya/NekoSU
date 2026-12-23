@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Bazel wrapper that builds the neko Rust userspace artifacts."""
+"""Bazel wrapper that builds the neko Rust boot patcher."""
 
 def _neko_rust_bundle_impl(ctx):
     bundle = ctx.actions.declare_directory("rust_bundle")
@@ -48,11 +48,10 @@ cargo build --release --locked --target "$target" \
     --target-dir "$target_dir" --manifest-path neko/Cargo.toml
 
 mkdir -p "$out"
-cp "$target_dir/$target/release/ncore" "$out/libncore.so"
 cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 """,
         mnemonic = "RustNeko",
-        progress_message = "Building neko Rust userspace libraries",
+        progress_message = "Building neko Rust boot patcher",
         use_default_shell_env = True,
         execution_requirements = {
             "no-sandbox": "1",
@@ -63,7 +62,7 @@ cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 
 neko_rust_bundle = rule(
     implementation = _neko_rust_bundle_impl,
-    doc = "Builds libncore.so and libboot.so from the neko Cargo workspace.",
+    doc = "Builds libboot.so from the neko Cargo workspace.",
     attrs = {
         "srcs": attr.label_list(
             allow_files = True,

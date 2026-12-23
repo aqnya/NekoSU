@@ -31,7 +31,7 @@ kt_compiler_plugin(
     ],
 )
 
-# Rust userspace artifacts are built by the //neko Bazel targets.  The JNI
+# Userspace runtime artifacts are built by the //neko Bazel targets.  The JNI
 # library is linked against libboot.so; libboot, libncore and the C++ runtime
 # libraries are packaged into the APK.
 cc_import(
@@ -42,7 +42,7 @@ cc_import(
 
 cc_import(
     name = "libncore_prebuilt",
-    shared_library = "//neko:libncore",
+    shared_library = "//neko/ncore:libncore.so",
 )
 
 cc_import(
