@@ -177,7 +177,7 @@ maven.install(
         "org.jetbrains.compose.ui:ui-unit:1.13.0",
         "org.jetbrains.compose.ui:ui-util:1.10.1",
         "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0",
-        "org.jetbrains.kotlinx:atomicfu:0.28.0",
+        "org.jetbrains.kotlinx:atomicfu:0.33.0",
         "org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2",
         "org.jetbrains.kotlinx:kotlinx-collections-immutable-jvm:0.5.2",
         "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0",
