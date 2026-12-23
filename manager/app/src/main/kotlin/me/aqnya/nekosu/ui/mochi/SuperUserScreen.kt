@@ -223,7 +223,7 @@ fun SuperUserScreen(
                     if (rooted.isNotEmpty()) {
                         mochiListSection(key = "rooted", header = rootHeader) {
                             rows(rooted, key = { it.uid }) { group ->
-                                AppRow(group, profiles[group.uid], showRoot = false, onClick = { onOpenApp(group) })
+                                AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
                             }
                         }
                     }
@@ -252,13 +252,12 @@ fun SuperUserScreen(
 private fun AppRow(
     group: AppGroup,
     profile: SuProfile?,
-    showRoot: Boolean = true,
     showCustom: Boolean = true,
     onClick: () -> Unit,
 ) {
     val cs = MochiTheme.colorScheme
     val app = group.primary
-    val root = showRoot && profile?.allowSu == true
+    val root = profile?.allowSu == true
     val customTag = showCustom && profile?.isCustom == true
     val hasTags = root || customTag || group.userId != 0
     val accent = if (profile?.allowSu == true) TileColors.Green else TileColors.Blue

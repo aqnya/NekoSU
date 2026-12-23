@@ -304,7 +304,6 @@ internal fun Md3SuperUserScreen(
                                     profile = profiles[group.uid],
                                     index = index,
                                     count = rooted.size,
-                                    showRoot = false,
                                     onClick = { onOpenApp(group) },
                                 )
                             }
@@ -352,14 +351,13 @@ private fun Md3AppRow(
     profile: SuProfile?,
     index: Int,
     count: Int,
-    showRoot: Boolean = true,
     showCustom: Boolean = true,
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
     val sem = LocalMd3SemanticColors.current
     val app = group.primary
-    val root = showRoot && profile?.allowSu == true
+    val root = profile?.allowSu == true
     val customTag = showCustom && profile?.isCustom == true
     val hasTags = root || customTag || group.userId != 0
     val accent = if (profile?.allowSu == true) sem.success else cs.primary
