@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,7 +18,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -114,17 +112,9 @@ internal fun Md3LogScreen(
             containerColor = cs.background,
         ) { innerPadding ->
             Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    shape = RoundedCornerShape(18.dp),
-                    color = cs.surfaceContainerLow,
-                ) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     SelectionContainer {
                         Text(
                             text = if (text.isBlank()) "…" else text,
@@ -139,7 +129,7 @@ internal fun Md3LogScreen(
                                 Modifier
                                     .fillMaxSize()
                                     .verticalScroll(scroll)
-                                    .padding(14.dp),
+                                    .padding(8.dp),
                         )
                     }
                 }
