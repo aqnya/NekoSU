@@ -30,28 +30,24 @@ kernel. Its sources are grouped by responsibility:
   `jni_util.hpp`, `process.hpp`, `logging.hpp`)
 - `src/` — implementations and the JNI entry points in `neko_jni.cpp`
 
-`ncore` and `boot` are built through the root Bazel workspace by
-the standalone [neko.yml](../.github/workflows/neko.yml) workflow
-(`bazel build //neko:libncore //neko:libboot`). Its `neko-arm64`
-artifact contains `libncore.so` (signed) and `libboot.so`;
-`build.yml` stages them into `manager/app/src/main/jniLibs/arm64-v8a`.
-The standalone C++ su executable (`libsu.so`) is built under
-`manager/app/src/main/cpp/su` and signed by its Bazel target. The kernel's
-boot-time ncore bootstrap installs the verified `libncore.so` as
-`/data/adb/ncore` and `libsu.so` as `/data/adb/su`, then runs `ncore install`
-to finish the runtime setup. The manager's bootstrap installer runs the same
-`install` command. The kernel redirects `/system/bin/su` there directly. The manager's
-`libneko.so`, the init wrapper (`libinit.so`), `libsu.so` and `libresetprop.so`
-are built by the app's Bazel C++ targets; `libneko.so` links the staged
-`libboot.so`. `libresetprop.so` is installed as `/data/adb/nksu/bin/resetprop`
-by `ncore install`.
-Rust userspace libraries are produced by the Bazel targets
-`//neko:libncore` and `//neko:libboot`.
+`ncore` and `boot` are built in the root Bazel workspace through the targets
+`//neko:libncore` and `//neko:libboot`; the manager targets depend on them
+directly, so the manager build produces `libncore.so` (signed) and
+`libboot.so` together with the APK. The standalone C++ su executable
+(`libsu.so`) is built under `manager/app/src/main/cpp/su` and signed by its
+Bazel target. The kernel's boot-time ncore bootstrap installs the verified
+`libncore.so` as `/data/adb/ncore` and `libsu.so` as `/data/adb/su`, then runs
+`ncore install` to finish the runtime setup. The manager's bootstrap installer
+runs the same `install` command. The kernel redirects `/system/bin/su` there
+directly. The manager's `libneko.so`, the init wrapper (`libinit.so`),
+`libsu.so` and `libresetprop.so` are built by the app's Bazel C++ targets;
+`libneko.so` links `libboot.so`. `libresetprop.so` is installed as
+`/data/adb/nksu/bin/resetprop` by `ncore install`.
 
-Local manager builds need the Rust `.so` files in
-`manager/app/src/main/jniLibs/arm64-v8a`; build them with
-`ANDROID_NDK_HOME=... bazel build //neko:libncore //neko:libboot`
-or download the artifact from a neko.yml run.
+Local manager builds need the Android NDK (`ANDROID_NDK_HOME`), a Rust
+toolchain with the `aarch64-linux-android` target, and `libclang` for bindgen.
+The Rust targets can also be built standalone with
+`ANDROID_NDK_HOME=... bazel build //neko:libncore //neko:libboot`.
 
 Most Rust dependencies come from crates.io. The patcher's `bootparse`
 dependency is pinned to a Git revision in `Cargo.lock`.

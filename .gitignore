@@ -45,5 +45,3 @@ target/
 # CI-staged kernel modules for the init_boot installer
 manager/app/src/main/assets/ko/
 
-# neko.yml artifacts staged by CI (libncore/libboot)
-manager/app/src/main/jniLibs/

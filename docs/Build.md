@@ -39,17 +39,16 @@ the resulting `versionCode`, `versionName` and application ID. The Kotlin
 namespace (`me.aqnya.nekosu` for `R` and source imports) stays fixed so the
 manager can still be authenticated by signing certificate and shared UID.
 
-The Rust userspace binaries (`libncore.so`, `libboot.so`) are
-built by the [neko.yml](../.github/workflows/neko.yml) workflow through the
-Bazel targets `//neko:libncore` and `//neko:libboot` for
-`aarch64-linux-android` / `arm64-v8a`. CI stages those `.so` artifacts into
-`manager/app/src/main/jniLibs/arm64-v8a` before the manager build runs.
-Bazel builds the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`), the
-standalone `su` executable (`libsu.so`) and the standalone `resetprop`
-executable (`libresetprop.so`) with the Android NDK toolchain via
-`rules_android_ndk`, then packages all native libraries from `jniLibs` and the
-C++ targets. `libneko.so` links against the staged `libboot.so` and records it
-as `DT_NEEDED`, so it must be present.
+The Rust userspace binaries (`libncore.so`, `libboot.so`) are built in the same
+Bazel build graph through the targets `//neko:libncore` and `//neko:libboot`
+for `aarch64-linux-android` / `arm64-v8a`; the manager targets depend on them
+directly, so a manager build produces all native payloads without a separate
+artifact handoff. Bazel builds the JNI bridge (`libneko.so`), the init wrapper
+(`libinit.so`), the standalone `su` executable (`libsu.so`) and the standalone
+`resetprop` executable (`libresetprop.so`) with the Android NDK toolchain via
+`rules_android_ndk`, then packages all native libraries from the `//neko` and
+C++ targets. `libneko.so` links against `libboot.so` and records it as
+`DT_NEEDED`.
 
 The kernel's boot-time ncore bootstrap walks `/data/app` for the signed
 `libncore.so` and `libsu.so` extracted from the manager APK, verifies both
@@ -60,25 +59,19 @@ runs the same ncore `install` command for app updates; the kernel redirects
 `libresetprop.so` payload from the manager package as
 `/data/adb/nksu/bin/resetprop`.
 
-For a local build, build the Rust libraries with Bazel (requires the Android
-NDK `r29`, a Rust toolchain with the `aarch64-linux-android` target and
-`libclang`):
-
-```sh
-ANDROID_NDK_HOME=/path/to/ndk bazel build //neko:libncore //neko:libboot
-```
-
-Place `libncore.so` and `libboot.so` in
-`manager/app/src/main/jniLibs/arm64-v8a`; `libncore.so` must be signed by the
-same key as the kernel's ncore signature. The `//neko:libncore` and
-`//manager/app/src/main/cpp:libsu.so` Bazel targets append the RSA-4096
-signature themselves when `tools/signing/signing_key.pem` and `SIGNING_PASSWORD` are
-available. Then run Bazel from the repository
-root as shown above. The manager build requires:
+The Rust libraries are built as part of the manager build; they can also be
+built standalone with `ANDROID_NDK_HOME=/path/to/ndk bazel build //neko:libncore
+//neko:libboot`. `libncore.so` must be signed by the same key as the kernel's
+ncore signature; the `//neko:libncore` and `//manager/app/src/main/cpp:libsu.so`
+Bazel targets append the RSA-4096 signature themselves when
+`tools/signing/signing_key.pem` and `SIGNING_PASSWORD` are available. The
+manager build requires:
 
 - Bazel 9.4.0 (pinned in `.bazelversion`),
 - Android SDK with platform 37 installed (`ANDROID_HOME`),
-- Android NDK r29 (`ANDROID_NDK_HOME`).
+- Android NDK r29 (`ANDROID_NDK_HOME`),
+- a Rust toolchain (stable) with the `aarch64-linux-android` target and
+  `libclang` for bindgen.
 
 CI also stages the kernel modules into `manager/app/src/main/assets/ko/`; when
 present they are packaged into `assets/ko/` for the init_boot installer.

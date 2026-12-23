@@ -25,7 +25,6 @@ on:
     paths:
       - ".github/workflows/build.yml"
       - ".github/workflows/ko.yml"
-      - ".github/workflows/neko.yml"
       - ".bazelrc"
       - ".bazelversion"
       - "MODULE.bazel"
@@ -40,7 +39,6 @@ on:
     paths:
       - ".github/workflows/build.yml"
       - ".github/workflows/ko.yml"
-      - ".github/workflows/neko.yml"
       - ".bazelrc"
       - ".bazelversion"
       - "MODULE.bazel"
@@ -74,7 +72,7 @@ jobs:
   # kernel sources (where relevant) and the most recent one, and delete the rest.
   prune-caches:
     name: Prune stale build caches
-    needs: [ko, neko, build]
+    needs: [ko, build]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -112,13 +110,10 @@ jobs:
         )
         # Bazel/Cargo keys rotate by workflow run; keep only the latest per OS.
         bazel_key = re.compile(
-            r"^(?P<prefix>bazel-(?:manager|neko)-[^-]+)-[^-]+-[0-9]+-[0-9]+$"
+            r"^(?P<prefix>bazel-manager-[^-]+)-[^-]+-[0-9]+-[0-9]+$"
         )
         cargo_key = re.compile(
             r"^(?P<prefix>cargo-neko-[^-]+)-[0-9]+-[0-9]+$"
-        )
-        neko_key = re.compile(
-            r"^(?P<prefix>neko-[^-]+-[^-]+-[^-]+)-[0-9a-f]{64}$"
         )
         # One-off cleanup for the former monolithic Bazel cache key.
         legacy_bazel_key = re.compile(r"^bazel-[^-]+-[^-]+-[0-9a-f]{64}$")
@@ -136,10 +131,6 @@ jobs:
                 groups.setdefault(("latest", match.group("prefix")), []).append((cache, None))
                 continue
             match = cargo_key.match(key)
-            if match:
-                groups.setdefault(("latest", match.group("prefix")), []).append((cache, None))
-                continue
-            match = neko_key.match(key)
             if match:
                 groups.setdefault(("latest", match.group("prefix")), []).append((cache, None))
                 continue
@@ -165,14 +156,8 @@ jobs:
         print(f"Deleted {len(stale)} cache entries.")
         PY
 
-  # Rust userspace artifacts are built in their own workflow; build.yml stages
-  # the downloaded .so files into the app's jniLibs before Bazel runs.
-  neko:
-    uses: ./.github/workflows/neko.yml
-    secrets: inherit
-
   build:
-    needs: [ko, neko]
+    needs: [ko]
     runs-on: ubuntu-latest
     env:
       BAZEL_VERSION: 9.4.0
@@ -181,6 +166,7 @@ jobs:
       ANDROID_NDK_API_LEVEL: "28"
       ANDROID_NDK_HOME: ${{ github.workspace }}/android-ndk
       KO_OUTPUT_DIR: manager/app/src/main/assets/ko
+      CARGO_TARGET_DIR: ${{ github.workspace }}/neko/target
 
     steps:
     - uses: actions/checkout@v7
@@ -209,28 +195,32 @@ jobs:
         fi
         echo "Using $count kernel modules from $KO_OUTPUT_DIR"
 
-    - name: Download neko binaries
-      uses: actions/download-artifact@v8
-      with:
-        name: neko-arm64
-        path: neko-prebuilt
-
-    - name: Stage neko binaries into jniLibs
-      run: |
-        set -euo pipefail
-        jni="manager/app/src/main/jniLibs/arm64-v8a"
-        mkdir -p "$jni"
-        rm -f "$jni"/*.so
-        cp neko-prebuilt/*.so "$jni"/
-        test -f "$jni/libncore.so"
-        test -f "$jni/libboot.so"
-        ls -lh "$jni"
-
     - name: Set up JDK 25
       uses: actions/setup-java@v6
       with:
         java-version: '25'
         distribution: 'temurin'
+
+    - name: Set up Rust
+      run: |
+        set -euo pipefail
+        rustup toolchain install stable --profile minimal
+        rustup default stable
+        rustup target add aarch64-linux-android
+        {
+          echo "RUSTUP_HOME=$HOME/.rustup"
+          echo "CARGO_HOME=$HOME/.cargo"
+        } >> "$GITHUB_ENV"
+
+    # bootparse (neko/jni) and uapi (ncore/store) generate bindings with
+    # bindgen at build time.
+    - name: Install libclang for bindgen
+      run: |
+        set -euo pipefail
+        if ! ldconfig -p | grep -q 'libclang'; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libclang-dev
+        fi
 
     - name: Install Bazel
       run: |
@@ -296,6 +286,18 @@ jobs:
         restore-keys: |
           bazel-manager-${{ runner.os }}-${{ env.BAZEL_VERSION }}-
 
+    - name: Restore Cargo cache
+      id: cargo-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          neko/target
+        key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          cargo-neko-${{ runner.os }}-
+
     - name: Cache Android NDK
       id: ndk-cache
       uses: actions/cache@v6
@@ -314,26 +316,26 @@ jobs:
         mv android-ndk-"$NDK_VERSION" "$ANDROID_NDK_HOME"
         rm -f ndk.zip
 
-    - name: Decode Release Keystore
+    - name: Decode signing material
       env:
         KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        SIGNING_KEY: ${{secrets.SIGNING_KEY}}
+        SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
       run: |
         set -euo pipefail
-        if [ -z "${KEYSTORE_BASE64:-}" ]; then
+        mkdir -p tools/signing
+        if [ -n "${KEYSTORE_BASE64:-}" ]; then
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > tools/signing/release.keystore
+        else
           echo "release keystore unavailable; this build will be unsigned"
           rm -f tools/signing/release.keystore
-          exit 0
         fi
-        mkdir -p tools/signing
-        printf '%s' "$KEYSTORE_BASE64" | base64 -d > tools/signing/release.keystore
-        if [ -z "${SIGNING_KEY:-}" ]; then
-          echo "signing key unavailable; this build will be unsigned"
+        if [ -n "${SIGNING_KEY:-}" ]; then
+          printf '%s\n' "$SIGNING_KEY" > tools/signing/signing_key.pem
+          chmod 600 tools/signing/signing_key.pem
+        else
+          echo "signing key unavailable; native payloads stay unsigned"
           rm -f tools/signing/signing_key.pem
-          exit 0
         fi
-        printf '%s\n' "$SIGNING_KEY" > tools/signing/signing_key.pem
-        chmod 600 tools/signing/signing_key.pem
 
     - name: Derive manager cert hash
       id: certhash
@@ -455,6 +457,17 @@ jobs:
       with:
         path: ~/.cache/bazel
         key: bazel-manager-${{ runner.os }}-${{ env.BAZEL_VERSION }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Save Cargo cache
+      if: success() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          neko/target
+        key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Sign release APK
       env:

@@ -31,18 +31,18 @@ kt_compiler_plugin(
     ],
 )
 
-# Rust userspace artifacts are staged by CI into jniLibs/arm64-v8a before Bazel
-# runs.  The JNI library is linked against libboot.so; libboot, libncore and
-# the C++ runtime libraries are packaged into the APK.
+# Rust userspace artifacts are built by the //neko Bazel targets.  The JNI
+# library is linked against libboot.so; libboot, libncore and the C++ runtime
+# libraries are packaged into the APK.
 cc_import(
     name = "libboot_prebuilt",
-    shared_library = "src/main/jniLibs/arm64-v8a/libboot.so",
+    shared_library = "//neko:libboot",
     visibility = ["//visibility:public"],
 )
 
 cc_import(
     name = "libncore_prebuilt",
-    shared_library = "src/main/jniLibs/arm64-v8a/libncore.so",
+    shared_library = "//neko:libncore",
 )
 
 cc_import(
