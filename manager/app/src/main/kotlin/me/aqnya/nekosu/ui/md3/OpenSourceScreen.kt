@@ -22,25 +22,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import me.aqnya.nekosu.R
+import me.aqnya.nekosu.ui.common.openSourceLicenses
 
 private const val MD3_OS_TAG = "NekoSU/OpenSource"
-
-private data class Md3LicenseItem(
-    val name: String,
-    val author: String,
-    val license: String,
-    val url: String,
-)
-
-private val MD3_LICENSES =
-    listOf(
-        Md3LicenseItem("Jetpack Compose", "Google", "Apache-2.0", "https://developer.android.com/jetpack/compose"),
-        Md3LicenseItem("Material 3", "Google", "Apache-2.0", "https://m3.material.io/"),
-        Md3LicenseItem("Kotlin", "JetBrains", "Apache-2.0", "https://kotlinlang.org/"),
-        Md3LicenseItem("Mochi Compose", "feice11", "MIT", "https://github.com/feice11/mochi-compose"),
-        Md3LicenseItem("AndroidX WebKit", "Google", "Apache-2.0", "https://developer.android.com/reference/androidx/webkit/package-summary"),
-        Md3LicenseItem("Kotlin Coroutines", "JetBrains", "Apache-2.0", "https://github.com/Kotlin/kotlinx.coroutines"),
-    )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,8 +66,8 @@ internal fun Md3OpenSourceScreen(
             item(key = "licenses") {
                 Md3SectionHeader(stringResource(R.string.about_open_source))
                 Md3GroupColumn {
-                    MD3_LICENSES.forEachIndexed { index, item ->
-                        Md3GroupItem(index = index, count = MD3_LICENSES.size) {
+                    openSourceLicenses.forEachIndexed { index, item ->
+                        Md3GroupItem(index = index, count = openSourceLicenses.size) {
                             Md3PreferenceRow(
                                 title = item.name,
                                 subtitle = "${item.author} · ${item.license}",
