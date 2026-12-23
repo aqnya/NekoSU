@@ -174,7 +174,7 @@ maven.install(
         "org.jetbrains.compose.ui:ui-graphics:1.10.1",
         "org.jetbrains.compose.ui:ui-text:1.10.1",
         "org.jetbrains.compose.ui:ui-uikit:1.10.1",
-        "org.jetbrains.compose.ui:ui-unit:1.10.1",
+        "org.jetbrains.compose.ui:ui-unit:1.13.0",
         "org.jetbrains.compose.ui:ui-util:1.10.1",
         "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable:2.5.0",
         "org.jetbrains.kotlinx:atomicfu:0.28.0",
