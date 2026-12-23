@@ -33,7 +33,6 @@ on:
       - "tools/**"
       - "kernel/**"
       - "uapi/**"
-      - "neko/**"
   pull_request:
     branches: [ "main" ]
     paths:
@@ -47,7 +46,6 @@ on:
       - "tools/**"
       - "kernel/**"
       - "uapi/**"
-      - "neko/**"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -113,7 +111,7 @@ jobs:
             r"^(?P<prefix>bazel-manager-[^-]+)-[^-]+-[0-9]+-[0-9]+$"
         )
         cargo_key = re.compile(
-            r"^(?P<prefix>cargo-neko-[^-]+)-[0-9]+-[0-9]+$"
+            r"^(?P<prefix>cargo-manager-[^-]+)-[0-9]+-[0-9]+$"
         )
         # One-off cleanup for the former monolithic Bazel cache key.
         legacy_bazel_key = re.compile(r"^bazel-[^-]+-[^-]+-[0-9a-f]{64}$")
@@ -166,7 +164,7 @@ jobs:
       ANDROID_NDK_API_LEVEL: "28"
       ANDROID_NDK_HOME: ${{ github.workspace }}/android-ndk
       KO_OUTPUT_DIR: manager/app/src/main/assets/ko
-      CARGO_TARGET_DIR: ${{ github.workspace }}/neko/target
+      CARGO_TARGET_DIR: ${{ github.workspace }}/manager/target
 
     steps:
     - uses: actions/checkout@v7
@@ -212,7 +210,7 @@ jobs:
           echo "CARGO_HOME=$HOME/.cargo"
         } >> "$GITHUB_ENV"
 
-    # bootparse (neko/boot) generates bindings with bindgen at build time.
+    # bootparse (manager/boot) generates bindings with bindgen at build time.
     - name: Install libclang for bindgen
       run: |
         set -euo pipefail
@@ -292,10 +290,10 @@ jobs:
         path: |
           ~/.cargo/registry
           ~/.cargo/git
-          neko/target
-        key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          manager/target
+        key: cargo-manager-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          cargo-neko-${{ runner.os }}-
+          cargo-manager-${{ runner.os }}-
 
     - name: Cache Android NDK
       id: ndk-cache
@@ -465,8 +463,8 @@ jobs:
         path: |
           ~/.cargo/registry
           ~/.cargo/git
-          neko/target
-        key: cargo-neko-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          manager/target
+        key: cargo-manager-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Sign release APK
       env:

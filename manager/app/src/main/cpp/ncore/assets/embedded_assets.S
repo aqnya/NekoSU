@@ -5,7 +5,7 @@
     .global kAssetBusybox
     .type kAssetBusybox, @object
 kAssetBusybox:
-    .incbin "neko/ncore/bin/aarch64/busybox"
+    .incbin "manager/app/src/main/cpp/ncore/bin/aarch64/busybox"
 kAssetBusyboxEnd:
     .size kAssetBusybox, kAssetBusyboxEnd - kAssetBusybox
 
@@ -19,11 +19,11 @@ kAssetBusyboxLen:
     .global kAssetInstaller
     .type kAssetInstaller, @object
 kAssetInstaller:
-    .incbin "neko/ncore/assets/installer.sh"
+    .incbin "manager/app/src/main/cpp/ncore/assets/installer.sh"
     .byte 0
 
     .global kAssetBanner
     .type kAssetBanner, @object
 kAssetBanner:
-    .incbin "neko/ncore/assets/banner"
+    .incbin "manager/app/src/main/cpp/ncore/assets/banner"
     .byte 0

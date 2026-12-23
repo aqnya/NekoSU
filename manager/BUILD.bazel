@@ -4,7 +4,7 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load(":rust_build.bzl", "neko_rust_bundle")
 
 cc_library(
-    name = "neko_headers",
+    name = "boot_headers",
     hdrs = [
         "boot/include/boot.h",
     ],
@@ -20,17 +20,11 @@ neko_rust_bundle(
         [
             "Cargo.toml",
             "Cargo.lock",
-            "**/*.rs",
-            "**/*.toml",
-            "**/*.sh",
-            "**/*.h",
-            "**/*.json",
-            "**/*.txt",
-            "boot/include/**",
+            "boot/**",
         ],
         exclude = [
             "target/**",
-            "ncore/**",
+            "boot/target/**",
         ],
         allow_empty = True,
     ) + ["//:uapi_kernel_headers"],

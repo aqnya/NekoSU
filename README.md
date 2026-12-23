@@ -4,7 +4,7 @@
   <h1>NekoSU</h1>
 
   <p><strong>Kernel-level root for Android.</strong><br>
-  A Compose manager, a C++ userspace runtime with a Rust boot patcher, and a GKI kernel module.</p>
+  A Compose manager with a C++ userspace runtime and Rust boot patcher, and a GKI kernel module.</p>
 
   <p>
     <a href="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml"><img src="https://github.com/nksu-crew/NekoSU/actions/workflows/build.yml/badge.svg" alt="Build"></a>

@@ -37,10 +37,10 @@ cc_binary(
     ],
     deps = [
         "//:uapi_headers",
-        "//neko/ncore/third_party:cli11",
-        "//neko/ncore/third_party:infback9",
-        "//neko/ncore/third_party:lzma_sdk",
-        "//neko/ncore/third_party:miniz",
+        "//manager/app/src/main/cpp/third_party:cli11",
+        "//manager/app/src/main/cpp/third_party:infback9",
+        "//manager/app/src/main/cpp/third_party:lzma_sdk",
+        "//manager/app/src/main/cpp/third_party:miniz",
     ],
 )
 

@@ -16,7 +16,7 @@
  *   on property:sys.boot_completed=1
  *       exec u:r:nksu:s0 root -- /data/adb/ncore boot-completed
  *
- * ncore (neko/ncore, shipped by the manager as
+ * ncore (manager/app/src/main/cpp/ncore, shipped by the manager as
  * /data/adb/ncore) is the KernelSU-compatible module runtime.  The kernel
  * only edits init's view of init.rc.  Because init's `exec` is synchronous, the
  * post-fs-data hooks (metamodule mount included) finish before init continues,

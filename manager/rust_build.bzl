@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Bazel wrapper that builds the neko Rust boot patcher."""
+"""Bazel wrapper that builds the manager Rust boot patcher."""
 
 def _neko_rust_bundle_impl(ctx):
     bundle = ctx.actions.declare_directory("rust_bundle")
@@ -38,20 +38,20 @@ export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--target=${target}${api_l
 export NKSU_GIT_COMMIT_COUNT="$(awk '$1 == "STABLE_NKSU_GIT_COMMIT_COUNT" { print $2 }' "$info")"
 export NKSU_GIT_DESCRIBE="$(awk '$1 == "STABLE_NKSU_GIT_DESCRIBE" { print $2 }' "$info")"
 
-work="$(mktemp -d "${TMPDIR:-/tmp}/neko-cargo.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/manager-cargo.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 target_dir="${CARGO_TARGET_DIR:-$work/target}"
 mkdir -p "$target_dir"
 
 cargo build --release --locked --target "$target" \
-    --target-dir "$target_dir" --manifest-path neko/Cargo.toml
+    --target-dir "$target_dir" --manifest-path manager/Cargo.toml
 
 mkdir -p "$out"
 cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 """,
         mnemonic = "RustNeko",
-        progress_message = "Building neko Rust boot patcher",
+        progress_message = "Building manager Rust boot patcher",
         use_default_shell_env = True,
         execution_requirements = {
             "no-sandbox": "1",
@@ -62,7 +62,7 @@ cp "$target_dir/$target/release/libboot.so" "$out/libboot.so"
 
 neko_rust_bundle = rule(
     implementation = _neko_rust_bundle_impl,
-    doc = "Builds libboot.so from the neko Cargo workspace.",
+    doc = "Builds libboot.so from the manager Cargo workspace.",
     attrs = {
         "srcs": attr.label_list(
             allow_files = True,

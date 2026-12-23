@@ -28,7 +28,7 @@ cc_binary(
     linkshared = True,
     visibility = ["//visibility:public"],
     deps = [
-        "//neko:neko_headers",
+        "//manager:boot_headers",
         "//:uapi_headers",
         "//manager/app:libboot_prebuilt",
         "//manager/app/src/main/cpp/third_party:nativehelper",

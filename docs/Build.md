@@ -40,14 +40,15 @@ namespace (`me.aqnya.nekosu` for `R` and source imports) stays fixed so the
 manager can still be authenticated by signing certificate and shared UID.
 
 The userspace binaries are built in the same Bazel build graph: the C++
-runtime `libncore.so` through `//neko/ncore:libncore.so`, and the Rust boot
-patcher `libboot.so` through `//neko:libboot` for `aarch64-linux-android` /
+runtime `libncore.so` through
+`//manager/app/src/main/cpp/ncore:libncore.so`, and the Rust boot patcher
+`libboot.so` through `//manager:libboot` for `aarch64-linux-android` /
 `arm64-v8a`. The manager targets depend on them directly, so a manager build
 produces all native payloads without a separate artifact handoff. Bazel builds
 the JNI bridge (`libneko.so`), the init wrapper (`libinit.so`), the standalone
 `su` executable (`libsu.so`) and the standalone `resetprop` executable
 (`libresetprop.so`) with the Android NDK toolchain via `rules_android_ndk`,
-then packages all native libraries from the `//neko` and C++ targets.
+then packages all native libraries from the `//manager` targets.
 `libneko.so` links against `libboot.so` and records it as `DT_NEEDED`.
 
 The kernel's boot-time ncore bootstrap walks `/data/app` for the signed
@@ -61,8 +62,9 @@ runs the same ncore `install` command for app updates; the kernel redirects
 
 The binaries are built as part of the manager build; they can also be built
 standalone with `ANDROID_NDK_HOME=/path/to/ndk bazel build
-//neko/ncore:libncore.so //neko:libboot`. `libncore.so` must be signed by the
-same key as the kernel's ncore signature; the `//neko/ncore:libncore.so` and
+//manager/app/src/main/cpp/ncore:libncore.so //manager:libboot`. `libncore.so`
+must be signed by the same key as the kernel's ncore signature; the
+`//manager/app/src/main/cpp/ncore:libncore.so` and
 `//manager/app/src/main/cpp:libsu.so` Bazel targets append the RSA-4096
 signature themselves when `tools/signing/signing_key.pem` and
 `SIGNING_PASSWORD` are available. The manager build requires:
