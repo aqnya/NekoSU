@@ -55,9 +55,15 @@ int main(int argc, char *argv[], char **envp)
 {
 	setup_kmsg();
 	klog("Hello NekoSU (argv1=%s)", argc > 1 ? argv[1] : "");
-	load_module();
+	const bool recovery = IsRecoveryMode();
+	if (recovery) {
+		klog("recovery mode, skip module");
+		unlink("/nksu.ko");
+	} else {
+		load_module();
+	}
 	if (argc > 1 && !strcmp(argv[1], "selinux_setup")) {
-		if (!IsRecoveryMode())
+		if (!recovery)
 			perinit();
 
 		drop_mount();
