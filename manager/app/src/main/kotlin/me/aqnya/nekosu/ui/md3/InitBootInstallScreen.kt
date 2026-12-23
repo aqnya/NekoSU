@@ -80,7 +80,6 @@ internal fun Md3InitBootInstallScreen(
             onExit = { leave() },
             modifier = modifier,
             saveFileNamePrefix = "NekoSU_init_boot",
-            footer = { Md3InstallResult(session) },
         )
         return
     }
@@ -256,38 +255,3 @@ private fun md3LogTitleOf(session: InitBootInstallSession.State): String =
             else -> R.string.installer_title
         },
     )
-
-@Composable
-private fun Md3InstallResult(session: InitBootInstallSession.State) {
-    val cs = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        session.result?.let { result ->
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = cs.primaryContainer,
-            ) {
-                Text(
-                    stringResource(R.string.installer_success, result),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onPrimaryContainer,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
-        }
-        if (session.done && session.success == false) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = cs.errorContainer,
-            ) {
-                Text(
-                    stringResource(R.string.installer_failed),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onErrorContainer,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
-        }
-    }
-}
