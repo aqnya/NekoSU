@@ -49,9 +49,10 @@ internal fun Md3ModuleInstallScreen(
         onExit = { leave() },
         modifier = modifier,
         saveFileNamePrefix = "NekoSU_module_install",
+        showCloseOnFinish = false,
         trailingContent = {
-            if (state.finished && !state.failed) {
-                val reboot = state.needsReboot
+            if (state.finished) {
+                val reboot = !state.failed && state.needsReboot
                 val actionLabel =
                     stringResource(
                         if (reboot) R.string.module_install_reboot else R.string.module_install_close,

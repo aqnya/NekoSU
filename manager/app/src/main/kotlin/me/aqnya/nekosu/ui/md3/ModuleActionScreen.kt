@@ -51,7 +51,15 @@ internal fun Md3ModuleActionScreen(
             if (status.isNotBlank()) {
                 Text(
                     text = status,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 16.dp,
+                                end = if (state.running) 16.dp else 88.dp,
+                                top = 8.dp,
+                                bottom = 8.dp,
+                            ),
                 )
             }
         },
