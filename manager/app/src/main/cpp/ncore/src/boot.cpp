@@ -739,11 +739,9 @@ void on_boot_completed() {
         }
         run_stage("boot-completed", ScriptWait::no_wait());
         antibrick_on_boot_completed();
-        try {
-            kz_report_boot_complete();
-        } catch (const std::exception &e) {
-            LOGW("report boot complete failed: %s", e.what());
-        }
+        const int ret = kz_report_boot_complete();
+        if (ret < 0)
+            LOGW("report boot complete failed: %s", strerror(-ret));
     } catch (const std::exception &e) {
         LOGE("on_boot_completed failed: %s", e.what());
     } catch (...) {

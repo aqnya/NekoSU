@@ -912,18 +912,14 @@ void apply_rules_batch(const std::vector<PolicyStatement> &statements,
     if (policies.empty())
         return;
     auto payload = serialize_atomic_statements(policies);
-    int applied_count = 0;
-    try {
-        applied_count = kz_set_sepolicy(payload);
-    } catch (const std::exception &e) {
-        std::string msg = "apply sepolicy batch failed: " + std::string(e.what());
+    int applied_count = kz_set_sepolicy(payload);
+    if (applied_count < 0) {
+        std::string msg = "apply sepolicy batch failed: " + std::to_string(applied_count);
         LOGW("%s", msg.c_str());
         if (strict)
             throw std::runtime_error(msg);
         return;
     }
-    if (applied_count < 0)
-        throw std::runtime_error("kernel returned negative sepolicy applied count");
     if (static_cast<size_t>(applied_count) < policies.size()) {
         std::string err = "apply sepolicy batch partially succeeded: " +
                           std::to_string(applied_count) + "/" +

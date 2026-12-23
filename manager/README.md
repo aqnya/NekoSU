@@ -4,9 +4,11 @@ NekoSU's Android manager and userspace runtime.
 
 - `app/src/main/cpp/ncore/` — C++ userspace runtime ported from [KernelSU](https://github.com/tiann/KernelSU) (GPL-3.0-or-later).
   It talks to the kernel through the NekoSU UAPI ioctl interface (`uapi/ioctl.h`):
-  - `cpp/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, manager/ABX scanning, assets and system helpers
+  - `include/` — public headers shared across the runtime subsystems
+  - `src/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, manager/ABX scanning, assets and system helpers
   - `assets/` — installer script, banner and `.incbin` asset definitions
   - `bin/aarch64/busybox.zst` — bundled BusyBox, compressed with zstd -22 --ultra
+- `app/src/main/cpp/kzcall/` — kernel control-channel wrapper (`libkzcall`), statically linked into ncore and the JNI bridge (`libneko.so`) so it is not shipped as a separate artifact
 - `app/src/main/cpp/third_party/` — vendored dependencies: CLI11 2.7.2 (BSD-3-Clause), miniz 3.1.2 (MIT), zlib infback9 (zlib license) for Deflate64, the LZMA SDK (public domain) for LZMA/XZ, and zstd (BSD-3-Clause) for busybox decompression
 - `boot/` — the Rust `init_boot` patcher, built as its own cdylib
   (`libboot.so`). It owns the `bootparse` dependency and exports a small C ABI

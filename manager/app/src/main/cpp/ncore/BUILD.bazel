@@ -11,8 +11,8 @@ ncore_version_source(
 cc_binary(
     name = "libncore_unsigned",
     srcs = glob([
-        "cpp/*.cpp",
-        "cpp/*.hpp",
+        "include/*.hpp",
+        "src/*.cpp",
     ]) + [
         "assets/embedded_assets.S",
         ":version_source",
@@ -29,6 +29,7 @@ cc_binary(
         "-fPIE",
         "-fexceptions",
     ],
+    includes = ["include"],
     linkshared = False,
     linkopts = [
         "-llog",
@@ -37,6 +38,7 @@ cc_binary(
     ],
     deps = [
         "//:uapi_headers",
+        "//manager/app/src/main/cpp/kzcall:kzcall",
         "//manager/app/src/main/cpp/third_party:cli11",
         "//manager/app/src/main/cpp/third_party:infback9",
         "//manager/app/src/main/cpp/third_party:lzma_sdk",

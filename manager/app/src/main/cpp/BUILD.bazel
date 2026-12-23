@@ -31,6 +31,7 @@ cc_binary(
         "//manager:boot_headers",
         "//:uapi_headers",
         "//manager/app:libboot_prebuilt",
+        "//manager/app/src/main/cpp/kzcall:kzcall",
         "//manager/app/src/main/cpp/third_party:nativehelper",
     ],
 )

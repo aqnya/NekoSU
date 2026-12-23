@@ -26,8 +26,11 @@ code by component and keep shared build support out of the component trees.
   (`ioctl.h`, `selinux.h`, `version.h`). `kernel/` and `manager/` consume it
   through `//:uapi_headers` or workspace-relative paths.
 - `manager/app/src/main/cpp/ncore/` is the C++ userspace runtime
-  (`//manager/app/src/main/cpp/ncore:libncore.so`), with embedded assets under
-  `assets/` and `bin/`.
+  (`//manager/app/src/main/cpp/ncore:libncore.so`), with headers under
+  `include/`, sources under `src/`, and embedded assets under `assets/` and
+  `bin/`.  The kernel control-channel wrapper lives in
+  `manager/app/src/main/cpp/kzcall/` and is statically linked into ncore and
+  the JNI bridge.
 - `manager/boot/` is the Rust `init_boot` patcher crate in the manager Cargo
   workspace; Bazel builds it as `libboot.so` via `//manager:libboot`.
 - `manager/app/src/main/cpp/third_party/` contains vendored native

@@ -96,12 +96,10 @@ bool has_magisk() {
 
 void detach_process_group(bool use_init_pgrp) {
     if (use_init_pgrp) {
-        try {
-            kz_set_init_pgrp();
+        const int ret = kz_set_init_pgrp();
+        if (ret >= 0)
             return;
-        } catch (const std::exception &e) {
-            LOGE("failed to switch to init group: %s", e.what());
-        }
+        LOGE("failed to switch to init group: %s", strerror(-ret));
     }
     if (setpgid(0, 0) != 0)
         LOGE("failed to set process group: %s", strerror(errno));
@@ -113,14 +111,14 @@ bool is_safe_mode() {
     LOGI("safemode: %s", safemode ? "true" : "false");
     if (safemode)
         return true;
-    try {
-        bool kernel = kz_check_kernel_safemode();
-        LOGI("kernel_safemode: %s", kernel ? "true" : "false");
-        return kernel;
-    } catch (const std::exception &e) {
-        LOGW("kernel safemode query failed: %s", e.what());
+    bool kernel = false;
+    const int ret = kz_check_kernel_safemode(&kernel);
+    if (ret < 0) {
+        LOGW("kernel safemode query failed: %s", strerror(-ret));
         return false;
     }
+    LOGI("kernel_safemode: %s", kernel ? "true" : "false");
+    return kernel;
 }
 
 std::string manager_native_lib_dir() {

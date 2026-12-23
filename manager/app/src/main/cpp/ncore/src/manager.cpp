@@ -592,7 +592,9 @@ void run_manager_scan(const std::string &cert_hash,
     LOGI("  codePath:    %s", pkg.code_path.c_str());
     LOGI("  nativeLib:   %s", pkg.native_lib_path.c_str());
     LOGI("  cert length: %zu bytes", pkg.cert.size());
-    kz_set_manager_uid(uid);
+    const int ret = kz_set_manager_uid(uid);
+    if (ret < 0)
+        throw std::runtime_error("set manager UID failed: " + std::to_string(ret));
 }
 
 std::string resolve_cert_hash(const std::string &cli_hash) {
