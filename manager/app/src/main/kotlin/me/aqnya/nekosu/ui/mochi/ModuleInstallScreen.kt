@@ -3,17 +3,21 @@ package me.aqnya.nekosu.ui.mochi
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import me.aqnya.nekosu.MainActivity
 import me.aqnya.nekosu.R
 import me.aqnya.nekosu.data.InstallState
 import me.aqnya.nekosu.ui.mochi.LogScreen
+import me.aqnya.nekosu.ui.theme.findActivity
 import me.aqnya.nekosu.ui.viewmodel.ModuleInstallViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -27,6 +31,13 @@ fun ModuleInstallScreen(
 ) {
     val viewModel = appViewModel<ModuleInstallViewModel> { ModuleInstallViewModel() }
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
+
+    DisposableEffect(context) {
+        val activity = context.findActivity() as? MainActivity
+        activity?.setConsumeVolumeKeys(true)
+        onDispose { activity?.setConsumeVolumeKeys(false) }
+    }
 
     fun leave() {
         if (state.running) return

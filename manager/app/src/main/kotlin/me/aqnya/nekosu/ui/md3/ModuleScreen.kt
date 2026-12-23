@@ -33,7 +33,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -430,14 +429,7 @@ private fun Md3ModuleCard(
                     }
                 }
                 if (!module.remove) {
-                    FilledTonalIconButton(
-                        onClick = onUninstall,
-                        colors =
-                            IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = cs.errorContainer.copy(alpha = 0.7f),
-                                contentColor = cs.onErrorContainer,
-                            ),
-                    ) {
+                    FilledTonalIconButton(onClick = onUninstall) {
                         Icon(
                             imageVector = Icons.TwoTone.Delete,
                             contentDescription = stringResource(R.string.uninstall),
