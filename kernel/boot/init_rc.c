@@ -325,8 +325,11 @@ static long nksu_sys_fstat(const struct pt_regs *regs)
 	struct file *file __free(nksu_fput) = fget(fd);
 	long ret;
 
-	if (file)
+	if (file) {
 		is_rc = nksu_rc_is_init_rc(file);
+		if (is_rc)
+			nksu_module_rc_load_once();
+	}
 
 	ret = nksu_orig_fstat_sys(regs);
 
@@ -369,8 +372,11 @@ static long nksu_sys_fstat_native(unsigned int fd, struct stat __user *statbuf)
 	struct file *file __free(nksu_fput) = fget(fd);
 	long ret;
 
-	if (file)
+	if (file) {
 		is_rc = nksu_rc_is_init_rc(file);
+		if (is_rc)
+			nksu_module_rc_load_once();
+	}
 
 	ret = nksu_orig_fstat_native(fd, statbuf);
 

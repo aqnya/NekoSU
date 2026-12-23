@@ -904,7 +904,6 @@ void perinit()
 	started = true;
 
 	klog("start perinit");
-	klog("start perinit");
 
 	if (getpid() != 1) {
 		klog("not PID 1, skip");
