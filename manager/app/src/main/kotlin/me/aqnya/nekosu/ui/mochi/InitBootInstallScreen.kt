@@ -2,15 +2,12 @@ package me.aqnya.nekosu.ui.mochi
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import me.aqnya.nekosu.R
@@ -26,7 +23,6 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
-import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun InitBootInstallScreen(
@@ -57,14 +53,24 @@ fun InitBootInstallScreen(
     }
 
     if (session.running || session.log.isNotEmpty()) {
+        val resultText =
+            when {
+                session.result != null -> stringResource(R.string.installer_success, session.result.orEmpty())
+                session.done && session.success == false -> stringResource(R.string.installer_failed)
+                else -> null
+            }
+        val logText =
+            listOfNotNull(
+                session.log.takeIf { it.isNotBlank() },
+                resultText,
+            ).joinToString("\n\n")
         LogScreen(
             title = logTitleOf(session),
-            text = session.log,
+            text = logText,
             running = session.running,
             onExit = { leave() },
             modifier = modifier,
             saveFileNamePrefix = "NekoSU_init_boot",
-            footer = { InstallResult(session) },
         )
         return
     }
@@ -152,23 +158,3 @@ private fun logTitleOf(session: InitBootInstallSession.State): String =
             else -> R.string.installer_title
         },
     )
-
-@Composable
-private fun InstallResult(session: InitBootInstallSession.State) {
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        session.result?.let { result ->
-            Text(
-                stringResource(R.string.installer_success, result),
-                style = MochiTheme.textStyles.footnote,
-                color = MochiTheme.colorScheme.primary,
-            )
-        }
-        if (session.done && session.success == false) {
-            Text(
-                stringResource(R.string.installer_failed),
-                style = MochiTheme.textStyles.footnote,
-                color = MochiTheme.colorScheme.error,
-            )
-        }
-    }
-}

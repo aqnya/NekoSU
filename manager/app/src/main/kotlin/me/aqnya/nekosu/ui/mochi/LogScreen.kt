@@ -42,7 +42,6 @@ fun LogScreen(
     saveFileNamePrefix: String = "NekoSU_log",
     mimeType: String = "text/plain",
     extraActions: @Composable () -> Unit = {},
-    footer: @Composable () -> Unit = {},
     trailingContent: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -102,7 +101,6 @@ fun LogScreen(
                     modifier = Modifier.fillParentMaxHeight(),
                 )
             }
-            item(key = "footer") { footer() }
         }
 
         trailingContent()

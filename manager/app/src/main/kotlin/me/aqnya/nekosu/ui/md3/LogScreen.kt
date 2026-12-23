@@ -52,7 +52,6 @@ internal fun Md3LogScreen(
     saveFileNamePrefix: String = "NekoSU_log",
     mimeType: String = "text/plain",
     extraActions: @Composable () -> Unit = {},
-    footer: @Composable () -> Unit = {},
     showCloseOnFinish: Boolean = true,
     trailingContent: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -136,7 +135,6 @@ internal fun Md3LogScreen(
                         )
                     }
                 }
-                footer()
             }
         }
 
