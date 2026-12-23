@@ -50,6 +50,11 @@
     <string name="log_screen_saved">Log saved to "%1$s"</string>
     <string name="log_screen_save_failed">Save failed: %1$s</string>
     <string name="log_screen_unknown_error">Unknown error</string>
+    <string name="module_action_title">Run %1$s</string>
+    <string name="module_action_running">Running…</string>
+    <string name="module_action_finished">Finished (exit code %1$d)</string>
+    <string name="module_action_failed">Failed: %1$s</string>
+    <string name="module_action_empty">(no output)</string>
     <string name="action">Run</string>
     <string name="open">Open</string>
     <string name="uninstall">Uninstall</string>

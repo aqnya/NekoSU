@@ -8,6 +8,7 @@ enum class AppRoute(
     ModuleRepo("module/repo"),
     ModuleRepoDetail("module/repo/detail"),
     ModuleInstall("module/install"),
+    ModuleAction("module/action"),
     Install("install"),
     Theme("settings/theme"),
     About("settings/about"),

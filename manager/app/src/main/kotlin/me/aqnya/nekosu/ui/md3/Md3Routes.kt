@@ -59,6 +59,7 @@ internal fun Md3RouteGraph(
     onOpenModule: (RepoModule) -> Unit,
     onOpenRepo: () -> Unit,
     onOpenInstall: () -> Unit,
+    onOpenModuleAction: (String) -> Unit,
     onOpenInstaller: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -138,6 +139,18 @@ internal fun Md3RouteGraph(
             )
         }
 
+        AppRoute.ModuleAction -> {
+            val moduleId = AppRoute.ModuleAction.argument(route)
+            if (moduleId == null) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
+            } else {
+                Md3ModuleActionScreen(
+                    moduleId = moduleId,
+                    onExit = { navigator.pop() },
+                )
+            }
+        }
+
         AppRoute.Install -> {
             Md3InitBootInstallScreen(onBack = { navigator.pop() })
         }
@@ -167,6 +180,7 @@ internal fun Md3RouteGraph(
                 onOpenGroup = onOpenGroup,
                 onOpenRepo = onOpenRepo,
                 onOpenInstall = onOpenInstall,
+                onOpenModuleAction = onOpenModuleAction,
                 onOpenInstaller = onOpenInstaller,
                 onOpenTheme = onOpenTheme,
                 onOpenAbout = onOpenAbout,
@@ -185,6 +199,7 @@ private fun Md3MainTabs(
     onOpenGroup: (AppGroup) -> Unit,
     onOpenRepo: () -> Unit,
     onOpenInstall: () -> Unit,
+    onOpenModuleAction: (String) -> Unit,
     onOpenInstaller: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -279,6 +294,7 @@ private fun Md3MainTabs(
                         Md3ModuleScreen(
                             onOpenRepo = onOpenRepo,
                             onOpenInstall = onOpenInstall,
+                            onOpenAction = onOpenModuleAction,
                             reloadEvents = moduleReloadEvents,
                         )
                     }

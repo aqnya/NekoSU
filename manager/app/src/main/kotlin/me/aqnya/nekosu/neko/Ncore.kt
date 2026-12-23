@@ -37,6 +37,9 @@ object Ncore {
 
     suspend fun moduleAction(id: String): RootShellResult = exec("module action ${quote(id)}", 90L)
 
+    suspend fun moduleActionStreaming(id: String, onLine: (String) -> Unit): RootShellResult =
+        RootShell.execStreaming("$BOOT_PATH module action ${quote(id)}", 90L, onLine = onLine)
+
     suspend fun moduleListJson(): RootShellResult = exec("module list --json", 60L)
 
     private fun quote(value: String): String = "'" + value.replace("'", "'\\''") + "'"

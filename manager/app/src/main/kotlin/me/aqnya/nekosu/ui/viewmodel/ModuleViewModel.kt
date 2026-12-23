@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import me.aqnya.nekosu.R
+import me.aqnya.nekosu.data.ModuleActionSession
 import me.aqnya.nekosu.data.ModuleEntry
 import me.aqnya.nekosu.data.ModuleInstallSession
 import me.aqnya.nekosu.data.ModuleRepository
@@ -54,6 +55,8 @@ sealed interface ImportPhase {
 
 sealed interface ModuleEvent {
     data object OpenInstall : ModuleEvent
+
+    data class OpenAction(val moduleId: String) : ModuleEvent
 }
 
 data class ModuleUiState(
@@ -165,9 +168,8 @@ class ModuleViewModel(
     }
 
     fun runAction(module: ModuleEntry) {
-        viewModelScope.launch {
-            repository.runAction(module.id)
-        }
+        ModuleActionSession.start(module.id, module.name)
+        eventsChannel.trySend(ModuleEvent.OpenAction(module.id))
     }
 
     fun undoUninstall(module: ModuleEntry) {

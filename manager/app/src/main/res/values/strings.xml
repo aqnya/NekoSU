@@ -53,6 +53,11 @@
     <string name="log_screen_saved">日志已保存到「%1$s」</string>
     <string name="log_screen_save_failed">保存失败：%1$s</string>
     <string name="log_screen_unknown_error">未知错误</string>
+    <string name="module_action_title">执行 %1$s</string>
+    <string name="module_action_running">正在执行…</string>
+    <string name="module_action_finished">执行完成（退出码 %1$d）</string>
+    <string name="module_action_failed">执行失败：%1$s</string>
+    <string name="module_action_empty">（无输出）</string>
     <string name="action">执行</string>
     <string name="open">打开</string>
     <string name="uninstall">卸载</string>

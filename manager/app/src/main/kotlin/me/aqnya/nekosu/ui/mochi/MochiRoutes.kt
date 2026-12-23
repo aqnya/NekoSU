@@ -45,6 +45,7 @@ internal fun MochiRouteGraph(
     onOpenModule: (RepoModule) -> Unit,
     onOpenRepo: () -> Unit,
     onOpenInstall: () -> Unit,
+    onOpenModuleAction: (String) -> Unit,
     onOpenInstaller: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -124,6 +125,18 @@ internal fun MochiRouteGraph(
             )
         }
 
+        AppRoute.ModuleAction -> {
+            val moduleId = AppRoute.ModuleAction.argument(route)
+            if (moduleId == null) {
+                LaunchedEffect(Unit) { navigator.popTo(0) }
+            } else {
+                ModuleActionScreen(
+                    moduleId = moduleId,
+                    onExit = { navigator.pop() },
+                )
+            }
+        }
+
         AppRoute.Install -> {
             InitBootInstallScreen(onBack = { navigator.pop() })
         }
@@ -153,6 +166,7 @@ internal fun MochiRouteGraph(
                 onOpenGroup = onOpenGroup,
                 onOpenRepo = onOpenRepo,
                 onOpenInstall = onOpenInstall,
+                onOpenModuleAction = onOpenModuleAction,
                 onOpenInstaller = onOpenInstaller,
                 onOpenTheme = onOpenTheme,
                 onOpenAbout = onOpenAbout,
@@ -171,6 +185,7 @@ private fun MochiMainTabs(
     onOpenGroup: (AppGroup) -> Unit,
     onOpenRepo: () -> Unit,
     onOpenInstall: () -> Unit,
+    onOpenModuleAction: (String) -> Unit,
     onOpenInstaller: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -226,6 +241,7 @@ private fun MochiMainTabs(
                 ModuleScreen(
                     onOpenRepo = onOpenRepo,
                     onOpenInstall = onOpenInstall,
+                    onOpenAction = onOpenModuleAction,
                     reloadEvents = moduleReloadEvents,
                     modifier = Modifier,
                 )

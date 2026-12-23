@@ -83,6 +83,7 @@ import me.aqnya.nekosu.ui.webui.WebUIActivity
 internal fun Md3ModuleScreen(
     onOpenRepo: () -> Unit = {},
     onOpenInstall: () -> Unit = {},
+    onOpenAction: (String) -> Unit = {},
     reloadEvents: Channel<Unit>? = null,
     modifier: Modifier = Modifier,
     loader: (suspend () -> List<ModuleEntry>?)? = null,
@@ -103,6 +104,7 @@ internal fun Md3ModuleScreen(
         viewModel.events.collect { event ->
             when (event) {
                 ModuleEvent.OpenInstall -> onOpenInstall()
+                is ModuleEvent.OpenAction -> onOpenAction(event.moduleId)
             }
         }
     }
