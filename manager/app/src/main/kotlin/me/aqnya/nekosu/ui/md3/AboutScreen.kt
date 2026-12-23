@@ -81,37 +81,6 @@ internal fun Md3AboutScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "brand") {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = cs.primaryContainer,
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.TwoTone.VerifiedUser,
-                            contentDescription = null,
-                            tint = cs.onSurfaceVariant,
-                            modifier = Modifier.size(28.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                            color = cs.onPrimaryContainer,
-                        )
-                        Md3StatusChip(
-                            label = versionName ?: unknown,
-                            containerColor = cs.onPrimaryContainer.copy(alpha = 0.12f),
-                            contentColor = cs.onPrimaryContainer,
-                        )
-                    }
-                }
-            }
-
             item(key = "information") {
                 Md3SectionHeader(stringResource(R.string.about_information))
                 Md3GroupColumn {
