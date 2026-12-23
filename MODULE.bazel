@@ -170,7 +170,7 @@ maven.install(
         "org.jetbrains.compose.runtime:runtime-saveable:1.13.0",
         "org.jetbrains.compose.ui:ui:1.13.0",
         "org.jetbrains.compose.ui:ui-backhandler:1.10.1",
-        "org.jetbrains.compose.ui:ui-geometry:1.10.1",
+        "org.jetbrains.compose.ui:ui-geometry:1.13.0",
         "org.jetbrains.compose.ui:ui-graphics:1.10.1",
         "org.jetbrains.compose.ui:ui-text:1.13.0",
         "org.jetbrains.compose.ui:ui-uikit:1.10.1",
