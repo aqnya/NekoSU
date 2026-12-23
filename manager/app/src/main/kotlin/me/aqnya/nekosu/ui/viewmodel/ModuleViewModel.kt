@@ -164,6 +164,12 @@ class ModuleViewModel(
         }
     }
 
+    fun runAction(module: ModuleEntry) {
+        viewModelScope.launch {
+            repository.runAction(module.id)
+        }
+    }
+
     fun undoUninstall(module: ModuleEntry) {
         viewModelScope.launch {
             if (repository.undoUninstall(module.id)) {

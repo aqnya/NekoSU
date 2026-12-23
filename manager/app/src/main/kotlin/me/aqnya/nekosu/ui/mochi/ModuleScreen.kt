@@ -222,6 +222,7 @@ fun ModuleScreen(
                             module = module,
                             updateAvailable = updates[module.id] != null,
                             onToggle = { viewModel.toggleEnabled(module) },
+                            onAction = { viewModel.runAction(module) },
                             onOpenWebUi = {
                                 hideKeyboard()
                                 context.startActivity(WebUIActivity.intent(context, module.id))
@@ -364,6 +365,7 @@ private fun ModuleCard(
     module: ModuleEntry,
     updateAvailable: Boolean,
     onToggle: () -> Unit,
+    onAction: () -> Unit,
     onOpenWebUi: () -> Unit,
     onUpdate: () -> Unit,
     onUninstall: () -> Unit,
@@ -463,7 +465,7 @@ private fun ModuleCard(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     val usable = module.enabled && !module.remove
-                    if (usable && module.hasAction) CardButton("play", actionLabel, {})
+                    if (usable && module.hasAction) CardButton("play", actionLabel, onAction)
                     if (usable && module.hasWebUi) CardButton("globe", openLabel, onOpenWebUi)
                     if (updateAvailable && !module.remove) CardButton("cloud-download", stringResource(R.string.module_update), onUpdate)
                     if (module.remove) CardButton("arrow-undo", stringResource(R.string.undo), onUndoUninstall)

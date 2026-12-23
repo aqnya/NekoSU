@@ -277,6 +277,7 @@ internal fun Md3ModuleScreen(
                                 module = module,
                                 updateAvailable = state.updates[module.id] != null,
                                 onToggle = { viewModel.toggleEnabled(module) },
+                                onAction = { viewModel.runAction(module) },
                                 onOpenWebUi = {
                                     hideKeyboard()
                                     context.startActivity(WebUIActivity.intent(context, module.id))
@@ -314,6 +315,7 @@ private fun Md3ModuleCard(
     module: ModuleEntry,
     updateAvailable: Boolean,
     onToggle: () -> Unit,
+    onAction: () -> Unit,
     onOpenWebUi: () -> Unit,
     onUpdate: () -> Unit,
     onUninstall: () -> Unit,
@@ -423,7 +425,7 @@ private fun Md3ModuleCard(
                 ) {
                     val usable = module.enabled && !module.remove
                     if (usable && module.hasAction) {
-                        Md3ModuleActionButton(Icons.TwoTone.PlayArrow, stringResource(R.string.action), {})
+                        Md3ModuleActionButton(Icons.TwoTone.PlayArrow, stringResource(R.string.action), onAction)
                     }
                     if (usable && module.hasWebUi) {
                         Md3ModuleActionButton(Icons.TwoTone.Public, stringResource(R.string.open), onOpenWebUi)
