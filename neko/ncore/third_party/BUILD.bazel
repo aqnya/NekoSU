@@ -3,10 +3,17 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 
 cc_library(
+    name = "cli11",
+    hdrs = ["cli11/CLI11.hpp"],
+    defines = ["CLI11_HAS_CODECVT=0"],
+    includes = ["."],
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
     name = "miniz",
     srcs = ["miniz/miniz.c"],
     hdrs = ["miniz/miniz.h"],
-    copts = ["-w"],
     defines = ["MINIZ_NO_ZLIB_COMPATIBLE_NAMES"],
     includes = ["."],
     visibility = ["//visibility:public"],
@@ -27,7 +34,6 @@ cc_library(
         "infback9/inftree9.h",
         "infback9/zutil.h",
     ],
-    copts = ["-w"],
     includes = ["."],
     visibility = ["//visibility:public"],
 )
@@ -39,7 +45,6 @@ cc_library(
         exclude = ["lzmasdk/XzIn.c"],
     ),
     hdrs = glob(["lzmasdk/*.h"]),
-    copts = ["-w"],
     defines = ["Z7_ST"],
     includes = ["."],
     visibility = ["//visibility:public"],

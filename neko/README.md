@@ -7,7 +7,7 @@ NekoSU's userspace runtime.
   - `cpp/` — CLI, boot events, module lifecycle, preinit, SELinux policy patching, manager/ABX scanning, assets and system helpers
   - `assets/` — installer script, banner and `.incbin` asset definitions
   - `bin/aarch64/busybox` — bundled BusyBox
-- `ncore/third_party/` — vendored ZIP dependencies: miniz 3.1.2 (MIT), zlib infback9 (zlib license) for Deflate64, and the LZMA SDK (public domain) for LZMA/XZ
+- `ncore/third_party/` — vendored dependencies: CLI11 2.7.2 (BSD-3-Clause), miniz 3.1.2 (MIT), zlib infback9 (zlib license) for Deflate64, and the LZMA SDK (public domain) for LZMA/XZ
 - `boot/` — the `init_boot` patcher, built as its own cdylib
   (`libboot.so`). It owns the `bootparse` dependency and exports a small C ABI
   (`nksu_boot_patch_init_boot` / `nksu_boot_free_string`) declared by

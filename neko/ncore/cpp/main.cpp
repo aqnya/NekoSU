@@ -9,27 +9,15 @@
 #include "system_utils.hpp"
 #include "util.hpp"
 
+#include "cli11/CLI11.hpp"
+
 #include <cstdio>
 #include <cstring>
+#include <exception>
 #include <iostream>
-#include <stdexcept>
+#include <optional>
 #include <string>
 #include <vector>
-
-namespace {
-
-void print_usage() {
-    std::cout << "NekoSU ncore " << nc::full_version() << "\n"
-              << "Usage: ncore <command>\n"
-              << "Commands:\n"
-              << "  module install <zip>|undo-uninstall <id>|uninstall <id>|enable <id>|disable <id>|action <id>|list [--json]\n"
-              << "  sepolicy patch <rule>|apply <file>|check <rule>\n"
-              << "  post-fs-data | services | boot-completed | soft-reboot | install\n"
-              << "  manager scan [cert_hash] [--packages-xml <path>]\n"
-              << "  resetprop [args...]\n";
-}
-
-} // namespace
 
 int main(int argc, char **argv) {
     try {
@@ -40,123 +28,134 @@ int main(int argc, char **argv) {
                 args.emplace_back(argv[i] ? argv[i] : "");
             nc::resetprop_main(args);
         }
-        if (argc < 2) {
-            print_usage();
-            return 1;
+
+        CLI::App app{"NekoSU ncore " + std::string(nc::full_version())};
+        app.require_subcommand(1);
+        app.set_version_flag("--version,-V", "ncore " + std::string(nc::full_version()));
+        app.set_help_flag("-h,--help", "Show this help message");
+
+        // module
+        auto *module = app.add_subcommand("module", "Manage KernelSU modules");
+        module->require_subcommand(1);
+
+        std::string module_zip, module_undo_id, module_uninstall_id;
+        std::string module_enable_id, module_disable_id, module_action_id;
+        bool module_list_json = false;
+
+        auto *module_install = module->add_subcommand("install", "Install module <ZIP>");
+        module_install->add_option("zip", module_zip, "Module ZIP path")->required();
+
+        auto *module_undo = module->add_subcommand("undo-uninstall", "Undo module uninstall mark <id>");
+        module_undo->add_option("id", module_undo_id, "Module ID")->required();
+
+        auto *module_uninstall = module->add_subcommand("uninstall", "Uninstall module <id>");
+        module_uninstall->add_option("id", module_uninstall_id, "Module ID")->required();
+
+        auto *module_enable = module->add_subcommand("enable", "Enable module <id>");
+        module_enable->add_option("id", module_enable_id, "Module ID")->required();
+
+        auto *module_disable = module->add_subcommand("disable", "Disable module <id>");
+        module_disable->add_option("id", module_disable_id, "Module ID")->required();
+
+        auto *module_action = module->add_subcommand("action", "Run action for module <id>");
+        module_action->add_option("id", module_action_id, "Module ID")->required();
+
+        auto *module_list = module->add_subcommand("list", "List all modules as JSON");
+        module_list->add_flag("--json", module_list_json, "Output JSON");
+
+        // sepolicy
+        auto *sepolicy = app.add_subcommand("sepolicy", "SELinux policy patch tool");
+        sepolicy->require_subcommand(1);
+
+        std::string sepolicy_patch_rule, sepolicy_apply_file;
+        std::string sepolicy_check_rule;
+
+        auto *sepolicy_patch = sepolicy->add_subcommand("patch", "Patch the live kernel policy with a rule");
+        sepolicy_patch->add_option("sepolicy", sepolicy_patch_rule, "Policy rule")->required();
+
+        auto *sepolicy_apply = sepolicy->add_subcommand("apply", "Apply rules from a file");
+        sepolicy_apply->add_option("file", sepolicy_apply_file, "Policy file")->required();
+
+        auto *sepolicy_check = sepolicy->add_subcommand("check", "Check whether a rule is valid/supported without applying it");
+        sepolicy_check->add_option("sepolicy", sepolicy_check_rule, "Policy rule or file")->required();
+
+        // boot / install commands
+        auto *cmd_post_fs_data = app.add_subcommand("post-fs-data", "Trigger post-fs-data event");
+        auto *cmd_services = app.add_subcommand("services", "Trigger service event");
+        auto *cmd_boot_completed = app.add_subcommand("boot-completed", "Trigger boot-complete event");
+        auto *cmd_soft_reboot = app.add_subcommand("soft-reboot", "Emulate a userspace soft reboot");
+        auto *cmd_install = app.add_subcommand("install", "Install the ncore userspace component");
+
+        // manager
+        auto *manager = app.add_subcommand("manager", "Manager recognition and /data/adb/ncore bootstrap");
+        manager->require_subcommand(1);
+        auto *manager_scan = manager->add_subcommand("scan", "Find the manager package by signing certificate and print its details");
+        std::string manager_cert_hash;
+        std::string manager_packages_xml;
+        manager_scan->add_option("cert_hash", manager_cert_hash, "SHA-256 of the manager's DER signing certificate (64 hex chars)");
+        auto *manager_packages_xml_opt = manager_scan->add_option(
+            "--packages-xml", manager_packages_xml, "Override packages.xml path (default: /data/system/packages.xml)");
+
+        // resetprop: pass every argument through untouched
+        auto *resetprop = app.add_subcommand("resetprop", "Resetprop - Magisk-compatible system property tool");
+        resetprop->set_help_flag("");
+        resetprop->allow_extras();
+        resetprop->prefix_command();
+
+        try {
+            app.parse(argc, argv);
+        } catch (const CLI::ParseError &e) {
+            return app.exit(e);
         }
-        std::string cmd = argv[1];
-        if (cmd == "--version" || cmd == "-V") {
-            std::cout << "ncore " << nc::full_version() << "\n";
-            return 0;
-        }
-        if (cmd == "--help" || cmd == "-h") {
-            print_usage();
-            return 0;
-        }
-        if (cmd == "post-fs-data") {
-            nc::on_post_fs_data();
-        } else if (cmd == "services") {
-            nc::on_services();
-        } else if (cmd == "boot-completed") {
-            nc::on_boot_completed();
-        } else if (cmd == "soft-reboot") {
-            nc::soft_reboot();
-        } else if (cmd == "install") {
-            nc::install();
-        } else if (cmd == "resetprop") {
+
+        if (app.got_subcommand(resetprop)) {
             std::vector<std::string> args = {"resetprop"};
-            for (int i = 2; i < argc; i++)
-                args.emplace_back(argv[i] ? argv[i] : "");
+            auto remaining = resetprop->remaining();
+            args.insert(args.end(), remaining.begin(), remaining.end());
             nc::resetprop_main(args);
-        } else if (cmd == "module") {
-            if (argc < 3)
-                throw std::runtime_error("module: missing subcommand");
+        }
+
+        if (app.got_subcommand(module)) {
             nc::switch_mnt_ns(1);
-            std::string sub = argv[2];
-            if (sub == "install") {
-                if (argc < 4)
-                    throw std::runtime_error("module install: missing zip");
-                nc::install_module(argv[3]);
-            } else if (sub == "undo-uninstall") {
-                if (argc < 4)
-                    throw std::runtime_error("module undo-uninstall: missing id");
-                nc::undo_uninstall_module(argv[3]);
-            } else if (sub == "uninstall") {
-                if (argc < 4)
-                    throw std::runtime_error("module uninstall: missing id");
-                nc::uninstall_module(argv[3]);
-            } else if (sub == "enable") {
-                if (argc < 4)
-                    throw std::runtime_error("module enable: missing id");
-                nc::enable_module(argv[3]);
-            } else if (sub == "disable") {
-                if (argc < 4)
-                    throw std::runtime_error("module disable: missing id");
-                nc::disable_module(argv[3]);
-            } else if (sub == "action") {
-                if (argc < 4)
-                    throw std::runtime_error("module action: missing id");
-                nc::run_action(argv[3]);
-            } else if (sub == "list") {
+            if (module->got_subcommand(module_install)) {
+                nc::install_module(module_zip);
+            } else if (module->got_subcommand(module_undo)) {
+                nc::undo_uninstall_module(module_undo_id);
+            } else if (module->got_subcommand(module_uninstall)) {
+                nc::uninstall_module(module_uninstall_id);
+            } else if (module->got_subcommand(module_enable)) {
+                nc::enable_module(module_enable_id);
+            } else if (module->got_subcommand(module_disable)) {
+                nc::disable_module(module_disable_id);
+            } else if (module->got_subcommand(module_action)) {
+                nc::run_action(module_action_id);
+            } else if (module->got_subcommand(module_list)) {
                 nc::list_modules();
-            } else {
-                throw std::runtime_error("module: unknown subcommand " + sub);
             }
-        } else if (cmd == "sepolicy") {
-            if (argc < 3)
-                throw std::runtime_error("sepolicy: missing subcommand");
-            std::string sub = argv[2];
-            if (sub == "patch") {
-                if (argc < 4)
-                    throw std::runtime_error("sepolicy patch: missing rule");
-                nc::sepolicy_live_patch(argv[3]);
-            } else if (sub == "apply") {
-                if (argc < 4)
-                    throw std::runtime_error("sepolicy apply: missing file");
-                nc::sepolicy_apply_file(argv[3]);
-            } else if (sub == "check") {
-                if (argc < 4)
-                    throw std::runtime_error("sepolicy check: missing rule");
-                nc::sepolicy_check_rule(argv[3]);
-            } else {
-                throw std::runtime_error("sepolicy: unknown subcommand " + sub);
+        } else if (app.got_subcommand(sepolicy)) {
+            if (sepolicy->got_subcommand(sepolicy_patch)) {
+                nc::sepolicy_live_patch(sepolicy_patch_rule);
+            } else if (sepolicy->got_subcommand(sepolicy_apply)) {
+                nc::sepolicy_apply_file(sepolicy_apply_file);
+            } else if (sepolicy->got_subcommand(sepolicy_check)) {
+                nc::sepolicy_check_rule(sepolicy_check_rule);
             }
-        } else if (cmd == "manager") {
-            if (argc < 3)
-                throw std::runtime_error("manager: missing subcommand");
-            if (std::string(argv[2]) == "--help" || std::string(argv[2]) == "-h") {
-                std::cout << "Usage: ncore manager scan [CERT_HASH] [--packages-xml PATH]\n";
-                return 0;
-            }
-            if (std::string(argv[2]) != "scan")
-                throw std::runtime_error("manager: unknown subcommand " + std::string(argv[2]));
-            std::string cert_hash;
-            bool seen_cert = false;
+        } else if (app.got_subcommand(cmd_post_fs_data)) {
+            nc::on_post_fs_data();
+        } else if (app.got_subcommand(cmd_services)) {
+            nc::on_services();
+        } else if (app.got_subcommand(cmd_boot_completed)) {
+            nc::on_boot_completed();
+        } else if (app.got_subcommand(cmd_soft_reboot)) {
+            nc::soft_reboot();
+        } else if (app.got_subcommand(cmd_install)) {
+            nc::install();
+        } else if (app.got_subcommand(manager)) {
+            std::string resolved = nc::resolve_cert_hash(manager_cert_hash);
             std::optional<std::string> packages_xml;
-            for (int i = 3; i < argc; i++) {
-                std::string arg = argv[i];
-                if (arg == "-h" || arg == "--help") {
-                    std::cout << "Usage: ncore manager scan [CERT_HASH] [--packages-xml PATH]\n";
-                    return 0;
-                } else if (arg == "--packages-xml") {
-                    if (i + 1 >= argc)
-                        throw std::runtime_error("manager scan: missing --packages-xml value");
-                    packages_xml = argv[++i];
-                } else if (nc::starts_with(arg, "--packages-xml=")) {
-                    packages_xml = arg.substr(std::strlen("--packages-xml="));
-                } else if (nc::starts_with(arg, "-") && arg != "-") {
-                    throw std::runtime_error("manager scan: unexpected argument " + arg);
-                } else if (seen_cert) {
-                    throw std::runtime_error("manager scan: unexpected argument " + arg);
-                } else {
-                    cert_hash = arg;
-                    seen_cert = true;
-                }
-            }
-            std::string resolved = nc::resolve_cert_hash(cert_hash);
+            if (manager_packages_xml_opt->count() > 0)
+                packages_xml = manager_packages_xml;
             nc::run_manager_scan(resolved, packages_xml);
-        } else {
-            throw std::runtime_error("unknown command: " + cmd);
         }
         return 0;
     } catch (const std::exception &e) {
