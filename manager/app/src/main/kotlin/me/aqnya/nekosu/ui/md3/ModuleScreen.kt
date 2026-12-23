@@ -382,6 +382,13 @@ private fun Md3ModuleCard(
                         )
                     }
                 }
+                if (module.onUpdate && !module.remove) {
+                    Md3StatusChip(
+                        label = stringResource(R.string.module_pending_reboot),
+                        containerColor = cs.primaryContainer,
+                        contentColor = cs.onPrimaryContainer,
+                    )
+                }
                 if (module.version.isNotBlank()) {
                     Md3StatusChip(
                         label = module.version,

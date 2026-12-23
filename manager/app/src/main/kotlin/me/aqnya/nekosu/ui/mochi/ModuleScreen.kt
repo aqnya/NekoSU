@@ -415,6 +415,13 @@ private fun ModuleCard(
                         MochiListStatusChip("META", containerColor = cs.tertiary.copy(alpha = 0.12f), contentColor = cs.tertiary)
                     }
                 }
+                if (module.onUpdate && !module.remove) {
+                    MochiListStatusChip(
+                        stringResource(R.string.module_pending_reboot),
+                        containerColor = cs.primary.copy(alpha = 0.12f),
+                        contentColor = cs.primary,
+                    )
+                }
                 if (module.version.isNotBlank()) {
                     MochiListStatusChip(
                         module.version,

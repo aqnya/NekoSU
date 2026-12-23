@@ -53,6 +53,7 @@
     <string name="action">Run</string>
     <string name="open">Open</string>
     <string name="uninstall">Uninstall</string>
+    <string name="module_pending_reboot">Pending reboot</string>
     <string name="undo">Undo</string>
     <string name="about">About</string>
     <string name="save_log">Save logs</string>

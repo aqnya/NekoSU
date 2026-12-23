@@ -60,6 +60,7 @@ object ModuleStore {
                         hasAction = item.flag("action"),
                         hasWebUi = item.flag("web") || item.flag("hasWebUi"),
                         hasUpdate = item.flag("update"),
+                        onUpdate = item.flag("onupdate"),
                         versionCode = item.optLong("versionCode"),
                         updateJson = item.text("updateJson"),
                     ),

@@ -1086,6 +1086,7 @@ fn list_module(path: &str) -> Vec<HashMap<String, String>> {
 
         module_prop_map.insert("enabled".to_owned(), enabled.to_string());
         module_prop_map.insert("update".to_owned(), update.to_string());
+        module_prop_map.insert("onupdate".to_owned(), update.to_string());
         module_prop_map.insert("remove".to_owned(), remove.to_string());
         module_prop_map.insert("web".to_owned(), web.to_string());
         module_prop_map.insert("action".to_owned(), action.to_string());
@@ -1149,7 +1150,7 @@ pub fn list_modules() -> Result<()> {
             let mut object = serde_json::Map::new();
             for (key, value) in module {
                 let json = match key.as_str() {
-                    "enabled" | "update" | "remove" | "web" | "action" | "mount" | "hasWebUi"
+                    "enabled" | "update" | "onupdate" | "remove" | "web" | "action" | "mount" | "hasWebUi"
                     | "hasActionScript" | "hasSystem" | "skipMount" | "metamodule" => {
                         serde_json::Value::Bool(value == "true")
                     }

@@ -12,6 +12,7 @@ data class ModuleEntry(
     val hasAction: Boolean = false,
     val hasWebUi: Boolean = false,
     val hasUpdate: Boolean = false,
+    val onUpdate: Boolean = false,
     val versionCode: Long = 0L,
     val updateJson: String = "",
 )
