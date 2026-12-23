@@ -32,7 +32,6 @@ object Reboot {
         val reboot = "/system/bin/svc power reboot$args || /system/bin/reboot$args"
         return when (target) {
             RebootTarget.SOFT_REBOOT -> softRebootCommand()
-            RebootTarget.RECOVERY -> "/system/bin/input keyevent 26; $reboot"
             else -> reboot
         }
     }
