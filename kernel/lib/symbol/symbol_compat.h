@@ -95,6 +95,8 @@
 #else
 #define sys_umount nksu_sys_umount_fn
 #endif
+#define mnt_want_write nksu_mnt_want_write_fn
+#define mnt_drop_write nksu_mnt_drop_write_fn
 #define filp_open nksu_filp_open_fn
 #define shmem_file_setup nksu_shmem_file_setup_fn
 #define kernel_read nksu_kernel_read_fn

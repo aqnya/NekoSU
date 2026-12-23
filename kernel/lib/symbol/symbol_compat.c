@@ -76,6 +76,8 @@ typeof(path_umount) *nksu_path_umount;
 #else
 typeof(sys_umount) *nksu_sys_umount;
 #endif
+typeof(mnt_want_write) *nksu_mnt_want_write;
+typeof(mnt_drop_write) *nksu_mnt_drop_write;
 
 typeof(filp_open) *nksu_filp_open;
 typeof(kernel_read) *nksu_kernel_read;
@@ -243,6 +245,8 @@ int nksu_symbol_compat_init(void)
 #else
 	NKSU_RESOLVE(nksu_sys_umount, "sys_umount");
 #endif
+	NKSU_RESOLVE(nksu_mnt_want_write, "mnt_want_write");
+	NKSU_RESOLVE(nksu_mnt_drop_write, "mnt_drop_write");
 	NKSU_RESOLVE(nksu_commit_creds, "commit_creds");
 	NKSU_RESOLVE(nksu_abort_creds, "abort_creds");
 	NKSU_RESOLVE(nksu_groups_alloc, "groups_alloc");
@@ -396,6 +400,8 @@ void nksu_symbol_compat_exit(void)
 #else
 	nksu_sys_umount = NULL;
 #endif
+	nksu_mnt_want_write = NULL;
+	nksu_mnt_drop_write = NULL;
 	nksu_filp_open = NULL;
 	nksu_shmem_file_setup = NULL;
 	nksu_kernel_read = NULL;

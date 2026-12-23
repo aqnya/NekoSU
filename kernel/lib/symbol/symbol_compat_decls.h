@@ -52,6 +52,7 @@
 #include <linux/kallsyms.h>
 #include <linux/kprobes.h>
 #include <linux/idr.h>
+#include <linux/mount.h>
 
 #include "kernel_compat.h"
 
@@ -381,6 +382,8 @@ NKSU_SYMBOL_VOID_FN(change_pid, (struct task_struct * task, enum pid_type type, 
 		    (task, type, pid))
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
 NKSU_SYMBOL_FN(int, path_umount, (struct path * path, int flags), (path, flags))
+NKSU_SYMBOL_FN(int, mnt_want_write, (struct vfsmount * mnt), (mnt))
+NKSU_SYMBOL_VOID_FN(mnt_drop_write, (struct vfsmount * mnt), (mnt))
 #else
 NKSU_SYMBOL_FN(long, sys_umount, (char __user *name, int flags), (name, flags))
 #endif
