@@ -185,8 +185,8 @@ int privilege_escalate(const struct privilege_desc *desc)
 	if (desc->disable_seccomp)
 		disable_seccomp();
 
-	if (desc->switch_to_init_ns)
-		switch_to_init_ns();
+	if (desc->switch_to_init_ns && switch_to_init_ns())
+		pr_warn("cannot switch PID %d to init namespace; continuing\n", current->pid);
 
 	return 0;
 }
@@ -199,11 +199,13 @@ int privilege_escalate_from_profile(uid_t *root_uid_out)
 	int ns;
 	char domain[64];
 	uid_t caller_uid;
+	int ret;
 
 	caller_uid = from_kuid(current_user_ns(), current_uid());
-	if (nksu_profile_get(caller_uid, &root_uid, &caps, &ns, domain, sizeof(domain)) < 0) {
+	ret = nksu_profile_get(caller_uid, &root_uid, &caps, &ns, domain, sizeof(domain));
+	if (ret < 0) {
 		pr_err("no profile found for UID %u\n", caller_uid);
-		return -ENOENT;
+		return ret;
 	}
 
 	if (root_uid_out)
@@ -218,4 +220,49 @@ int privilege_escalate_from_profile(uid_t *root_uid_out)
 	desc.switch_to_init_ns = (ns == NKSU_NS_GLOBAL);
 
 	return privilege_escalate(&desc);
+}
+
+/*
+ * Commit only the credential half of the profile escalation.  Used before
+ * execve, where seccomp/namespace changes must wait until the exec actually
+ * succeeds; the caller must restore the saved creds if exec fails.
+ */
+int privilege_escalate_creds_from_profile(uid_t *root_uid_out, bool *switch_ns_out)
+{
+	struct privilege_desc desc = { 0 };
+	kernel_cap_t caps;
+	uid_t root_uid = 0;
+	int ns;
+	char domain[64];
+	uid_t caller_uid;
+	int ret;
+
+	caller_uid = from_kuid(current_user_ns(), current_uid());
+	ret = nksu_profile_get(caller_uid, &root_uid, &caps, &ns, domain, sizeof(domain));
+	if (ret < 0) {
+		pr_err("no profile found for UID %u\n", caller_uid);
+		return ret;
+	}
+
+	if (root_uid_out)
+		*root_uid_out = root_uid;
+	if (switch_ns_out)
+		*switch_ns_out = (ns == NKSU_NS_GLOBAL);
+
+	desc.set_uidgid = true;
+	desc.uid = root_uid;
+	desc.gid = root_uid;
+	desc.caps_to_raise = caps;
+	desc.selinux_domain = domain[0] ? domain : NULL;
+	desc.disable_seccomp = false;
+	desc.switch_to_init_ns = false;
+
+	return privilege_escalate(&desc);
+}
+
+void privilege_finish_escalation(bool switch_ns)
+{
+	disable_seccomp();
+	if (switch_ns && switch_to_init_ns())
+		pr_warn("cannot switch PID %d to init namespace; continuing\n", current->pid);
 }

@@ -147,7 +147,6 @@ static void nksu_module_rc_load_once(void)
 
 	if (loaded)
 		return;
-	loaded = true;
 
 	old = nksu_borrow_creds_begin();
 	for (i = 0; i < ARRAY_SIZE(paths); i++) {
@@ -181,6 +180,7 @@ static void nksu_module_rc_load_once(void)
 
 		nksu_module_rc = buf;
 		nksu_module_rc_len = (size_t)read;
+		loaded = true;
 		pr_info("module rc: loaded %zu bytes from %s\n", nksu_module_rc_len, paths[i]);
 		break;
 	}

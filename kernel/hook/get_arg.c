@@ -188,6 +188,7 @@ long nksu_copy_from_user_nofault(void *dst, const void __user *src, size_t n)
 long nksu_strncpy_from_user_nofault(char *dst, const void __user *src, long count)
 {
 	long i;
+	bool fault = false;
 
 	if (!dst || !src || count <= 0)
 		return -EINVAL;
@@ -198,8 +199,10 @@ long nksu_strncpy_from_user_nofault(char *dst, const void __user *src, long coun
 	for (i = 0; i < count - 1; i++) {
 		char c;
 
-		if (__get_user(c, (const char __user *)src + i))
+		if (__get_user(c, (const char __user *)src + i)) {
+			fault = true;
 			break;
+		}
 		dst[i] = c;
 		if (!c)
 			break;
@@ -207,7 +210,7 @@ long nksu_strncpy_from_user_nofault(char *dst, const void __user *src, long coun
 	pagefault_enable();
 
 	dst[i] = '\0';
-	return i;
+	return fault ? -EFAULT : i;
 }
 
 static int get_argvx_at_nofault(const char __user *const __user *uargv, unsigned int idx,

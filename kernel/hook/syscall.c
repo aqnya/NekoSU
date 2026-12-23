@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "klog.h"
 #include <linux/kallsyms.h>
+#include <linux/mutex.h>
 #include <linux/printk.h>
 #include <linux/spinlock.h>
 #include <asm/syscall.h>
@@ -23,6 +24,7 @@ struct hook_entry {
 static struct hook_entry hook_table[MAX_HOOKS];
 static int hook_count = 0;
 static DEFINE_SPINLOCK(hook_lock);
+static DEFINE_MUTEX(hook_mutex);
 
 /*
  * Replacing a slot goes through hook/patch.c, the single owner of the
@@ -40,9 +42,11 @@ static int record_slot(unsigned long addr, void *hook_fn, void **previous)
 	unsigned long flags;
 	int ret;
 
+	mutex_lock(&hook_mutex);
 	spin_lock_irqsave(&hook_lock, flags);
 	if (hook_count >= MAX_HOOKS) {
 		spin_unlock_irqrestore(&hook_lock, flags);
+		mutex_unlock(&hook_mutex);
 		return -ENOMEM;
 	}
 	hook_table[hook_count].addr = addr;
@@ -60,6 +64,7 @@ static int record_slot(unsigned long addr, void *hook_fn, void **previous)
 		spin_unlock_irqrestore(&hook_lock, flags);
 		pr_err("patch failed: %d\n", ret);
 	}
+	mutex_unlock(&hook_mutex);
 	return ret;
 }
 
@@ -69,6 +74,7 @@ static int restore_slot(unsigned long addr)
 	syscall_fn_t previous;
 	int i, ret;
 
+	mutex_lock(&hook_mutex);
 	spin_lock_irqsave(&hook_lock, flags);
 	/* newest first: a later hook on the same slot wraps the earlier one */
 	for (i = hook_count - 1; i >= 0; i--) {
@@ -77,17 +83,30 @@ static int restore_slot(unsigned long addr)
 	}
 	if (i < 0) {
 		spin_unlock_irqrestore(&hook_lock, flags);
+		mutex_unlock(&hook_mutex);
 		pr_debug("restore: slot not recorded\n");
 		return -ENOENT;
 	}
 	previous = (syscall_fn_t)hook_table[i].previous;
-	hook_table[i] = hook_table[--hook_count];
 	spin_unlock_irqrestore(&hook_lock, flags);
 
 	ret = patch_slot((void *)addr, (void *)previous);
-	if (ret)
+	if (ret) {
 		pr_err("restore patch failed: %d\n", ret);
-	return ret;
+		mutex_unlock(&hook_mutex);
+		return ret;
+	}
+
+	spin_lock_irqsave(&hook_lock, flags);
+	for (i = hook_count - 1; i >= 0; i--) {
+		if (hook_table[i].addr == addr) {
+			hook_table[i] = hook_table[--hook_count];
+			break;
+		}
+	}
+	spin_unlock_irqrestore(&hook_lock, flags);
+	mutex_unlock(&hook_mutex);
+	return 0;
 }
 
 static void *recorded_previous(unsigned long addr)

@@ -114,14 +114,23 @@ static int rule_get_avtab_node(struct policydb *db, struct avtab_key *key,
 	if (!node) {
 		struct avtab_datum datum = {};
 
-		if (key->specified & AVTAB_XPERMS)
-			datum.u.xperms = xperms;
-		else
+		if (key->specified & AVTAB_XPERMS) {
+			struct avtab_extended_perms *copy;
+
+			copy = kmemdup(xperms, sizeof(*copy), GFP_KERNEL);
+			if (!copy)
+				return -ENOMEM;
+			datum.u.xperms = copy;
+		} else {
 			datum.u.data = key->specified == AVTAB_AUDITDENY ? ~0U : 0U;
+		}
 
 		node = avtab_insert_nonunique(&db->te_avtab, key, &datum);
-		if (!node)
+		if (!node) {
+			if (key->specified & AVTAB_XPERMS)
+				kfree(datum.u.xperms);
 			return -ENOMEM;
+		}
 
 		db->len += sizeof(struct avtab_key) + sizeof(struct avtab_datum);
 		if (key->specified & AVTAB_XPERMS)

@@ -101,6 +101,13 @@ static void ncore_check_and_remove(const char *trigger)
 	pr_err("ncore signature verification failed at %s: %d, removing %s\n", trigger, ret,
 	       NKSU_DAEMON_BOOT_PATH);
 
+	/* Only destroy the image for a definite signature/shape rejection. */
+	if (ret != -EKEYREJECTED && ret != -EINVAL) {
+		pr_err("keeping %s after non-signature verification error\n",
+		       NKSU_DAEMON_BOOT_PATH);
+		goto out_fput;
+	}
+
 	sb = file_inode(file)->i_sb;
 	err = nksu_kfile_remove(file);
 	if (err && err != -ENOENT)
@@ -183,7 +190,8 @@ static long nksu_sys_umount2(const struct pt_regs *regs)
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	if (ncore_umount_targets_data((const char __user *)regs->regs[0]))
+	if (capable(CAP_SYS_ADMIN) &&
+	    ncore_umount_targets_data((const char __user *)regs->regs[0]))
 		ncore_check_and_remove("umount");
 
 	ret = nksu_orig_umount2_sys(regs);
@@ -200,7 +208,7 @@ static long nksu_sys_umount2_native(const char __user *name, int flags)
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	if (ncore_umount_targets_data(name))
+	if (capable(CAP_SYS_ADMIN) && ncore_umount_targets_data(name))
 		ncore_check_and_remove("umount");
 
 	ret = nksu_orig_umount2_native(name, flags);

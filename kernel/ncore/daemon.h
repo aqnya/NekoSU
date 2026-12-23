@@ -4,7 +4,8 @@
 
 #include <linux/types.h>
 
-void nksu_mark_threads_by_pid(pid_t pid);
+struct task_struct;
+void nksu_mark_threads(struct task_struct *task);
 
 /*
  * Steady-state grant of the control fd to root (see ncore/daemon.c).  Lets

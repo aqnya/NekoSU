@@ -19,6 +19,7 @@
 #include "ncore/bootstrap.h"
 #include "ncore/file_ops.h"
 #include "ncore/paths.h"
+#include "ncore/signature.h"
 #include "boot/safe_mode.h"
 #include "manager/feature.h"
 #include "privilege/profile.h"
@@ -160,42 +161,52 @@ static int ncore_bootstrap(void)
 		if (!READ_ONCE(profile_snapshot_loaded)) {
 			int load_ret;
 
-			WRITE_ONCE(profile_snapshot_loaded, true);
 			load_ret = nksu_profile_store_load();
 			if (load_ret)
 				pr_warn("profile snapshot load failed: %d\n", load_ret);
-			else
+			else {
+				WRITE_ONCE(profile_snapshot_loaded, true);
 				pr_info("profile snapshot loaded: %u entries\n",
 					nksu_profile_count());
+			}
 		}
 		if (!READ_ONCE(feature_snapshot_loaded)) {
 			int load_ret;
 
-			WRITE_ONCE(feature_snapshot_loaded, true);
 			load_ret = nksu_feature_store_load();
 			if (load_ret)
 				pr_warn("feature snapshot load failed: %d\n", load_ret);
-			else
+			else {
+				WRITE_ONCE(feature_snapshot_loaded, true);
 				pr_info("feature snapshot loaded\n");
+			}
 		}
 	}
 
 	if (nksu_kfile_exists(NKSU_DAEMON_BOOT_PATH)) {
-		pr_info("ncore exists, skip!");
-		WRITE_ONCE(daemon_ready, true);
-		WRITE_ONCE(pkgwatch_shutdown, true);
-		pkgwatch_observer_exit();
+		int ncore_verify = nksu_ncore_verify_path(NKSU_DAEMON_BOOT_PATH);
+		int su_verify = nksu_ncore_verify_path(NKSU_DAEMON_SU_PATH);
 
-		/*
-		 * The image may have been installed earlier in this boot,
-		 * before PackageManagerService wrote packages.xml.  The
-		 * observer has just fired on that write, so the manager is
-		 * discoverable now: retry the scan the install could not
-		 * complete.
-		 */
-		if (ncore_installed && !manager_scan_done)
-			manager_scan_done = spawn_manager_scan() == 0;
-		goto out;
+		if (ncore_verify || su_verify) {
+			pr_warn("existing ncore/su failed verification (%d/%d), reinstalling\n",
+				ncore_verify, su_verify);
+		} else {
+			pr_info("ncore exists, skip!");
+			WRITE_ONCE(daemon_ready, true);
+			WRITE_ONCE(pkgwatch_shutdown, true);
+			pkgwatch_observer_exit();
+
+			/*
+			 * The image may have been installed earlier in this boot,
+			 * before PackageManagerService wrote packages.xml.  The
+			 * observer has just fired on that write, so the manager is
+			 * discoverable now: retry the scan the install could not
+			 * complete.
+			 */
+			if (ncore_installed && !manager_scan_done)
+				manager_scan_done = spawn_manager_scan() == 0;
+			goto out;
+		}
 	}
 
 	ret = nksu_app_install_ncore(NKSU_DAEMON_BOOT_PATH, NKSU_DAEMON_SU_PATH);

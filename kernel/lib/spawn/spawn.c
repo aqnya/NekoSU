@@ -56,7 +56,7 @@ struct nksu_spawn {
 	char *path;
 	char **argv;
 	char **envp;
-	const char *domain;
+	char *domain;
 	int wait;
 	int ret;
 	/* NULL when nobody waits: then the last owner frees the work item. */
@@ -81,6 +81,7 @@ static void nksu_spawn_free(struct nksu_spawn *work)
 
 	nksu_spawn_free_strv(work->argv);
 	nksu_spawn_free_strv(work->envp);
+	kfree(work->domain);
 	kfree(work->path);
 	module_put(THIS_MODULE);
 	kfree(work);
@@ -289,7 +290,11 @@ int nksu_spawn(const struct nksu_spawn_args *args)
 	if (!work->envp)
 		goto oom;
 
-	work->domain = args->domain;
+	if (args->domain) {
+		work->domain = kstrdup(args->domain, GFP_KERNEL);
+		if (!work->domain)
+			goto oom;
+	}
 	work->wait = args->wait;
 	work->ret = 0;
 	work->done = (args->wait == NKSU_SPAWN_NOWAIT) ? NULL : &done;

@@ -56,4 +56,13 @@ int privilege_escalate(const struct privilege_desc *desc);
  */
 int privilege_escalate_from_profile(uid_t *root_uid_out);
 
+/*
+ * Exec-path split: apply credentials before execve (needed for the /data/adb
+ * lookup and SELinux transition), then finish seccomp/namespace changes only
+ * after exec succeeds.  If exec fails, the caller restores its saved creds and
+ * never calls privilege_finish_escalation().
+ */
+int privilege_escalate_creds_from_profile(uid_t *root_uid_out, bool *switch_ns_out);
+void privilege_finish_escalation(bool switch_ns);
+
 #endif /* PRIVILEGE_H */

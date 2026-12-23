@@ -14,9 +14,21 @@
  * below the user stack pointer gives the syscall a private, writable copy
  * without allocating a page or touching the original string.
  */
+#if defined(__x86_64__)
+/* The x86_64 SysV ABI reserves 128 bytes below the user RSP as a red zone. */
+#define NKSU_USER_RED_ZONE 128
+#else
+#define NKSU_USER_RED_ZONE 0
+#endif
+
+static inline char __user *nksu_user_stack_slot(size_t len)
+{
+	return (char __user *)current_user_stack_pointer() - NKSU_USER_RED_ZONE - len;
+}
+
 static inline void __user *nksu_user_stack_buffer(const void *data, size_t len)
 {
-	char __user *p = (char __user *)current_user_stack_pointer() - len;
+	char __user *p = nksu_user_stack_slot(len);
 
 	return copy_to_user(p, data, len) ? NULL : p;
 }
@@ -29,7 +41,7 @@ static inline void __user *nksu_user_stack_buffer(const void *data, size_t len)
  */
 static inline void __user *nksu_user_stack_buffer_nofault(const void *data, size_t len)
 {
-	char __user *p = (char __user *)current_user_stack_pointer() - len;
+	char __user *p = nksu_user_stack_slot(len);
 
 	if (!access_ok(p, len))
 		return NULL;

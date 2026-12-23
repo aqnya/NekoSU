@@ -143,6 +143,52 @@ static int nksu_path_redirect(const char __user *upath, const char *replacement,
 	return 1;
 }
 
+struct nksu_exec_state {
+	const char __user *upath;
+	struct cred *saved_creds;
+	bool switch_ns;
+	bool redirected;
+};
+
+static int nksu_exec_begin(const char __user *upath, struct nksu_exec_state *st)
+{
+	int ret;
+
+	ret = nksu_path_redirect(upath, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
+	if (ret <= 0)
+		return ret;
+
+	st->upath = upath;
+	st->saved_creds = prepare_creds();
+	if (!st->saved_creds) {
+		nksu_path_restore(upath);
+		return -ENOMEM;
+	}
+	ret = privilege_escalate_creds_from_profile(NULL, &st->switch_ns);
+	if (ret) {
+		nksu_path_restore(upath);
+		abort_creds(st->saved_creds);
+		st->saved_creds = NULL;
+		return ret;
+	}
+	st->redirected = true;
+	return 1;
+}
+
+static void nksu_exec_end(struct nksu_exec_state *st, long ret)
+{
+	if (!st->redirected)
+		return;
+	if (ret) {
+		nksu_path_restore(st->upath);
+		commit_creds(st->saved_creds);
+	} else {
+		abort_creds(st->saved_creds);
+		privilege_finish_escalation(st->switch_ns);
+	}
+	st->redirected = false;
+}
+
 #ifdef CONFIG_ARCH_HAS_SYSCALL_WRAPPER
 static syscall_fn_t nksu_orig_execve_sys;
 static syscall_fn_t nksu_orig_execveat_sys;
@@ -153,23 +199,21 @@ static long nksu_sys_execve(const struct pt_regs *regs)
 {
 	struct pt_regs *r = (struct pt_regs *)regs;
 	const char __user *upath = (const char __user *)r->regs[0];
+	struct nksu_exec_state st = { 0 };
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect(upath, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
+	prep = nksu_exec_begin(upath, &st);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0)
-		privilege_escalate_from_profile(NULL);
 
 	ret = nksu_orig_execve_sys(regs);
-	if (prep > 0 && ret)
-		nksu_path_restore(upath);
+	nksu_exec_end(&st, ret);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -178,23 +222,21 @@ static long nksu_sys_execveat(const struct pt_regs *regs)
 {
 	struct pt_regs *r = (struct pt_regs *)regs;
 	const char __user *upath = (const char __user *)r->regs[1];
+	struct nksu_exec_state st = { 0 };
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect(upath, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
+	prep = nksu_exec_begin(upath, &st);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0)
-		privilege_escalate_from_profile(NULL);
 
 	ret = nksu_orig_execveat_sys(regs);
-	if (prep > 0 && ret)
-		nksu_path_restore(upath);
+	nksu_exec_end(&st, ret);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -279,23 +321,21 @@ static long nksu_sys_execve_native(const char __user *filename,
 				   const char __user *const __user *argv,
 				   const char __user *const __user *envp)
 {
+	struct nksu_exec_state st = { 0 };
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect(filename, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
+	prep = nksu_exec_begin(filename, &st);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0)
-		privilege_escalate_from_profile(NULL);
 
 	ret = nksu_orig_execve_native(filename, argv, envp);
-	if (prep > 0 && ret)
-		nksu_path_restore(filename);
+	nksu_exec_end(&st, ret);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -304,23 +344,21 @@ static long nksu_sys_execveat_native(int dfd, const char __user *filename,
 				     const char __user *const __user *argv,
 				     const char __user *const __user *envp, int flags)
 {
+	struct nksu_exec_state st = { 0 };
 	long ret;
 	int prep;
 
 	if (!try_module_get(THIS_MODULE))
 		return -ENOSYS;
 
-	prep = nksu_path_redirect(filename, REDIRECT_TARGET, REDIRECT_TARGET_LEN, true);
+	prep = nksu_exec_begin(filename, &st);
 	if (prep < 0) {
 		module_put(THIS_MODULE);
 		return prep;
 	}
-	if (prep > 0)
-		privilege_escalate_from_profile(NULL);
 
 	ret = nksu_orig_execveat_native(dfd, filename, argv, envp, flags);
-	if (prep > 0 && ret)
-		nksu_path_restore(filename);
+	nksu_exec_end(&st, ret);
 	module_put(THIS_MODULE);
 	return ret;
 }
@@ -357,21 +395,32 @@ static long nksu_sys_newfstatat_native(int dfd, const char __user *filename,
 }
 #endif
 
-static void nksu_path_unhook_all(void)
+static int nksu_path_unhook_all(void)
 {
+	int ret = 0, err;
+
 	if (!nksu_path_hooks_ready)
-		return;
-	nksu_path_hooks_ready = false;
-	syscall_slot_unhook(__NR_execve);
-	syscall_slot_unhook(__NR_execveat);
-	syscall_slot_unhook(__NR_faccessat);
-	syscall_slot_unhook(__NR_newfstatat);
+		return 0;
+#define NKSU_UNHOOK_PATH(nr)                                                      \
+	do {                                                                      \
+		err = syscall_slot_unhook(nr);                                    \
+		if (err && err != -ENOENT && !ret)                                \
+			ret = err;                                                \
+	} while (0)
+	NKSU_UNHOOK_PATH(__NR_execve);
+	NKSU_UNHOOK_PATH(__NR_execveat);
+	NKSU_UNHOOK_PATH(__NR_faccessat);
+	NKSU_UNHOOK_PATH(__NR_newfstatat);
 #ifdef __NR_statx
-	syscall_slot_unhook(__NR_statx);
+	NKSU_UNHOOK_PATH(__NR_statx);
 #endif
 #ifdef __NR_faccessat2
-	syscall_slot_unhook(__NR_faccessat2);
+	NKSU_UNHOOK_PATH(__NR_faccessat2);
 #endif
+#undef NKSU_UNHOOK_PATH
+	if (!ret)
+		nksu_path_hooks_ready = false;
+	return ret;
 }
 
 int nksu_path_init(void)
@@ -437,13 +486,15 @@ int nksu_path_init(void)
 	return 0;
 
 err_path:
-	nksu_path_unhook_all();
+	if (nksu_path_unhook_all())
+		pr_err("su path hook rollback incomplete\n");
 	return ret;
 }
 
 void nksu_path_exit(void)
 {
-	nksu_path_unhook_all();
+	if (nksu_path_unhook_all())
+		pr_err("su path hooks left installed\n");
 }
 
 /*
@@ -567,6 +618,7 @@ int load_tracepoint_hook(void)
 	if (ret) {
 		pr_err("register sched_process_fork probe failed: %d\n", ret);
 		tracepoint_probe_unregister(tp_sys_enter, probe_sys_enter, NULL);
+		tracepoint_synchronize_unregister();
 		return ret;
 	}
 

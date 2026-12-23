@@ -17,6 +17,7 @@
  */
 
 #include "klog.h"
+#include "guards.h"
 
 #include <linux/cred.h>
 #include <linux/err.h>
@@ -147,6 +148,7 @@ static struct page *fake_status;
 /* Serialised clean policy, captured once when the feature is first enabled. */
 static void *clean_policy_data;
 static size_t clean_policy_len;
+static DEFINE_MUTEX(clean_policy_lock);
 
 /* core.c: false for a first-stage (vendor_boot) load, true for a late insmod. */
 extern bool late_load;
@@ -211,6 +213,8 @@ static int nksu_status_open(struct inode *inode, struct file *filp)
 
 	mutex_lock(&NKSU_STATUS_LOCK_OBJ);
 	page = fake_status;
+	if (page)
+		get_page(page);
 	mutex_unlock(&NKSU_STATUS_LOCK_OBJ);
 	if (page) {
 		filp->private_data = page;
@@ -226,8 +230,14 @@ static int nksu_status_open(struct inode *inode, struct file *filp)
 	if (!ret) {
 		nksu_fake_status_prepare();
 		mutex_lock(&NKSU_STATUS_LOCK_OBJ);
-		if (fake_status)
+		if (fake_status) {
+			struct page *old = filp->private_data;
+
+			get_page(fake_status);
 			filp->private_data = fake_status;
+			if (old)
+				put_page(old);
+		}
 		mutex_unlock(&NKSU_STATUS_LOCK_OBJ);
 	}
 	return ret;
@@ -377,6 +387,7 @@ static ssize_t nksu_read_policy(struct file *file, char __user *buf, size_t coun
 	if (ret)
 		return ret;
 
+	guard(nksu_mutex)(&clean_policy_lock);
 	data = smp_load_acquire(&clean_policy_data);
 	len = READ_ONCE(clean_policy_len);
 	if (!data)
@@ -443,6 +454,7 @@ static int nksu_clean_policy_prepare(void)
 	}
 #endif
 
+	guard(nksu_mutex)(&clean_policy_lock);
 	WRITE_ONCE(clean_policy_len, len);
 	smp_store_release(&clean_policy_data, data);
 	pr_info("captured %zu-byte clean policy\n", len);
@@ -453,11 +465,15 @@ static void nksu_clean_policy_release(void)
 {
 	void *data;
 
+	mutex_lock(&clean_policy_lock);
 	data = smp_load_acquire(&clean_policy_data);
-	if (!data)
+	if (!data) {
+		mutex_unlock(&clean_policy_lock);
 		return;
+	}
 	smp_store_release(&clean_policy_data, NULL);
 	WRITE_ONCE(clean_policy_len, 0);
+	mutex_unlock(&clean_policy_lock);
 	vfree(data);
 }
 
@@ -570,11 +586,13 @@ static int nksu_setprocattr(NKSU_SETPROC_PARAMS)
 
 	if (!current_is_single_threaded()) {
 		/* Multi-threaded (or undetectable): enforce bounded transition. */
-		if (nksu_security_bounded_transition) {
-			error = NKSU_BOUNDED_TRANSITION(tsec->sid, sid);
-			if (error)
-				goto abort_change;
+		if (!nksu_security_bounded_transition) {
+			error = -ENOSYS;
+			goto abort_change;
 		}
+		error = NKSU_BOUNDED_TRANSITION(tsec->sid, sid);
+		if (error)
+			goto abort_change;
 	}
 
 	error = NKSU_AVC_HAS_PERM(tsec->sid, sid, SECCLASS_PROCESS, PROCESS__DYNTRANSITION, NULL);
@@ -829,6 +847,11 @@ static int nksu_hide_apply(u32 value)
 			if (!ret) {
 				nksu_hide_hooked = true;
 				nksu_hide_running = true;
+			} else {
+				/* Keep tracking partial hook installs so retry can unhook them. */
+				nksu_hide_hooked = true;
+				if (!nksu_hide_disable())
+					pr_warn("rolled back partial SELinux hide hooks\n");
 			}
 		}
 	} else if (nksu_hide_running || nksu_hide_hooked) {

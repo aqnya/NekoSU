@@ -35,6 +35,7 @@
 #define NKSU_FEATURE_FILE_MAX 4096
 
 static DEFINE_MUTEX(nksu_feature_mutex);
+static DEFINE_MUTEX(nksu_feature_store_lock);
 static const struct nksu_feature *nksu_features[NKSU_MAX_FEATURES];
 static int nksu_feature_count;
 
@@ -215,6 +216,8 @@ static void nksu_feature_store_save(void)
 	char *buf __free(nksu_kvfree) = NULL;
 	int head, len, total;
 
+	guard(nksu_mutex)(&nksu_feature_store_lock);
+
 	if (!READ_ONCE(feature_store_loaded) || READ_ONCE(feature_store_suppress))
 		return;
 
@@ -351,6 +354,8 @@ int nksu_feature_store_load(void)
 	char *cursor;
 	int ret = 0;
 	struct file *fp __free(nksu_filp) = NULL;
+
+	guard(nksu_mutex)(&nksu_feature_store_lock);
 
 	old = nksu_borrow_creds_begin();
 	if (!old)

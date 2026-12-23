@@ -41,6 +41,7 @@ static int __init nekosu_init(void)
 	ret = nksu_components_init(NKSU_STAGE_CORE);
 	if (ret) {
 		pr_err("Failed to initialize core components: %d\n", ret);
+		nksu_ksym_cache_clear();
 		return ret;
 	}
 
@@ -52,6 +53,7 @@ static int __init nekosu_init(void)
 	if (ret) {
 		pr_err("Failed to initialize nekosu: %d\n", ret);
 		nksu_components_exit_from(NKSU_STAGE_CORE);
+		nksu_ksym_cache_clear();
 		return ret;
 	}
 

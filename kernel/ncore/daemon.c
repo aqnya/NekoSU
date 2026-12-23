@@ -31,6 +31,7 @@
 #include "hook/handle.h"
 #include "manager/ioctl.h"
 #include "ncore/daemon.h"
+#include "ncore/signature.h"
 #include "nksu_task.h"
 #include "lib/symbol/symbol_compat.h"
 
@@ -50,6 +51,13 @@ static void nksu_daemon_attach(struct callback_head *cb)
 	struct nksu_daemon_work *work = container_of(cb, struct nksu_daemon_work, cb);
 	int ret;
 
+	ret = nksu_ncore_verify_caller();
+	if (ret) {
+		pr_err("refusing control fd to unverified pid %d: %d\n", current->pid, ret);
+		kfree(work);
+		module_put(THIS_MODULE);
+		return;
+	}
 	ret = fmac_ctlfd_get();
 	if (ret < 0)
 		pr_err("cannot attach control fd to pid %d: %d\n", current->pid, ret);
@@ -104,21 +112,17 @@ static void nksu_daemon_fork(void *data, struct task_struct *parent, struct task
 		set_tsk_thread_flag(child, NKSU_TIF_NCORE);
 }
 
-/* Used by the ncore bootstrap to mark every thread of zygote. */
-void nksu_mark_threads_by_pid(pid_t pid)
+/* Used by the ncore bootstrap to mark a pinned task's threads. */
+void nksu_mark_threads(struct task_struct *task)
 {
-	struct task_struct *task, *t;
+	struct task_struct *t;
+
+	if (!task)
+		return;
 
 	rcu_read_lock();
-
-	task = find_task_by_vpid(pid);
-	if (!task)
-		goto out;
-
 	for_each_thread(task, t)
 		set_tsk_thread_flag(t, TIF_SYSCALL_TRACEPOINT);
-
-out:
 	rcu_read_unlock();
 }
 
@@ -170,6 +174,7 @@ int nksu_daemon_fd_init(void)
 	if (ret) {
 		pr_err("register sched_process_fork failed: %d\n", ret);
 		tracepoint_probe_unregister(tp_sched_exec, nksu_daemon_exec, NULL);
+		tracepoint_synchronize_unregister();
 		return ret;
 	}
 

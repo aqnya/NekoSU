@@ -21,6 +21,7 @@
 #include <linux/mm.h>
 #include <linux/sched.h>
 #include <linux/cred.h>
+#include <linux/mutex.h>
 #include <linux/rcupdate.h>
 #include <linux/uidgid.h>
 #include "privilege/profile.h"
@@ -28,16 +29,21 @@
 
 static int mark_zygote(void);
 
+static DEFINE_MUTEX(manager_lock);
 static kuid_t manager_kuid = INVALID_UID;
 
 bool is_manager(void)
 {
-	return uid_valid(manager_kuid) && uid_eq(current_uid(), manager_kuid);
+	kuid_t kuid = READ_ONCE(manager_kuid);
+
+	return uid_valid(kuid) && uid_eq(current_uid(), kuid);
 }
 
 bool is_manager_uid(uid_t uid)
 {
-	return uid_valid(manager_kuid) && __kuid_val(manager_kuid) == uid;
+	kuid_t kuid = READ_ONCE(manager_kuid);
+
+	return uid_valid(kuid) && __kuid_val(kuid) == uid;
 }
 
 /*
@@ -47,13 +53,13 @@ bool is_manager_uid(uid_t uid)
  */
 static void revoke_manager(void)
 {
-	kuid_t old = manager_kuid;
+	kuid_t old = READ_ONCE(manager_kuid);
 	int ret;
 
 	if (!uid_valid(old))
 		return;
 
-	manager_kuid = INVALID_UID;
+	WRITE_ONCE(manager_kuid, INVALID_UID);
 	ret = nksu_profile_clear(__kuid_val(old));
 	if (ret && ret != -ENOENT)
 		pr_err("cannot revoke UID %u profile: %d\n", __kuid_val(old), ret);
@@ -89,24 +95,27 @@ int ioc_set_manager_uid(const void __user *data, size_t size)
 		return ret;
 	}
 
-	previous = manager_kuid;
+	mutex_lock(&manager_lock);
+	previous = READ_ONCE(manager_kuid);
 	if (!uid_eq(kuid, previous)) {
-		manager_kuid = INVALID_UID;
+		WRITE_ONCE(manager_kuid, INVALID_UID);
 		if (uid_valid(previous)) {
 			ret = nksu_profile_clear(__kuid_val(previous));
 			if (ret && ret != -ENOENT)
 				pr_warn("cannot revoke previous UID %u profile: %d\n",
 					__kuid_val(previous), ret);
 		}
-		manager_kuid = kuid;
+		WRITE_ONCE(manager_kuid, kuid);
 	}
 
 	ret = nksu_profile_set_default(uid);
 	if (ret) {
 		pr_err("cannot grant profile to manager UID %u: %d\n", uid, ret);
 		revoke_manager();
+		mutex_unlock(&manager_lock);
 		return ret;
 	}
+	mutex_unlock(&manager_lock);
 
 	/*
 	 * The manager process and the zygote/app pool need the tracepoint mark
@@ -227,7 +236,7 @@ static int mark_zygote(void)
 			label = cmdline_buf;
 		}
 
-		nksu_mark_threads_by_pid(pid);
+		nksu_mark_threads(p);
 		pr_info(": marked %s (pid=%d, uid=%u)\n", label, pid, uid);
 	next:
 		put_task_struct(p);

@@ -63,6 +63,12 @@ static int kdir_mkdir(const char *path, umode_t mode)
 	if (err)
 		return err;
 
+	ret = mnt_want_write(p.mnt);
+	if (ret) {
+		path_put(&p);
+		return ret;
+	}
+
 	dir = d_inode(p.dentry);
 	inode_lock_nested(dir, I_MUTEX_PARENT);
 	dentry = lookup_one_len(slash + 1, p.dentry, (int)strlen(slash + 1));
@@ -81,6 +87,7 @@ static int kdir_mkdir(const char *path, umode_t mode)
 		dput(dentry);
 	}
 	inode_unlock(dir);
+	mnt_drop_write(p.mnt);
 	path_put(&p);
 	return err;
 }
@@ -245,6 +252,13 @@ int nksu_kfile_remove(struct file *file)
 		return -EINVAL;
 	}
 
+	ret = mnt_want_write_file(file);
+	if (ret) {
+		dput(parent);
+		dput(dentry);
+		return ret;
+	}
+
 	inode_lock_nested(dir, I_MUTEX_PARENT);
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 3, 0)
 	ret = vfs_unlink(mnt_idmap(file->f_path.mnt), dir, dentry, NULL);
@@ -254,6 +268,7 @@ int nksu_kfile_remove(struct file *file)
 	ret = vfs_unlink(dir, dentry, NULL);
 #endif
 	inode_unlock(dir);
+	mnt_drop_write_file(file);
 	dput(parent);
 	dput(dentry);
 

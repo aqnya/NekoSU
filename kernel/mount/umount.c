@@ -7,6 +7,7 @@
 #include <linux/cred.h>
 #include <linux/bpf.h>
 #include <linux/btf.h>
+#include <linux/capability.h>
 #include <linux/atomic.h>
 #include <linux/dcache.h>
 #include <linux/err.h>
@@ -18,6 +19,7 @@
 #include <linux/limits.h>
 #include <linux/list.h>
 #include <linux/mount.h>
+#include <linux/mnt_namespace.h>
 #include <linux/mutex.h>
 #include <linux/namei.h>
 #include <linux/nsproxy.h>
@@ -62,24 +64,31 @@ static u64 nksu_done_mnt_gen;
 static atomic64_t nksu_umount_gen = ATOMIC64_INIT(0);
 static bool nksu_mnt_ns_hooks_ready;
 
+#define NKSU_UMOUNT_LIST_MAX 1024
+
 int nksu_umount_add(const char *path, int flags)
 {
-	struct nksu_umount_entry *entry;
+	struct nksu_umount_entry *entry, *iter;
 	unsigned long irqflags;
+	size_t count = 0;
 
 	if (!path || !path[0])
 		return -EINVAL;
 
 	spin_lock_irqsave(&nksu_umount_lock, irqflags);
-	list_for_each_entry(entry, &nksu_umount_list, list) {
-		if (!strcmp(entry->path, path)) {
+	list_for_each_entry(iter, &nksu_umount_list, list) {
+		if (!strcmp(iter->path, path)) {
 			spin_unlock_irqrestore(&nksu_umount_lock, irqflags);
 			/* A remount at the same path still invalidates the cache. */
 			atomic64_inc(&nksu_umount_gen);
 			return 0;
 		}
+		count++;
 	}
 	spin_unlock_irqrestore(&nksu_umount_lock, irqflags);
+
+	if (count >= NKSU_UMOUNT_LIST_MAX)
+		return -ENOSPC;
 
 	entry = kzalloc(sizeof(*entry), GFP_ATOMIC);
 	if (!entry)
@@ -92,6 +101,24 @@ int nksu_umount_add(const char *path, int flags)
 	entry->flags = flags;
 
 	spin_lock_irqsave(&nksu_umount_lock, irqflags);
+	/* Re-check under the lock: another thread may have added this path. */
+	count = 0;
+	list_for_each_entry(iter, &nksu_umount_list, list) {
+		if (!strcmp(iter->path, path)) {
+			spin_unlock_irqrestore(&nksu_umount_lock, irqflags);
+			kfree(entry->path);
+			kfree(entry);
+			atomic64_inc(&nksu_umount_gen);
+			return 0;
+		}
+		count++;
+	}
+	if (count >= NKSU_UMOUNT_LIST_MAX) {
+		spin_unlock_irqrestore(&nksu_umount_lock, irqflags);
+		kfree(entry->path);
+		kfree(entry);
+		return -ENOSPC;
+	}
 	list_add_tail(&entry->list, &nksu_umount_list);
 	spin_unlock_irqrestore(&nksu_umount_lock, irqflags);
 	atomic64_inc(&nksu_umount_gen);
@@ -307,6 +334,7 @@ static void nksu_umount_run(void)
 			ret = sys_umount((char __user *)target, snapshot[i].flags);
 			set_fs(old_fs);
 		}
+		path_put(&path);
 #endif
 		if (ret) {
 			pr_info("%s failed: %d\n", target, ret);
@@ -459,6 +487,7 @@ static void nksu_skip_current(struct pt_regs *regs, long ret)
 #elif defined(__x86_64__)
 	regs->ax = ret;
 	regs->ip = *(unsigned long *)regs->sp;
+	regs->sp += sizeof(unsigned long);
 #endif
 }
 
@@ -474,15 +503,23 @@ static int nksu_ida_alloc_pre(struct kprobe *p, struct pt_regs *regs)
 	bool clone = nksu_task_clone_mnt(task);
 	int id;
 
-	if (ida != nksu_mnt_id_ida || !READ_ONCE(nksu_mount_layout_ready))
+	if (ida != nksu_mnt_id_ida || !READ_ONCE(nksu_mount_layout_ready)) {
+		if (clone)
+			nksu_task_clear_clone_mnt(task);
 		return 0;
-	if (!nksu_ida_alloc_range)
+	}
+	if (!nksu_ida_alloc_range) {
+		if (clone)
+			nksu_task_clear_clone_mnt(task);
 		return 0;
+	}
 	if (!nksu_task_is_ncore(task) && !clone)
 		return 0;
-	/* The recursive allocation below must reach the real function. */
-	if (nksu_task_ida_alloc(task))
+	if (nksu_task_ida_alloc(task)) {
+		if (clone)
+			nksu_task_clear_clone_mnt(task);
 		return 0;
+	}
 
 	/*
 	 * GFP_ATOMIC: kprobe handlers run with preemption disabled.  The
@@ -759,7 +796,31 @@ static void nksu_mount_probes_exit(void)
  */
 static bool nksu_umount_uid(uid_t uid)
 {
-	return (uid >= 10000 && uid < 20000) || (uid >= 90000 && uid < 100000);
+	uid_t app = uid % 100000;
+
+	return (app >= 10000 && app < 20000) || (app >= 90000 && app < 100000);
+}
+
+/*
+ * Only register mount targets from callers that can actually mount: ncore
+ * (and its descendants), or tasks holding CAP_SYS_ADMIN in their mount
+ * namespace — the same check mount(2) itself makes.  An unprivileged app's
+ * mount fails, and must not be able to grow the target list.
+ */
+static bool nksu_umount_caller_can_mount(void)
+{
+	struct nsproxy *nsproxy;
+	struct mnt_namespace *mnt_ns;
+
+	if (nksu_task_is_ncore(current))
+		return true;
+	nsproxy = READ_ONCE(current->nsproxy);
+	if (!nsproxy)
+		return false;
+	mnt_ns = READ_ONCE(nsproxy->mnt_ns);
+	if (!mnt_ns)
+		return false;
+	return ns_capable(mnt_ns->user_ns, CAP_SYS_ADMIN);
 }
 
 static uid_t nksu_setresuid_target(const struct pt_regs *regs)
@@ -788,7 +849,7 @@ static bool nksu_path_is_module(const char *path)
 
 static bool nksu_read_abs_path(struct pt_regs *regs, unsigned int argno, char *buf, size_t len)
 {
-	int n = get_path_arg(regs, argno, buf, len);
+	int n = get_path_arg_nofault(regs, argno, buf, len);
 
 	return n > 0 && n < (int)len - 1 && buf[0] == '/';
 }
@@ -842,16 +903,18 @@ static void nksu_umount_sys_enter(void *data, struct pt_regs *regs, long id)
 	 * module path.  nksu_umount_run() still verifies the mount root before
 	 * removing anything.
 	 */
-	switch (id) {
-	case __NR_mount:
-		nksu_register_mount_target(regs, 0, 1, "mount", false);
-		break;
+	if (nksu_umount_caller_can_mount()) {
+		switch (id) {
+		case __NR_mount:
+			nksu_register_mount_target(regs, 0, 1, "mount", false);
+			break;
 #ifdef __NR_move_mount
-	case __NR_move_mount:
-		/* Source may be an O_PATH fd, so the path can be empty. */
-		nksu_register_mount_target(regs, 1, 3, "move_mount", true);
-		break;
+		case __NR_move_mount:
+			/* Source may be an O_PATH fd, so the path can be empty. */
+			nksu_register_mount_target(regs, 1, 3, "move_mount", true);
+			break;
 #endif
+		}
 	}
 }
 
@@ -882,6 +945,8 @@ static struct tracepoint *nksu_umount_find_tracepoint(const char *name)
 	for_each_kernel_tracepoint(nksu_umount_tp_cb, &ctx);
 	return result;
 }
+
+static void nksu_umount_stop(void);
 
 static int nksu_umount_start(void)
 {
@@ -916,8 +981,11 @@ static int nksu_umount_start(void)
 	if (!ret)
 		WRITE_ONCE(nksu_mount_layout_ready, true);
 	mutex_unlock(&nksu_mount_layout_lock);
-	if (ret)
+	if (ret) {
 		pr_warn("mount-id probes not ready: %d\n", ret);
+		nksu_umount_stop();
+		return ret;
+	}
 
 	pr_info("sys_enter probe active\n");
 	return 0;
@@ -985,9 +1053,8 @@ int nksu_umount_init(void)
 		return ret;
 	}
 	ret = nksu_umount_start();
-	if (ret) {
-		pr_warn("failed to start umount");
-	}
+	if (ret)
+		pr_warn("failed to start umount: %d\n", ret);
 
 	return ret;
 }

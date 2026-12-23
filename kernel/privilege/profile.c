@@ -413,10 +413,8 @@ static int __set_all(struct nksu_profile_blob **bp, void *ctx)
 		entry_set_caps(e, s->caps);
 		e->root_uid = s->root_uid;
 		e->ns = s->ns;
-		if (domain_off != NKSU_DOMAIN_NONE) {
-			e->domain_off = domain_off;
-			e->domain_len = dlen;
-		}
+		e->domain_off = domain_off;
+		e->domain_len = dlen;
 		return 0;
 	}
 

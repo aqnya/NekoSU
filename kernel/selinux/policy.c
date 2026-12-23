@@ -253,7 +253,8 @@ static struct selinux_policy *nksu_policy_dup(struct selinux_policy *old_pol)
 	return new_pol;
 
 err_policy:
-	sidtab_destroy(new_pol->sidtab);
+	if (new_pol->sidtab)
+		sidtab_destroy(new_pol->sidtab);
 	kfree(new_pol->sidtab);
 	kfree(new_pol->map.mapping);
 	kfree(new_pol);
@@ -548,8 +549,9 @@ int sepolicy_dup_and_apply(void)
 void sepolicy_restore(void)
 {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 7, 0)
-	struct selinux_policy *work;
+	struct selinux_policy *work, *orig;
 	unsigned long flags;
+	bool restored;
 
 	scoped_guard(nksu_mutex, &selinux_state.policy_mutex)
 	{
@@ -563,19 +565,21 @@ void sepolicy_restore(void)
 		live = rcu_dereference_protected(selinux_state.policy,
 						 lockdep_is_held(&selinux_state.policy_mutex));
 		work = nksu_work_policy;
+		orig = nksu_orig_policy;
+		restored = (live == work);
 
-		if (live == work) {
+		if (restored) {
 			/*
 			 * Re-publishing the original is a policy change like
 			 * any other: carry the working generation over so the
 			 * avc_reset() below advances past it instead of rolling
 			 * it back, which would stall AVC caching.
 			 */
-			nksu_orig_policy->latest_granting = live->latest_granting;
+			orig->latest_granting = live->latest_granting;
 			spin_lock_irqsave(&live->sidtab->lock, flags);
 			live->sidtab->frozen = true;
 			spin_unlock_irqrestore(&live->sidtab->lock, flags);
-			rcu_assign_pointer(selinux_state.policy, nksu_orig_policy);
+			rcu_assign_pointer(selinux_state.policy, orig);
 		} else {
 			pr_warn("live policy already replaced, leaving it\n");
 		}
@@ -585,10 +589,15 @@ void sepolicy_restore(void)
 	synchronize_rcu();
 
 	/*
-	 * The working copy has its own sidtab and map, so it is no longer
-	 * reachable by any policy reader after the RCU grace period.
+	 * After the RCU grace period no reader can hold the swapped-out copy.
+	 * Restored: the original is live again (kernel owns it), free the work
+	 * copy.  Not restored: a policy reload already freed the work copy,
+	 * and the orphaned original is ours to free.
 	 */
-	nksu_policy_free(work);
+	if (restored)
+		nksu_policy_free(work);
+	else
+		nksu_policy_free(orig);
 	avc_reset();
 
 	pr_info("original policy restored\n");
