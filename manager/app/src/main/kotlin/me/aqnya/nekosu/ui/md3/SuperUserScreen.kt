@@ -291,19 +291,16 @@ internal fun Md3SuperUserScreen(
                     }
 
                     else -> {
-                        val rooted = state.sections.rooted
                         val custom = state.sections.custom
-                        val others = state.sections.others
-                        if (rooted.isNotEmpty()) {
-                            item(key = "rooted-header") {
-                                Md3SectionHeader(stringResource(R.string.mochi_su_section_root))
-                            }
-                            itemsIndexed(rooted, key = { _, it -> "r-${it.uid}" }) { index, group ->
+                        val customUids = custom.mapTo(HashSet()) { it.uid }
+                        val merged = state.filtered.filter { it.uid !in customUids }
+                        if (merged.isNotEmpty()) {
+                            itemsIndexed(merged, key = { _, it -> "m-${it.uid}" }) { index, group ->
                                 Md3AppRow(
                                     group = group,
                                     profile = profiles[group.uid],
                                     index = index,
-                                    count = rooted.size,
+                                    count = merged.size,
                                     onClick = { onOpenApp(group) },
                                 )
                             }
@@ -319,20 +316,6 @@ internal fun Md3SuperUserScreen(
                                     index = index,
                                     count = custom.size,
                                     showCustom = false,
-                                    onClick = { onOpenApp(group) },
-                                )
-                            }
-                        }
-                        if (others.isNotEmpty()) {
-                            item(key = "others-header") {
-                                Md3SectionHeader(stringResource(R.string.mochi_su_section_others))
-                            }
-                            itemsIndexed(others, key = { _, it -> "o-${it.uid}" }) { index, group ->
-                                Md3AppRow(
-                                    group = group,
-                                    profile = profiles[group.uid],
-                                    index = index,
-                                    count = others.size,
                                     onClick = { onOpenApp(group) },
                                 )
                             }

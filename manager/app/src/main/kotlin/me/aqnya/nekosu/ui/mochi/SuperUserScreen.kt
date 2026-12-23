@@ -111,9 +111,7 @@ fun SuperUserScreen(
     val query = state.query
     val searching = query.isNotBlank()
     val currentSort = SortType.entries.firstOrNull { it.sort == state.sort } ?: SortType.NAME
-    val rootHeader = stringResource(R.string.mochi_su_section_root)
     val customHeader = stringResource(R.string.mochi_su_section_custom)
-    val othersHeader = stringResource(R.string.mochi_su_section_others)
     val recentHeader = stringResource(R.string.mochi_su_section_recent)
     val sortLabels = SortType.entries.map { stringResource(it.labelRes) }
     val reverseLabel = stringResource(R.string.sort_reverse)
@@ -185,9 +183,7 @@ fun SuperUserScreen(
             }
         } else {
             val filtered = state.filtered
-            val rooted = state.sections.rooted
             val custom = state.sections.custom
-            val others = state.sections.others
             val recent = state.recent
             when {
                 filtered.isEmpty() -> {
@@ -220,9 +216,11 @@ fun SuperUserScreen(
                 }
 
                 else -> {
-                    if (rooted.isNotEmpty()) {
-                        mochiListSection(key = "rooted", header = rootHeader) {
-                            rows(rooted, key = { it.uid }) { group ->
+                    val customUids = custom.mapTo(HashSet()) { it.uid }
+                    val merged = filtered.filter { it.uid !in customUids }
+                    if (merged.isNotEmpty()) {
+                        mochiListSection(key = "merged") {
+                            rows(merged, key = { it.uid }) { group ->
                                 AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
                             }
                         }
@@ -231,13 +229,6 @@ fun SuperUserScreen(
                         mochiListSection(key = "custom", header = customHeader) {
                             rows(custom, key = { it.uid }) { group ->
                                 AppRow(group, profiles[group.uid], showCustom = false, onClick = { onOpenApp(group) })
-                            }
-                        }
-                    }
-                    if (others.isNotEmpty()) {
-                        mochiListSection(key = "others", header = othersHeader) {
-                            rows(others, key = { it.uid }) { group ->
-                                AppRow(group, profiles[group.uid], onClick = { onOpenApp(group) })
                             }
                         }
                     }
