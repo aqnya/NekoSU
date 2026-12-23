@@ -19,6 +19,8 @@ class ModuleRepository(
 
     suspend fun uninstall(id: String): Boolean = ModuleStore.uninstall(id)
 
+    suspend fun runAction(id: String): Boolean = ModuleStore.runAction(id)
+
     suspend fun undoUninstall(id: String): Boolean = ModuleStore.undoUninstall(id)
 
     fun refreshUpdates(modules: List<ModuleEntry>) {
