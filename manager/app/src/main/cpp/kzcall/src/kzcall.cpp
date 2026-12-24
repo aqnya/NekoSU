@@ -11,6 +11,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace nc {
@@ -62,17 +63,7 @@ int driver_fd() {
 
 } // namespace
 
-#include <cerrno>
-#include <cstdlib>
-#include <cstring>
-#include <string>
-#include <vector>
-
-namespace nc {
-
-namespace {
-
-int kz_ioc_impl(uint32_t flag, const void *in, void *out, size_t size) {
+static int kz_ioc_impl(uint32_t flag, const void *in, void *out, size_t size) {
     int fd = driver_fd();
     if (fd < 0)
         return fd;
@@ -91,8 +82,6 @@ int kz_ioc_impl(uint32_t flag, const void *in, void *out, size_t size) {
         memcpy(out, buffer.data() + 8, size);
     return ret;
 }
-
-} // namespace
 
 int kz_ioc(uint32_t flag, void *data, size_t size) {
     return kz_ioc_impl(flag, data, data, size);
