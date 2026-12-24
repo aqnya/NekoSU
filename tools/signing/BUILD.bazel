@@ -6,9 +6,8 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-# Populated locally or by CI before Bazel runs.  The committed debug key lets
-# local debug builds sign payloads when the release key is absent; sign.bzl
-# prefers signing_key.pem when both are present.
+# signing_key.pem is populated locally or by CI before Bazel runs (release).
+# debug_signing_key.pem is committed and used only for NKSU_DEBUG_FLAG != n.
 filegroup(
     name = "signing_key",
     srcs = glob(["signing_key.pem"], allow_empty = True) + ["debug_signing_key.pem"],

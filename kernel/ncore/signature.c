@@ -13,8 +13,9 @@
  * then compare the recovered EM with SHA-256 DigestInfo + the hash of the
  * preceding payload.  Everything fails closed.
  *
- * Debug builds also accept the committed tools/signing/debug_signing_key.pem
- * public half, so signature verification still runs without the release key.
+ * Debug builds verify only against the committed
+ * tools/signing/debug_signing_key.pem, so signature verification still runs
+ * without the release key.
  */
 #include "klog.h"
 #include "guards.h"
@@ -45,14 +46,16 @@
 #define NKSU_SHA256_DIGEST_INFO_SIZE 19
 
 /*
- * Release signing key public half, PKCS#1 RSAPublicKey DER (526 bytes), matching
- * tools/signing/signing_key.pem.  Regenerate from the public PEM with:
+ * Release signing key public half, PKCS#1 RSAPublicKey DER (526 bytes),
+ * matching tools/signing/signing_key.pem.  Used only by non-debug builds.
+ * Regenerate from the public PEM with:
  *
  *   openssl rsa -pubin -in tools/signing/signing_key.pub.pem -RSAPublicKey_out \
  *           -outform DER -out ncore_pubkey.der
  *
  * DER SHA-256: 76806b624df203d331b539ef9cdbdaa191d07a4df423a77bf5c6c9567b0256d5
  */
+#ifndef CONFIG_NKSU_DEBUG
 static const u8 nksu_ncore_pubkey[] = {
 	0x30, 0x82, 0x02, 0x0a, 0x02, 0x82, 0x02, 0x01, 0x00, 0x86, 0x86, 0x3b, 0x97, 0x05, 0x07,
 	0xf1, 0x83, 0x29, 0xb0, 0x5f, 0xc4, 0x20, 0xa5, 0x94, 0x4b, 0x17, 0xba, 0x10, 0x93, 0x73,
@@ -91,10 +94,11 @@ static const u8 nksu_ncore_pubkey[] = {
 	0x66, 0x2a, 0x5b, 0x99, 0xa9, 0x05, 0xf4, 0x5b, 0x71, 0x58, 0x79, 0x02, 0x03, 0x01, 0x00,
 	0x01,
 };
+#endif
 
 /*
  * Debug-key public half (PKCS#1 RSAPublicKey DER, 526 bytes), used only in
- * CONFIG_NKSU_DEBUG builds in addition to the release key.  Paired with the
+ * CONFIG_NKSU_DEBUG builds instead of the release key.  Paired with the
  * committed tools/signing/debug_signing_key.pem so local debug builds can
  * exercise signature verification.  Regenerate from the private key with:
  *
@@ -340,20 +344,12 @@ out_tfm:
 
 static int nksu_rsa_verify(const u8 sig[NKSU_NCORE_SIG_SIZE], const u8 digest[NKSU_SHA256_SIZE])
 {
-	int ret;
-
-	ret = nksu_rsa_verify_key(nksu_ncore_pubkey, sizeof(nksu_ncore_pubkey), sig, digest);
 #ifdef CONFIG_NKSU_DEBUG
-	/*
-	 * Debug builds also trust the committed debug key so local builds can
-	 * exercise verification without the release private key.  Release
-	 * signatures remain accepted by a debug module.
-	 */
-	if (ret && ret == -EKEYREJECTED)
-		ret = nksu_rsa_verify_key(nksu_debug_pubkey, sizeof(nksu_debug_pubkey), sig,
-					  digest);
+	/* Debug builds trust only the committed debug key. */
+	return nksu_rsa_verify_key(nksu_debug_pubkey, sizeof(nksu_debug_pubkey), sig, digest);
+#else
+	return nksu_rsa_verify_key(nksu_ncore_pubkey, sizeof(nksu_ncore_pubkey), sig, digest);
 #endif
-	return ret;
 }
 
 int nksu_ncore_verify_file(struct file *file, const char *what)

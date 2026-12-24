@@ -426,6 +426,7 @@ jobs:
         VERSION_CHANNEL: ${{ steps.version.outputs.channel }}
         VERSION_NAME: ${{ steps.version.outputs.version_name }}
         SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        NKSU_DEBUG_FLAG: ${{ (github.event_name != 'workflow_dispatch' || github.event.inputs.debug != 'false') && 'y' || 'n' }}
       run: |
         set -euo pipefail
         sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"

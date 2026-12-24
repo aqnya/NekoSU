@@ -66,12 +66,11 @@ standalone with `ANDROID_NDK_HOME=/path/to/ndk bazel build
 must be signed by the same key as the kernel's ncore signature; the
 `//manager/app/src/main/cpp/ncore:libncore.so` and
 `//manager/app/src/main/cpp:libsu.so` Bazel targets append the RSA-4096
-signature themselves when `tools/signing/signing_key.pem` and
-`SIGNING_PASSWORD` are available.  For local debug builds the repository
-commits `tools/signing/debug_signing_key.pem`; Bazel falls back to it when
-`signing_key.pem` is absent, and `CONFIG_NKSU_DEBUG` kernel modules accept both
-the release and debug public keys while still running signature verification.
-The manager build requires:
+signature themselves.  Signing key selection follows `NKSU_DEBUG_FLAG`
+(default `y`): debug builds sign and verify only with the committed
+`tools/signing/debug_signing_key.pem`, while release builds (`n`) sign and
+verify only with `tools/signing/signing_key.pem` + `SIGNING_PASSWORD`
+(unsigned if the release key is absent). The manager build requires:
 
 - Bazel 9.4.0 (pinned in `.bazelversion`),
 - Android SDK with platform 37 installed (`ANDROID_HOME`),

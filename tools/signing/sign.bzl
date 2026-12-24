@@ -5,10 +5,10 @@
 def _nksu_signed_binary_impl(ctx):
     src = ctx.file.src
     key_files = ctx.files.signing_key
-    # Prefer the release key when present; otherwise fall back to the committed
-    # debug key so local debug builds still exercise kernel verification.
     release_keys = [f for f in key_files if f.basename == "signing_key.pem"]
-    key = release_keys[0] if release_keys else (key_files[0] if key_files else None)
+    debug_keys = [f for f in key_files if f.basename == "debug_signing_key.pem"]
+    release_key = release_keys[0].path if release_keys else "-"
+    debug_key = debug_keys[0].path if debug_keys else "-"
 
     src_path = src.path
     if ctx.attr.src_subpath:
@@ -19,7 +19,8 @@ def _nksu_signed_binary_impl(ctx):
     args = ctx.actions.args()
     args.add(src_path)
     args.add(out.path)
-    args.add(key.path if key else "-")
+    args.add(release_key)
+    args.add(debug_key)
 
     ctx.actions.run_shell(
         inputs = [src] + key_files,
@@ -29,9 +30,17 @@ def _nksu_signed_binary_impl(ctx):
 set -euo pipefail
 src="$1"
 out="$2"
-key="$3"
+release_key="$3"
+debug_key="$4"
 cp "$src" "$out"
 chmod 755 "$out"
+# Match kernel_module.bzl: debug builds default to CONFIG_NKSU_DEBUG=y.
+debug_flag="${NKSU_DEBUG_FLAG:-y}"
+if [ "$debug_flag" = "n" ]; then
+  key="$release_key"
+else
+  key="$debug_key"
+fi
 if [ "$key" != "-" ]; then
   if grep -q 'ENCRYPTED' "$key" && [ -z "${SIGNING_PASSWORD:-}" ]; then
     echo "warning: signing key is encrypted but SIGNING_PASSWORD is unset; $out stays unsigned" >&2
@@ -84,7 +93,7 @@ nksu_signed_binary = rule(
         "signing_key": attr.label(
             allow_files = True,
             mandatory = True,
-            doc = "Filegroup holding signing_key.pem, or empty when signing is unavailable.",
+            doc = "Filegroup holding signing_key.pem and debug_signing_key.pem.",
         ),
     },
 )
