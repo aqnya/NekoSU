@@ -10,7 +10,7 @@
  * libncore.so / libsu.so are an RSA-4096/SHA-256 PKCS#1 v1.5 signature over
  * everything before them.  These helpers verify that signature with a public
  * key pinned in the kernel, so only binaries built by the release signing key
- * are ever installed or allowed to grant manager rights.
+ * (or, in CONFIG_NKSU_DEBUG builds, the committed debug key) are accepted.
  *
  * The path/file variants fail closed on any read, crypto or signature error.
  * nksu_ncore_verify_caller() verifies the executable of the calling task.

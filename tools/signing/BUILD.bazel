@@ -6,10 +6,11 @@ filegroup(
     visibility = ["//visibility:public"],
 )
 
-# Populated locally or by CI before Bazel runs.  Empty means the target stays
-# unsigned, matching the previous workflow behaviour.
+# Populated locally or by CI before Bazel runs.  The committed debug key lets
+# local debug builds sign payloads when the release key is absent; sign.bzl
+# prefers signing_key.pem when both are present.
 filegroup(
     name = "signing_key",
-    srcs = glob(["signing_key.pem"], allow_empty = True),
+    srcs = glob(["signing_key.pem"], allow_empty = True) + ["debug_signing_key.pem"],
     visibility = ["//visibility:public"],
 )

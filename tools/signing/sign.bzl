@@ -5,9 +5,10 @@
 def _nksu_signed_binary_impl(ctx):
     src = ctx.file.src
     key_files = ctx.files.signing_key
-    if len(key_files) > 1:
-        fail("expected at most one signing key, got %d" % len(key_files))
-    key = key_files[0] if key_files else None
+    # Prefer the release key when present; otherwise fall back to the committed
+    # debug key so local debug builds still exercise kernel verification.
+    release_keys = [f for f in key_files if f.basename == "signing_key.pem"]
+    key = release_keys[0] if release_keys else (key_files[0] if key_files else None)
 
     src_path = src.path
     if ctx.attr.src_subpath:
@@ -31,18 +32,26 @@ out="$2"
 key="$3"
 cp "$src" "$out"
 chmod 755 "$out"
-if [ "$key" != "-" ] && [ -n "${SIGNING_PASSWORD:-}" ]; then
-  sig="$(mktemp "${TMPDIR:-/tmp}/nksu.sig.XXXXXX")"
-  trap 'rm -f "$sig"' EXIT
-  openssl dgst -sha256 -sign "$key" \
-    -passin env:SIGNING_PASSWORD -out "$sig" "$out"
-  size="$(stat -c%s "$sig")"
-  if [ "$size" -ne 512 ]; then
-    echo "expected a 512-byte RSA-4096 signature, got $size; check SIGNING_KEY" >&2
-    exit 1
+if [ "$key" != "-" ]; then
+  if grep -q 'ENCRYPTED' "$key" && [ -z "${SIGNING_PASSWORD:-}" ]; then
+    echo "warning: signing key is encrypted but SIGNING_PASSWORD is unset; $out stays unsigned" >&2
+  else
+    sig="$(mktemp "${TMPDIR:-/tmp}/nksu.sig.XXXXXX")"
+    trap 'rm -f "$sig"' EXIT
+    if grep -q 'ENCRYPTED' "$key"; then
+      openssl dgst -sha256 -sign "$key" \
+        -passin env:SIGNING_PASSWORD -out "$sig" "$out"
+    else
+      openssl dgst -sha256 -sign "$key" -out "$sig" "$out"
+    fi
+    size="$(stat -c%s "$sig")"
+    if [ "$size" -ne 512 ]; then
+      echo "expected a 512-byte RSA-4096 signature, got $size; check SIGNING_KEY" >&2
+      exit 1
+    fi
+    cat "$sig" >> "$out"
+    echo "signed $(basename "$out")"
   fi
-  cat "$sig" >> "$out"
-  echo "signed $(basename "$out")"
 else
   echo "warning: signing material missing; $out stays unsigned" >&2
 fi
