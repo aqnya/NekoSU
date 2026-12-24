@@ -20,18 +20,10 @@ internal fun Md3ModuleActionScreen(
     val state by viewModel.state.collectAsState()
     LaunchedEffect(moduleId) { viewModel.ensureStarted(moduleId) }
 
-    val status =
-        when {
-            state.error != null -> stringResource(R.string.module_action_failed, state.error.orEmpty())
-            state.running -> stringResource(R.string.module_action_running)
-            state.exitCode != null -> stringResource(R.string.module_action_finished, state.exitCode ?: 0)
-            else -> ""
-        }
-    val output =
+    val text =
         state.text.ifBlank {
             if (state.running) "" else stringResource(R.string.module_action_empty)
         }
-    val text = listOf(output, status).filter { it.isNotBlank() }.joinToString("\n\n")
 
     Md3LogScreen(
         title = stringResource(R.string.module_action_title, state.moduleName.ifBlank { moduleId }),

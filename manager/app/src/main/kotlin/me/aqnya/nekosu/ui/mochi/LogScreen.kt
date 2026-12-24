@@ -8,15 +8,20 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,6 +31,8 @@ import me.aqnya.nekosu.ui.viewmodel.LogScreenViewModel
 import me.aqnya.nekosu.ui.viewmodel.appViewModel
 import ui.feice.mochi.basic.MochiBarGroup
 import ui.feice.mochi.basic.MochiBarGroupItem
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiIconButton
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.icons.MochiIonicon
 import ui.feice.mochi.navigation.MochiBackButton
@@ -42,6 +49,7 @@ fun LogScreen(
     saveFileNamePrefix: String = "NekoSU_log",
     mimeType: String = "text/plain",
     extraActions: @Composable () -> Unit = {},
+    showCloseOnFinish: Boolean = true,
     trailingContent: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -100,6 +108,22 @@ fun LogScreen(
                     scroll = scroll,
                     modifier = Modifier.fillParentMaxHeight(),
                 )
+            }
+        }
+
+        if (!running && showCloseOnFinish) {
+            val closeLabel = stringResource(R.string.log_screen_close)
+            MochiIconButton(
+                onClick = onExit,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 20.dp, bottom = 28.dp)
+                        .size(56.dp)
+                        .semantics { contentDescription = closeLabel },
+                style = MochiButtonStyle.Filled,
+            ) {
+                MochiIonicon("close-circle", size = 26.dp)
             }
         }
 

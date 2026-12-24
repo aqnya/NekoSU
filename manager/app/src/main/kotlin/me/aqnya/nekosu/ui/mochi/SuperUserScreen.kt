@@ -248,7 +248,7 @@ private fun AppRow(
 ) {
     val cs = MochiTheme.colorScheme
     val app = group.primary
-    val root = profile?.allowSu == true && profile?.isCustom != true
+    val root = profile?.allowSu == true && profile.isCustom != true
     val customTag = showCustom && profile?.isCustom == true
     val hasTags = root || customTag || group.userId != 0
     val accent = if (profile?.allowSu == true) TileColors.Green else TileColors.Blue

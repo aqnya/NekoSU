@@ -53,20 +53,9 @@ fun InitBootInstallScreen(
     }
 
     if (session.running || session.log.isNotEmpty()) {
-        val resultText =
-            when {
-                session.result != null -> stringResource(R.string.installer_success, session.result.orEmpty())
-                session.done && session.success == false -> stringResource(R.string.installer_failed)
-                else -> null
-            }
-        val logText =
-            listOfNotNull(
-                session.log.takeIf { it.isNotBlank() },
-                resultText,
-            ).joinToString("\n\n")
         LogScreen(
             title = logTitleOf(session),
-            text = logText,
+            text = session.log,
             running = session.running,
             onExit = { leave() },
             modifier = modifier,
